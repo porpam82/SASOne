@@ -131,11 +131,10 @@ def vault_narrative(model, displayed, common=None):
     # The Deployment Backup and Recovery Tool's configured common vault is
     # the approved path sentence when no per-host BackupServer.ini local vault
     # was captured. It is distinct from the Metadata Server backup directory.
-    if not records:
-        common = common or model.r.config([COMMON_VAULT])
-        if common.get('value'):
-            return dict(common, highlight=False, evidence_state='verified_configuration',
-                        reason='Configured common vault of the SAS Deployment Backup and Recovery Tool; local per-host vault assignment was not collected.')
+    common = common or model.r.config([COMMON_VAULT])
+    if common.get('value') and _absolute_path(common.get('value')):
+        return dict(common, highlight=False, evidence_state='verified_configuration',
+                    reason='Configured common vault of the SAS Deployment Backup and Recovery Tool is primary. BackupServer.ini is fallback evidence for the Midtier Local Vault row.')
     owners = [h.get('hostname') or h.get('fqdn') for h in model.r.hosts]
     if (not owners or not records or any(not r.get('value') for r in records)
             or not all(any(model.r.same_host(owner, item['host']) for r in records

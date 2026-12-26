@@ -92,6 +92,10 @@ def test_local_vault_is_midtier_only_and_common_path_is_primary(tmp_path):
                                 source=dict(bundle['facts'][0]['source'], locator='property:svrbakupevm.shared.vault.dir')))
     row = RemainingData(Resolver(bundle, {})).backup()[0]
     assert row['local_vaults'][0]['value'] == '/sas/backup/vault/Lev2'
+    from app.platforms.sas94.deployment_backup import displayed_vaults, vault_narrative
+    assert vault_narrative(RemainingData(Resolver(bundle, {})),
+                           list(displayed_vaults(RemainingData(Resolver(bundle, {})), row['local_vaults'])),
+                           row)['value'] == '/sas/backup/vault/Lev2'
 
 
 @pytest.mark.parametrize('value',['','/network/vault'])

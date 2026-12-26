@@ -61,6 +61,39 @@ def test_explicit_central_vault_and_conflicting_absence(tmp_path):
     assert row['status']=='conflict' and row.get('highlight')
 
 
+def test_backup_report_reuses_active_common_vault_and_component_version(tmp_path):
+    bundle = backup_bundle(tmp_path,
+        'svrbakupevm.shared.vault.dir=/opt/sas/centralBackupVault\n'
+        'svrbakupevm.retention.period.days=30\n'
+        'svrbakupevm.configobj.version=9.47')
+    model = RemainingData(Resolver(bundle, {}))
+    rows = model.backup()
+    assert rows[0]['value'] == '/opt/sas/centralBackupVault'
+    assert rows[1]['value'] == '30'
+    assert rows[2]['value'] == '9.47'
+    from app.platforms.sas94.remaining_sections import render
+    nodes, mapping = render('backup', model)
+    text = ''.join(''.join(node.itertext()) for node in nodes)
+    assert '/opt/sas/centralBackupVault' in text
+    assert 'SAS-configuration-directory/Lev1/Backup/Vault' not in text
+    assert '9.47' in text
+    assert 'To be confirmed' not in text
+    assert mapping['vault_narrative']['value'] == '/opt/sas/centralBackupVault'
+
+
+def test_local_vault_is_midtier_only_and_common_path_is_primary(tmp_path):
+    bundle = local_bundle(
+        ('node-a', '/a/Backup/BackupServer.ini', 'backupserver.vault.dir=/fallback/a\n'))
+    bundle['collection_packages'][0]['selected_roles'] = ['compute']
+    assert not RemainingData(Resolver(bundle, {})).backup()[0]['local_vaults']
+    bundle['collection_packages'][0]['selected_roles'] = ['middle-tier']
+    bundle['facts'].append(dict(bundle['facts'][0], id='common', key='configuration.svrbakupevm.shared.vault.dir',
+                                value='/sas/backup/vault/Lev2', evidence_class='file_configuration',
+                                source=dict(bundle['facts'][0]['source'], locator='property:svrbakupevm.shared.vault.dir')))
+    row = RemainingData(Resolver(bundle, {})).backup()[0]
+    assert row['local_vaults'][0]['value'] == '/sas/backup/vault/Lev2'
+
+
 @pytest.mark.parametrize('value',['','/network/vault'])
 def test_common_vault_requires_software_component_owner(tmp_path,value):
     bundle=backup_bundle(tmp_path,'svrbakupevm.shared.vault.dir='+value,object_type='ServerComponent')
@@ -120,14 +153,12 @@ def test_native_collector_collects_only_local_configuration(tmp_path, content_mo
     assert 'PRIVATE_' not in json.dumps(bundle)
     model=RemainingData(Resolver(bundle,{}));row=model.backup()[0]
     assert row['value'] is None
-    assert row['local_vaults']
-    assert row['local_vaults'][0]['value']=='/custom/shared-looking/local'
+    # This fixture deliberately collects Metadata/Compute only.  Local Vault
+    # is a Midtier-only report row, so unrelated bundles remain excluded.
+    assert not row['local_vaults']
     from app.platforms.sas94.product_repositories import RepositoryData
     repositories=RepositoryData(model.r).report_rows(selected[0]['scope']['host'])
-    local=next(row for row in repositories if row['property']=='backupserver.vault.dir')
-    assert local['product']=='SAS Deployment Backup and Recovery Tool — Local Vault'
-    assert local['path']['value']=='/custom/shared-looking/local'
-    assert not local['path'].get('highlight')
+    assert not any(row['property']=='backupserver.vault.dir' for row in repositories)
 
 
 def local_bundle(*configurations):

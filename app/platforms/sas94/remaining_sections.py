@@ -319,7 +319,7 @@ def render(key,model,host=None):
             (paragraph, match), = [(node, m) for node in nodes if node.tag.endswith('}p')
                                    for m in marker.finditer(text_of(node))]
             start, end = match.span()
-            narrative = vault_narrative(model, displayed)
+            narrative = vault_narrative(model, displayed, rows[0])
             value = narrative.get('value') or MISSING
             replace_range(paragraph, start, end, value)
             if narrative.get('highlight'):

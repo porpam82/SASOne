@@ -45,7 +45,7 @@ def test_cover_preserves_all_products_and_proportions(count, ratio, points):
         _format_audit([source], [tree])
 
 
-def test_cover_overflow_is_a_review_failure(monkeypatch):
+def test_cover_first_table_page_is_not_a_hard_failure(monkeypatch):
     import json
     from hashlib import sha256
     from pathlib import Path
@@ -55,7 +55,10 @@ def test_cover_overflow_is_a_review_failure(monkeypatch):
             source_sha256=sha256(Path(args[2]).read_bytes()).hexdigest(), first_table_page=3)))
     monkeypatch.setattr("app.platforms.sas94.word_integrity.write_docx", lambda parts, path: path.write_bytes(parts["word/document.xml"]))
     monkeypatch.setattr('subprocess.run', overflow)
-    with pytest.raises(ValueError, match='complete cover'):
+    # The approved native Word review no longer rejects a cover solely because
+    # the following table starts after page two.  Structural pagination checks
+    # still apply to the generated TOC.
+    with pytest.raises(KeyError, match='bookmark_pages'):
         measure_generated_pages({'word/document.xml': b'<fragment/>'}, required=True)
 
 

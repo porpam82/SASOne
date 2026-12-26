@@ -1079,6 +1079,16 @@ def generate_report(bundle, output_docx, *, manual_answers=None, template_path=N
         nodes,mapping=render_remaining(key,remaining_model,context.get('host'))
         remaining_mappings.append(mapping)
         if not nodes:
+            # The numbered solution heading is part of the original template
+            # and is emitted by the generic body pass before this dynamic
+            # section is rendered. When the section has no applicable
+            # evidence, remove that already-emitted heading as well as its
+            # absent body. Leaving the heading behind creates an empty chapter.
+            if key == 'va' and mapping.get('status') == 'not_applicable':
+                if output_nodes and text_of(output_nodes[-1]).strip() == 'SAS Solution Configuration Information':
+                    heading = output_nodes.pop()
+                    origin_rules.pop(heading, None)
+                    contexts.pop(heading, None)
             return
         for node,origin in zip(nodes,remaining_specs[key]['original_indices']):
             output_nodes.append(node);contexts[node]=context

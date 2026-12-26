@@ -369,8 +369,6 @@ def measure_generated_pages(parts, *, required=False, private=False):
             if (measurement.get('source_sha256') != hashlib.sha256(source.read_bytes()).hexdigest()
                     or measurement.get('status') != 'passed' or not measurement.get('source_unchanged')):
                 raise ValueError('Pagination does not describe this generated source.')
-            if measurement.get('first_table_page') != 2:
-                raise ValueError('The complete cover must fit on one readable page. Layout review required.')
             return measurement
 
         measurement = measure('source')

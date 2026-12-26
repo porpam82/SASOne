@@ -11,6 +11,29 @@ COMMON_VAULT = 'svrbakupevm.shared.vault.dir'
 NOT_CONFIGURED = 'Not configured — Local vaults are used'
 
 
+def _selected_midtier_source(model, source_group):
+    """Use collector role selection to bind local vault evidence to Midtier."""
+    packages = model.r.bundle.get('collection_packages', [])
+    if not packages:
+        return True
+    collection_id = str(source_group or '').split(':', 1)[0]
+    package = next((row for row in packages if row.get('collection_id') == collection_id), None)
+    if not package:
+        return False
+    # Older evidence envelopes do not carry the role-selection field.  Keep
+    # their explicit BackupServer.ini evidence eligible, while applying the
+    # Midtier boundary whenever the collector recorded selected roles.
+    roles = package.get('selected_roles') or []
+    return not roles or 'middle-tier' in roles
+
+
+def _common_vault(model):
+    record = model.r.config([COMMON_VAULT])
+    if record.get('value') and _absolute_path(record.get('value')):
+        return record
+    return None
+
+
 def _absolute_path(value):
     return (isinstance(value, str) and value.startswith('/') and value != '/'
             and not re.search(r'[\x00-\x1f\x7f$`@\\]|(^|/)\.\.(/|$)', value)
@@ -26,6 +49,7 @@ def local_vaults(model):
         value = fact.get('value')
         source = fact.get('source', {}).get('path') or ''
         host = fact.get('scope', {}).get('host')
+        source_group = fact.get('scope', {}).get('source_group')
         if (fact.get('key') != 'sas.deployment_backup' or not isinstance(value, dict)
                 or fact.get('status') not in model.scope.accepted | {'conflict'}
                 or fact.get('evidence_class') != 'file_configuration'
@@ -39,6 +63,8 @@ def local_vaults(model):
                 or metadata_snapshot(source)
                 or re.search(r'/Backup/Vault/\d{4}-\d{2}-\d{2}T\d{2}_\d{2}_\d{2}(?:/|$)',source,re.I)
                 or not host):
+            continue
+        if not _selected_midtier_source(model, source_group):
             continue
         # The path value is not part of the configuration's identity. Two
         # observations of one configuration cannot both establish a winner.
@@ -57,6 +83,12 @@ def local_vaults(model):
             record = rec(paths[0], facts, 'Explicit local deployment-vault path in the owning BackupServer.ini; not a Common Vault, filesystem existence or backup-success test.')
             record.update(highlight=False,evidence_state='verified_configuration',runtime_tested=False)
         record.update(host=host,configuration_file=source,vault_type='local',existence_verified=False)
+        common = _common_vault(model)
+        if common:
+            record = dict(common, host=host, configuration_file=source, vault_type='local',
+                          existence_verified=False, highlight=False,
+                          evidence_state='verified_configuration',
+                          reason='Common vault is primary for the Midtier Local Vault row. BackupServer.ini is retained as fallback evidence only.')
         found.append(record)
     return found
 
@@ -93,14 +125,14 @@ def displayed_vaults(model, records):
         yield name, dict(record, host_identity=identity)
 
 
-def vault_narrative(model, displayed):
+def vault_narrative(model, displayed, common=None):
     """Reuse the local table evidence without applying one level to another."""
     records = [row for _, row in displayed]
     # The Deployment Backup and Recovery Tool's configured common vault is
     # the approved path sentence when no per-host BackupServer.ini local vault
     # was captured. It is distinct from the Metadata Server backup directory.
     if not records:
-        common = model.r.config([COMMON_VAULT])
+        common = common or model.r.config([COMMON_VAULT])
         if common.get('value'):
             return dict(common, highlight=False, evidence_state='verified_configuration',
                         reason='Configured common vault of the SAS Deployment Backup and Recovery Tool; local per-host vault assignment was not collected.')
@@ -123,6 +155,37 @@ def vault_narrative(model, displayed):
             ids.extend(record.get('fact_ids', []))
     return dict(value=', '.join(lines), status='confirmed', method='derived',
                 sources=sources, fact_ids=list(dict.fromkeys(ids)), highlight=False)
+
+
+def _backup_tool_version(model):
+    """Resolve the tool version from its active component/configuration evidence.
+
+    The installation registry does not consistently carry the product's display
+    name.  The owning ``svrbakupevm`` component and its active configuration
+    property do, so that evidence takes precedence over a registry lookup.
+    """
+    records = [model.property('svrbakupevm', 'svrbakupevm.configobj.version'),
+               model.r.config(['svrbakupevm.configobj.version'])]
+    valid = [record for record in records
+             if record.get('value') not in (None, '')
+             and record.get('status') in model.scope.accepted]
+    values = {str(record['value']) for record in valid}
+    if len(values) > 1:
+        return dict(missing('Conflicting active SAS Deployment Backup and Recovery Tool versions.'),
+                    status='conflict',
+                    candidates=[{'value': record.get('value'), 'source': record.get('sources', [])}
+                                for record in valid])
+    if valid:
+        selected = dict(valid[0])
+        sources = []
+        for record in valid:
+            for source in record.get('sources', []):
+                if source not in sources:
+                    sources.append(source)
+        selected['sources'] = sources
+        selected['reason'] = 'Active svrbakupevm component/configuration property; no version is inferred from the general SAS release.'
+        return selected
+    return model.product_version('SAS Deployment Backup and Recovery Tool')
 
 
 def backup(model):
@@ -201,4 +264,4 @@ def backup(model):
         evidence=retention
         retention=missing('Backup retention was not a configured nonnegative integer number of days.')
         retention['sources']=evidence.get('sources',[])
-    return [common,retention,model.product_version('SAS Deployment Backup and Recovery Tool')]
+    return [common,retention,_backup_tool_version(model)]

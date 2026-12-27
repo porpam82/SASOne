@@ -126,7 +126,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     def annotations(anchor, key, rec):
         # Citations remain on the classified values in the audit, not as Word
         # paragraphs. Keep substantive warnings and literal technician notes.
-        missing_label = '[INFORMATION NOT PROVIDED]\n' if rec['status'] in {'missing', 'optional'} and not rec['value'] else ''
+        missing_label = '[NÃO EVIDENCIADO]\n' if rec['status'] in {'missing', 'optional'} and not rec['value'] else ''
         validation_notes, references = [], []
         for part in rec.get('note_parts', []):
             if part['origin'] in GENERATED:
@@ -223,7 +223,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 parts.append(Content((' / ' if parts else '') + value['value'], value['content_origin'],
                                      value.get('source') or 'Explicitly generated value'))
             if rec['status'] in {'missing', 'review'}:
-                parts.append(Content(('\nNeeds validation.' if parts else '[INFORMATION NOT PROVIDED]'), VALIDATION,
+                parts.append(Content(('\nNeeds validation.' if parts else '[NÃO EVIDENCIADO]'), VALIDATION,
                                      'app/report.py: cover field validation'))
             set_p_parts(paras[answer_index], parts)
         set_p(paras[17], f'Version {version}.0')

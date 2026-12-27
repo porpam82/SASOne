@@ -17,3 +17,12 @@ Only SAS 9.4/SWO work belongs in this list. Viya 4 remains outside scope.
 | 11. Collector changes after evidence/document acceptance | Deferred | Collector entry-point and read-only rules are in Git. | `collectors/sas94/collect_sas94.sh`, `discovery_sas94.sh` | Do not extend capture until the evidence gap and document effect are demonstrated. | Depends on priorities 1–10. |
 | 12. Logos, Windows/PowerShell, backups and browser | Deferred to end | Existing generic code/docs and tests exist. | `logo_acquisition.py`, `Collect-SAS94.ps1`, `deployment_backup.py`, `tests/e2e/` | Validate only after core evidence and document acceptance. | Separate environments and private sources required. |
 | 13. Keep SWO last active | Active rule | Recovery explicitly records SWO as the last active work. | `docs/sas94/SAS94_SWO_HANDOVER.md` | Do not start SWO implementation until priorities 1–12 are closed or owner reprioritizes. | Scope and evidence are not yet established. |
+
+### Pendente — specification regression / JUnit traceability
+
+- **Estado**: Pendente. O GitHub Actions executa a suíte no container de validação. Os testes principais concluíram com sucesso no último run, mas o gate de `scripts/specification_regression.py` continua a falhar.
+- **Causa conhecida**: os resultados JUnit produzidos pela execução não estão a ser associados corretamente aos selectors definidos em `docs/sas94/SPECIFICATION_TRACEABILITY.json`. Como consequência, alguns requisitos aparecem como `not_executed` no `specification-results.json`, mesmo quando os testes correspondentes foram executados pela suíte.
+- **Ficheiros relacionados**: `scripts/specification_regression.py`, `docs/sas94/SPECIFICATION_TRACEABILITY.json` e o relatório privado `specification-results.json` produzido pelo workflow.
+- **Próxima ação**: rever a normalização entre `classname`/`name` do JUnit e os selectors `tests/...::test_...` da matriz, reproduzir o caso no mesmo container e confirmar a associação sem enfraquecer a matriz nem ignorar falhas reais.
+- **Limite atual**: esta situação não constitui uma falha confirmada do portal publicado. A suíte não deve ser declarada totalmente verde enquanto o gate permanecer pendente.
+- **CI**: o GitHub Actions continua com este gate por resolver. Não alterar a baseline, o Coolify ou o comportamento de produção durante essa investigação.

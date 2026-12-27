@@ -158,7 +158,7 @@
         "tests/test_sas94_setinit_products.py::test_same_site_platform_expiry_does_not_merge_supplied_and_runtime_products",
         "tests/test_sas94_supplied_license_adapter.py::test_supplied_license_preserves_selected_fields_without_physical_host_binding",
         "tests/test_sas94_functional_review.py::test_cover_preserves_all_products_and_proportions",
-        "tests/test_sas94_functional_review.py::test_cover_overflow_is_a_review_failure",
+        "tests/test_sas94_functional_review.py::test_cover_first_table_page_is_not_a_hard_failure",
         "tests/test_sas94_environment_licences.py::test_shared_order_is_not_environment_authority",
         "tests/test_sas94_environment_licences.py::test_two_hosts_and_replacement_site_reach_all_word_consumers"
       ],
@@ -206,7 +206,7 @@
         "tests/test_sas94_setinit_products.py::test_same_site_platform_expiry_does_not_merge_supplied_and_runtime_products",
         "tests/test_sas94_supplied_license_adapter.py::test_supplied_license_preserves_selected_fields_without_physical_host_binding",
         "tests/test_sas94_functional_review.py::test_cover_preserves_all_products_and_proportions",
-        "tests/test_sas94_functional_review.py::test_cover_overflow_is_a_review_failure",
+        "tests/test_sas94_functional_review.py::test_cover_first_table_page_is_not_a_hard_failure",
         "tests/test_sas94_environment_licences.py::test_shared_order_is_not_environment_authority",
         "tests/test_sas94_environment_licences.py::test_two_hosts_and_replacement_site_reach_all_word_consumers"
       ]
@@ -2371,7 +2371,7 @@
         "tests/test_sas94_general_summary.py::test_both_collector_network_shapes_and_fqdn_derivation",
         "tests/test_sas94_general_summary.py::test_collector_optional_lscpu_and_foundation_config_without_python",
         "tests/test_sas94_general_summary.py::test_conflicting_matched_order_and_release_not_silently_confirmed",
-        "tests/test_sas94_general_summary.py::test_defaults_are_host_scoped_yellow_and_verified_paths_win",
+        "tests/test_sas94_general_summary.py::test_unverified_conventional_paths_are_not_inferred_and_verified_paths_win",
         "tests/test_sas94_general_summary.py::test_hardware_has_units_and_is_never_inferred_from_licence_or_cpu_model",
         "tests/test_sas94_general_summary.py::test_host_orders_are_matched_by_identity_and_sources_retained",
         "tests/test_sas94_general_summary.py::test_recorded_webservices_authentication_is_not_global_web_policy",
@@ -3244,7 +3244,7 @@
         "tests/test_sas94_generation_indexes.py::test_generation_reuses_section_models_without_changing_complete_mappings",
         "tests/test_sas94_key_configuration.py::test_ambiguous_or_executable_shell_is_not_path_evidence",
         "tests/test_sas94_key_configuration.py::test_derived_paths_are_visible_yellow_and_keep_their_source",
-        "tests/test_sas94_key_configuration.py::test_explicit_case_roles_seed_expected_files_without_proving_paths",
+        "tests/test_sas94_key_configuration.py::test_explicit_case_roles_do_not_create_unobserved_component_specs",
         "tests/test_sas94_key_configuration.py::test_full_and_targeted_generation_keep_other_sections_identical",
         "tests/test_sas94_key_configuration.py::test_metadata_associations_and_command_paths_are_selected_without_credentials",
         "tests/test_sas94_key_configuration.py::test_multi_machine_scopes_each_original_group_to_its_local_components",
@@ -3252,7 +3252,7 @@
         "tests/test_sas94_key_configuration.py::test_original_source_references_and_metadata_knownby_are_reusable",
         "tests/test_sas94_key_configuration.py::test_render_keeps_only_original_labels_and_yellow_unknown_values",
         "tests/test_sas94_key_configuration.py::test_shell_discovery_web_instances_feed_report_without_numeric_limits",
-        "tests/test_sas94_key_configuration.py::test_single_machine_uses_all_core_tier_specs_but_does_not_invent_paths",
+        "tests/test_sas94_key_configuration.py::test_single_machine_uses_only_evidenced_component_specs",
         "tests/test_sas94_key_configuration.py::test_unknown_local_components_remain_explicit_in_diagnostics",
         "tests/test_sas94_key_configuration.py::test_web_instances_follow_collected_roots_without_a_fixed_number_list"
       ],

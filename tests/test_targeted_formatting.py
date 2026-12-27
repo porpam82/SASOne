@@ -103,7 +103,7 @@ def test_cluster_values_have_no_leading_blank_and_keep_content_and_table_layout(
     if conflict:
         assert all(value in text for value in ('Shared', 'Dedicated', 'Confirm tenancy with customer.', 'Needs validation'))
     else:
-        assert 'INFORMATION NOT PROVIDED' in text
+        assert 'NÃO EVIDENCIADO' in text
     assert data['report_validation']['passed']
 
 

@@ -8,7 +8,10 @@ from lxml import etree
 
 from ...redaction import redact
 
-MAX_DATA_BYTES = 25 * 1024 * 1024
+# The official viya4-ark deployment report can exceed 25 MiB when it includes
+# the complete Kubernetes inventory. Keep a bounded limit while accepting the
+# real report size observed in supported collections.
+MAX_DATA_BYTES = 40 * 1024 * 1024
 
 
 def scalar(value):

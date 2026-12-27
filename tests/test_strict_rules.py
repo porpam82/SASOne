@@ -381,7 +381,7 @@ def test_complete_url_table_does_not_trigger_missing_url_commands_or_optional_wa
     omitted = {n['key'] for n in data['report_review']['omitted_notes']}
     assert {'deployment.custom_configurations', *URL_KEYS} <= omitted
     assert text.count('No incidents were reported.') == 4
-    assert '[INFORMATION NOT PROVIDED]' in text  # Required fields still need an answer.
+    assert '[NÃO EVIDENCIADO]' in text  # Required fields still need an answer.
 
 
 def test_review_cleanup_keeps_conflicting_values_notes_and_scope_limitations(package, tmp_path):

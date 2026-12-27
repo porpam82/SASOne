@@ -1,12 +1,12 @@
 # Final document report
 
-This revision was generated from the synthetically redacted real laboratory collection, sanitized viya4-ark HTML/JSON derivatives and sanitized Consul/LDAP evidence. It is not generated from the original restricted TGZ or original ARK reports.
+Status: final Viya 4 laboratory report generated from the sanitized collection and structurally validated.
 
 - DOCX: `final-viya4-report.docx`
 - PDF: `final-viya4-report.pdf`
-- Previews: `WORD_PREVIEWS/page-01.png` through `page-28.png`
-- Provenance: `final-viya4-report.provenance.json`
-- Yellow highlights: unresolved fields only
-- Secure omissions: `[VALOR OMITIDO POR SEGURANÇA]`
-- Unknown fields: `[NÃO EVIDENCIADO]`
-- Review status: owner manual review required
+- PNG previews: `WORD_PREVIEWS/page-01.png` through `page-29.png`
+- Provenance: `final-viya4-report.provenance.json`, `provenance.json`, and `content-provenance.json`
+- Sources: sanitized get-k8s-info TGZ, sanitized Viya4 ARK HTML and JSON, and sanitized Consul/LDAP evidence
+- Unknown values remain marked with `[NÃO EVIDENCIADO]` or `Needs validation` where applicable
+- Security-redacted values remain marked `[VALOR OMITIDO POR SEGURANÇA]`
+- Microsoft Word native acceptance remains unavailable. Owner review is required.

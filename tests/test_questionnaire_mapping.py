@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 
 from app.platforms.viya4.collector import extract, resolve
 from app.platforms.viya4.fields import CHOICES
-from app.provenance import TECHNICIAN
+from app.provenance import TECHNICIAN, VALIDATION
 from app.platforms.viya4.report import AI, NS, W, generate, text_of
 from app.platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
 
@@ -113,14 +113,15 @@ def test_empty_incident_sections_use_user_supplied_note_without_ai_label(package
     data = extract(package())
     path = tmp_path/'empty.docx'
     generate(data, {}, path)
-    entries = [e for e in data['content_provenance']['entries'] if e['text'] == 'No incidents were reported.']
-    assert len(entries) == 4 and all(e['origin'] == TECHNICIAN for e in entries)
+    marker = '[NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES]'
+    entries = [e for e in data['content_provenance']['entries'] if e['text'] == marker]
+    assert len(entries) == 4 and all(e['origin'] == VALIDATION for e in entries)
     answers = {'engagement.issues_encountered': 'Incident recorded.',
                'engagement.resolved_issues': 'Incident resolved.',
                'engagement.outstanding_issues': {'note': 'Waiting for confirmation.'},
                'engagement.support_cases': '2026-09-17 | CS123 | Incident | Open'}
     generate(data, answers, tmp_path/'filled.docx')
-    assert not any(e['text'] == 'No incidents were reported.' for e in data['content_provenance']['entries'])
+    assert not any(e['text'] == marker for e in data['content_provenance']['entries'])
 
 
 def test_partial_questionnaire_cli_reuses_adjacent_provenance(package, tmp_path, monkeypatch, questionnaire):

@@ -1,0 +1,26 @@
+# Validation
+
+- Controlled template checks passed: customer identity and section 2.3 order/version fields replace their placeholders inline; a populated product-list heading has no brackets. Other fields, table headers and static account sections are preserved.
+- Section 3.3 contains concrete eligible access URLs; wildcard subdomain and explicitly rejected routes remain in JSON audit only.
+- Section 3.5 uses the source DEPLOYPATH instead of the old questionnaire path; this field is not requested in Excel.
+- Personnel roles are seeded from the template in Excel; Word personnel tables contain exclusively the named questionnaire rows.
+- Empty incident sections explicitly remain unknown: [NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES].
+- Excel contains only missing fields and unfilled template roles; no collected data, prior answers or audit sheets. Suggested dropdowns accept custom text.
+- Source-supported values, components, technician responses and source references are not labelled AI-generated or highlighted yellow.
+- Generated inline Source: citations are omitted from Word; source references remain in the JSON audits.
+- Routine configured-URL and empty-optional-field notes are audit-only. Repeated field warnings are shown once; related field/command warnings are consolidated.
+- Missing-URL retrieval suggestions are emitted only for absent values, not merely for fields with review status.
+- Only generated content and validation notes use labelled yellow runs with black text; mixed cells and paragraphs retain normal source text.
+- Every Word text fragment is classified into one of the five information-origin categories and checked against its provenance; no unclassified text remains.
+- Original template text is checked against the original DOCX; propagated namespace values retain their source/technician origin.
+- Namespace substitutions cover nested command text boxes; static template content remains preserved.
+- Source ownership retained per project; the questionnaire customer name takes explicit precedence, with the licence holder retained in audit. The collected deployment directory also takes explicit precedence; other conflicting values remain visible.
+- General source-context differences are recorded in the audit, not repeated as AI warnings on each supplied response.
+- Selected answers: none; answers can be completed directly in JSON or the web editor..
+- No Excel input or output is required; answers.json preserves editable answers and metadata.
+- All input SHA-256 hashes unchanged.
+- URL candidate audit read 4834 text files/archive members; candidates were not automatically promoted to installation facts.
+- New Word contains sanitized evidence and source hashes, without original HTML/OLE attachments. Original sources and full provenance are restricted working artifacts, not confidential-free exports.
+- Layout checked structurally in OOXML; final Microsoft Word pagination has not been rendered.
+- Extraction counts: {"Manual / additional evidence": 23, "Automatic": 22, "Automatic; needs validation": 5}
+- Fields/artifacts requiring review in this source combination: 21.

@@ -282,7 +282,7 @@ def review_installation_sources(input_dir, output_dir, *, version=3, complement=
         '- Section 3.3 contains concrete eligible access URLs; wildcard subdomain and explicitly rejected routes remain in JSON audit only.',
         '- Section 3.5 uses the source DEPLOYPATH instead of the old questionnaire path; this field is not requested in Excel.',
         '- Personnel roles are seeded from the template in Excel; Word personnel tables contain exclusively the named questionnaire rows.',
-        '- Empty incident sections use the user-supplied wording: No incidents were reported.',
+        '- Empty incident sections explicitly remain unknown: [NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES].',
         '- Excel contains only missing fields and unfilled template roles; no collected data, prior answers or audit sheets. Suggested dropdowns accept custom text.',
         '- Source-supported values, components, technician responses and source references are not labelled AI-generated or highlighted yellow.',
         '- Generated inline Source: citations are omitted from Word; source references remain in the JSON audits.',

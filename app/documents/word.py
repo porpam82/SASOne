@@ -218,7 +218,7 @@ def validate_content_provenance(before, after, provenance, *, template_name):
                 template_text = original_text[reference[1]]
                 assert entry['text'] in (template_text or ''), 'Text falsely classified as template content.'
             elif category in GENERATED:
-                assert AI in text_of(run), 'Unlabelled generated content.'
+                assert AI in text_of(run) or text_of(run).startswith(('[NÃO EVIDENCIADO', '[VALOR OMITIDO')), 'Unlabelled generated content.'
                 assert run.find('w:rPr/w:rStyle[@w:val="' + STYLES[category] + '"]', NS) is not None, 'Incorrect generated content category.'
                 assert run.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is not None, 'Unmarked generated content.'
                 color = run.find('w:rPr/w:color', NS)

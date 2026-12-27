@@ -1,13 +1,10 @@
-Viya 4/document test results
-
-Selected suite: tests/test_strict_rules.py tests/test_targeted_formatting.py tests/test_viya_ark_size.py tests/test_collector.py tests/test_deployment.py tests/test_documents.py tests/test_report_field_substitutions.py tests/test_template_v2.py tests/test_viya_cover_review_status.py tests/test_viya_web_sources.py
-Result: 109 passed, 3 warnings
-
-Sanitized collection parser: passed
-Sanitized ARK JSON parser: passed
-Sanitized ARK HTML parser: passed
-DOCX ZIP/XML validation: passed
-DOCX confidentiality helper: passed
-PDF conversion: passed
-PNG validation: 28 passed
-Native Word review: unavailable
+Targeted tests: 54 passed.
+Tests: test_viya_mapping_v2.py, test_questionnaire_mapping.py, test_strict_rules.py, test_targeted_formatting.py.
+DOCX ZIP/XML validation: passed.
+Relationships: passed.
+Bookmarks: passed, 75 start and 75 end.
+Confidentiality scan: passed.
+LDAP highlight check: passed, observed LDAP values not yellow.
+PDF: 29 pages.
+PNG previews: 29 files.
+Microsoft Word native validation: unavailable. Manual owner review remains required.

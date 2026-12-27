@@ -66,8 +66,8 @@ def test_empty_incidents_immediately_follow_unchanged_headings(package, tmp_path
     for label in ('Issues Encountered', 'Resolved Issues', 'Outstanding Issues'):
         original, actual = heading(before, label), heading(after, label)
         assert etree.tostring(actual) == etree.tostring(original)
-        assert text_of(actual.getnext()) == 'No incidents were reported.'
-        assert not actual.getnext().findall('.//'+W+'highlight')
+        assert text_of(actual.getnext()) == '[NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES]'
+        assert actual.getnext().find('.//'+W+'highlight') is not None
 
 
 def test_literal_technician_incident_sentence_and_notes_remain_valid(package, tmp_path):

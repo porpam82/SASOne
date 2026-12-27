@@ -6,7 +6,7 @@ from ...documents.word import text_of
 COVER_FIELDS = [(8, 9, 'document.solution_name', '[ Insert SAS Solution name ]'),
                 (12, 13, 'customer.name', '[INSERT CUSTOMER NAME OR LOGO]')]
 
-EMPTY_INCIDENT_TEXT = 'No incidents were reported.'
+EMPTY_INCIDENT_TEXT = '[NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES]'
 
 EMPTY_INCIDENT_REFERENCE = 'User-supplied wording and rule for empty sections 2.3.1–2.3.4'
 

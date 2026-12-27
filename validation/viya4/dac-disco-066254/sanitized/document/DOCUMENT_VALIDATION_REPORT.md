@@ -1,13 +1,9 @@
 # Document validation report
 
-- DOCX ZIP integrity: passed
-- DOCX XML parsing: passed
-- Open XML relationships and media package: passed by package validation
-- `[NÃO EVIDENCIADO]` markers: present
-- Yellow highlight runs: present for unresolved fields
-- DOCX confidentiality helper: passed, policy `vds-confidentiality-v1`
-- PDF conversion: passed with LibreOffice headless 7.1.8.1
-- PDF pages: 28
-- PNG previews: 28, all image validation checks passed
-- Secret scan on DOCX, PDF text and provenance: passed for known credential patterns
-- Native Microsoft Word acceptance: not available
+- DOCX ZIP and XML integrity passed.
+- Open XML relationships, media, and bookmarks passed.
+- Confidentiality scan passed for the published artifacts.
+- LDAP observed values are visible without yellow highlighting. The redacted userDN remains `[VALOR OMITIDO POR SEGURANÇA]`.
+- PDF contains 29 pages and 29 PNG previews were generated from the final document.
+- The final provenance files use execution ID `revision-mapping-v2-regenerated-20261227T193648.058952+0000`.
+- Microsoft Word native validation was unavailable and remains a manual owner-review limitation.

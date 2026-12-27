@@ -106,7 +106,7 @@ def _yaml_mapping(raw):
     return documents[0]
 
 
-def resource_urls(resources, source):
+def resource_urls(resources, source, ingress_host=''):
     candidates = []
     for item in resources:
         spec = item.get('spec', {})
@@ -133,10 +133,37 @@ def resource_urls(resources, source):
                     if host:
                         candidates.append({'component': name, 'url': ('https' if host in tls else 'http') + '://' + host + path.get('path', '/'),
                                            'source': source, 'status': 'observed', 'note': ''})
+        elif kind == 'HTTPProxy':
+            # Contour HTTPProxy resources carry explicit application paths.
+            # The host is supplied only from the collected ingress-input
+            # ConfigMap.  Never construct a host from a component name.
+            host = str(ingress_host or '').strip()
+            if not host:
+                continue
+            for route in spec.get('routes', []):
+                if not isinstance(route, dict):
+                    continue
+                for condition in route.get('conditions', []):
+                    path = condition.get('prefix') if isinstance(condition, dict) else ''
+                    if path:
+                        candidates.append({'component': name, 'url': 'https://' + host + path,
+                                           'source': source, 'status': 'observed', 'note': ''})
     # Only explicit application paths enter the application table; API endpoints
     # remain in the source inventory. No path is constructed from a component name.
-    return [c for c in candidates if urlsplit(c['url']).path.lower().rstrip('/') in APP_PATHS
-            or urlsplit(c['url']).path.startswith('/SAS')]
+    result = []
+    seen = set()
+    for candidate in candidates:
+        parsed = urlsplit(candidate['url'])
+        path = parsed.path.rstrip('/') or '/'
+        if path.lower() not in APP_PATHS and not path.startswith('/SAS'):
+            continue
+        normalized = parsed._replace(path=path).geturl()
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        candidate = {**candidate, 'url': normalized}
+        result.append(candidate)
+    return result
 
 
 def merge_urls(extracted, candidates):

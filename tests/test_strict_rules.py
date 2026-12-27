@@ -114,7 +114,7 @@ def test_additional_url_omits_routine_notes_and_keeps_substantive_warning(packag
     assert any(e['text'] == url and e['reference'] == source for e in data['content_provenance']['entries'])
     highlighted = ''.join(text_of(r) for r in extra.findall('.//w:r', NS) if r.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is not None)
     retained = note == 'Route was explicitly rejected by the controller.'
-    assert highlighted == (AI + 'Needs validation: ' + note if retained else '')
+    assert highlighted == (AI + ': ' + note if retained else '')
     if note and not retained:
         assert any(e['text'] == note for e in data['report_review']['omitted_notes'])
     assert data['additional_urls'][0]['note'] == note
@@ -380,7 +380,7 @@ def test_complete_url_table_does_not_trigger_missing_url_commands_or_optional_wa
         assert_source_text(table, 'https://second.test/' + key)
     omitted = {n['key'] for n in data['report_review']['omitted_notes']}
     assert {'deployment.custom_configurations', *URL_KEYS} <= omitted
-    assert text.count('No incidents were reported.') == 4
+    assert text.count('[NÃO EVIDENCIADO — NÃO FOI FORNECIDA EVIDÊNCIA DE INCIDENTES]') == 4
     assert '[NÃO EVIDENCIADO]' in text  # Required fields still need an answer.
 
 

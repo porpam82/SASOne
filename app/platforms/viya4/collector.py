@@ -111,7 +111,17 @@ def _extract(a):
 
     def fact(key, value, source, note='', status='observed'):
         if value is not None and str(value).strip():
-            facts[key] = {'value': redact(value), 'source': source, 'status': status, 'note': note}
+            safe_value = redact(value)
+            # A redacted bind DN is evidence that a configured value exists,
+            # but the redaction itself is never an observed DN.
+            if key == 'identity.ldap.bind_user_dn' and ('REDACTED' in safe_value or 'sensitive data removed' in safe_value.casefold()):
+                safe_value = '[VALOR OMITIDO POR SEGURANÇA]'
+                status = 'redacted'
+                note = 'Binding User DN was present in the source but withheld for security.'
+            record = {'value': safe_value, 'source': source, 'status': status, 'note': note}
+            if status == 'redacted':
+                record['content_origin'] = VALIDATION
+            facts[key] = record
 
     def objects(name):
         text = a.read(name)
@@ -250,6 +260,14 @@ def _extract(a):
         unique = sorted({v for v,_ in values if v.strip()})
         if unique:
             fact(field, '\n'.join(unique), values[0][1], 'Consul exports disagree.' if len(unique)>1 else '', 'review' if len(unique)>1 else 'observed')
+    if collected.get('identity.ldap.host'):
+        ldap_source = collected['identity.ldap.host'][0][1]
+        fact('identity.provider', 'LDAP', ldap_source, 'LDAP provider configuration was collected.')
+        fact('identity.authentication_methods', 'LDAP', ldap_source, 'LDAP authentication configuration was collected.')
+        directory_type = 'OpenLDAP' if any('openldap' in member.casefold() for member in a.members) else 'LDAP'
+        fact('identity.ldap.type', directory_type, ldap_source,
+             'The deployment includes the OpenLDAP resource and LDAP provider configuration.' if directory_type == 'OpenLDAP'
+             else 'LDAP provider configuration was collected.')
     urls = {v.split(':',1)[0].lower() for v,_ in collected.get('_url',[]) if ':' in v}
     modes = {v.lower() for v,_ in collected.get('_startTLS.mode',[])}
     if urls:
@@ -324,6 +342,17 @@ def _extract(a):
                 warnings.append('O namespace dos assets de deployment difere do namespace observado no cluster.')
         except yaml.YAMLError:
             asset_note = 'The collected kustomization is invalid YAML; confirm the original deployment file.'
+    safe_custom = []
+    for member in sorted(a.members):
+        if not member.startswith('assets/site-config/'):
+            continue
+        lower = member.casefold()
+        if any(word in lower for word in ('secret', 'password', 'license', 'certificate', 'private', 'key')):
+            continue
+        safe_custom.append(member.removeprefix('assets/'))
+    if safe_custom:
+        fact('deployment.custom_configurations', '\n'.join(safe_custom), 'assets/site-config/',
+             'Safe configuration paths collected from site-config; sensitive files omitted.')
     error_paths = [n for n in a.members if n.endswith('kubectl_errors.log')]
     error_lines = sum(sum(bool(line.strip()) for line in a.read(n).splitlines()) for n in error_paths)
     if error_lines:

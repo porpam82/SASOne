@@ -140,6 +140,12 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                     reason = 'The retained conflict warning already requests resolution.'
                 elif (key, part['text']) in shown_notes:
                     reason = 'This field warning already appears in the report.'
+                elif (key in {'identity.provider', 'identity.authentication_methods', 'identity.ldap.type'}
+                      and rec['value'] and rec['status'] in {'observed', 'provided'}):
+                    # These fields are observed from the allowlisted LDAP
+                    # evidence. Their explanatory note belongs in provenance,
+                    # not as a yellow validation block in the value cell.
+                    reason = 'Observed LDAP value; explanatory note retained in provenance only.'
                 if reason:
                     omit_note(key, part['text'], reference, reason)
                     continue
@@ -196,7 +202,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             # Discard cleared example paragraphs only in the requested cells,
             # leaving value/note formatting and cell properties intact.
             for p in paras or [anchor]:
-                if len(cell.findall(W+'p')) > 1:
+                if not text_of(p) and len(cell.findall(W+'p')) > 1:
                     cell.remove(p)
 
     extracted['cover_fields'] = {}
@@ -322,7 +328,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):
             record(key, text_of(original[index-1]))
-            set_p(original[index], EMPTY_INCIDENT_TEXT, TECHNICIAN, EMPTY_INCIDENT_REFERENCE)
+            set_p(original[index], EMPTY_INCIDENT_TEXT, VALIDATION, EMPTY_INCIDENT_REFERENCE)
         else:
             present(original[index], key, text_of(original[index]) or text_of(original[index-1]))
     # Additional URL rows retain the original template's cell formatting even
@@ -369,7 +375,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             for cell, val in zip(available.findall(W+'tc'), entry):
                 set_cell(cell, val, rec['content_origin'], rec['source'])
         if key == 'engagement.support_cases' and not entries and not rec.get('technician_response') and not any(p['origin'] not in GENERATED for p in rec.get('note_parts', [])):
-            after(tables[ti], EMPTY_INCIDENT_TEXT, TECHNICIAN, EMPTY_INCIDENT_REFERENCE)
+            after(tables[ti], EMPTY_INCIDENT_TEXT, VALIDATION, EMPTY_INCIDENT_REFERENCE)
         else:
             annotations(tables[ti], key, rec)
 

@@ -11,10 +11,12 @@ ORIGINS = {
     TEMPLATE: 'TEMPLATE CONTENT',
     TECHNICIAN: 'TECHNICIAN-PROVIDED',
     CREATED: 'AI-INFERRED / AI-CREATED',
-    VALIDATION: 'AI-GENERATED VALIDATION NOTE',
+    VALIDATION: 'VALIDATION NOTE',
 }
 GENERATED = {CREATED, VALIDATION}
-AI = '[AI-GENERATED — NEEDS REVIEW]'
+# Validation notes remain visibly marked for human review without exposing an
+# internal generation label in the customer-facing document.
+AI = 'Needs validation'
 
 
 def origin(value, default=SOURCE):
@@ -40,5 +42,8 @@ class Content:
     @property
     def rendered(self):
         if self.origin not in GENERATED or not self.text:
+            return self.text
+        if (self.text.startswith('[NÃO EVIDENCIADO') or self.text.startswith('[VALOR OMITIDO')
+                or self.text.startswith('Needs validation')):
             return self.text
         return ('\n' if self.text.startswith('\n') else '') + AI + '\n' + self.text.lstrip('\n')

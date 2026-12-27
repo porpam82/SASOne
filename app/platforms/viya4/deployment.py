@@ -56,7 +56,11 @@ def ark_data(path):
         'client': scalar(mapping(versions.get('clientVersion')).get('gitVersion')),
         'controller': scalar(cluster.get('ingressController')),
         'controller_version': scalar(cluster.get('ingressVersion')),
-        'database': scalar(mapping(mapping(cluster.get('dbInfo')).get('postgres')).get('type')),
+        # viya4-ark identifies the managed PostgreSQL service by its real
+        # resource key.  Older exports used a ``postgres.type`` object, which
+        # is absent from the Kubernetes deployment report used here.
+        'database': (lambda db: scalar('; '.join(f'{key}={value}' for key, value in db.items()))
+                     if db else '')(mapping(cluster.get('dbInfo')).get('sas-platform-postgres', {})),
         'nodes': inventory, 'node_count': len(inventory),
         'nodes_available': nodes.get('available') is True,
         'sas_components': sorted(scalar(k) for k in mapping(data.get('sasComponents'))),
@@ -197,7 +201,7 @@ def compile_deployment(extracted, report=None, data=None, report_name=None, data
             def walk(value):
                 if isinstance(value, dict):
                     resource = value.get('resourceDefinition')
-                    if isinstance(resource, dict) and resource.get('kind') in {'Ingress', 'Route'}:
+                    if isinstance(resource, dict) and resource.get('kind') in {'Ingress', 'Route', 'HTTPProxy'}:
                         resources.append(resource)
                     for key, child in value.items():
                         if key not in {'secrets', 'resourceDefinition'}:
@@ -207,7 +211,11 @@ def compile_deployment(extracted, report=None, data=None, report_name=None, data
                         walk(child)
             walk(raw.get('sasComponents', {}))
             walk(raw.get('otherComponents', {}))
-            merge_urls(extracted, resource_urls(resources, str(data_name or Path(data).name)))
+            config_maps = mapping(raw.get('kubernetes', {}).get('configMaps'))
+            ingress_host = next((str(item.get('INGRESS_HOST')).strip()
+                                 for item in config_maps.values()
+                                 if isinstance(item, dict) and item.get('INGRESS_HOST')), '')
+            merge_urls(extracted, resource_urls(resources, str(data_name or Path(data).name), ingress_host=ingress_host))
         except (ValueError, OSError):
             pass  # The attachment failure has already been reported above.
     for key, label in [('namespace', 'namespace'), ('server', 'Kubernetes server version'),

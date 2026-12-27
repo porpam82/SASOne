@@ -1,10 +1,9 @@
 # Collection status
 
-- Original TGZ: preserved unchanged outside Git, hash verified, not versioned.
-- Sanitized TGZ: parsed successfully, hash recorded in `SHA256SUMS`.
-- Original ARK HTML/JSON: preserved outside Git. Sanitized ARK derivatives are versioned and parsed successfully.
-- Consul/LDAP evidence: sanitized and used as a supplementary source.
-- Document: regenerated from sanitized TGZ and sanitized ARK derivatives.
-- PDF: generated with LibreOffice headless.
-- PNG previews: 28 generated and validated.
-- Microsoft Word native acceptance: unavailable on this server and pending manual owner review.
+- Original TGZ is preserved unchanged outside Git and is not versioned.
+- Sanitized TGZ is versioned and parsed successfully.
+- Sanitized Viya4 ARK HTML and JSON are versioned and parsed successfully.
+- Consul/LDAP evidence is sanitized and versioned as an allowlist.
+- The final document was regenerated from the sanitized collection.
+- PDF contains 29 pages and 29 PNG previews are versioned.
+- Microsoft Word native acceptance is unavailable on this server and remains pending manual owner review.

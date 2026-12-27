@@ -79,6 +79,8 @@ jobs:
             --volume "$DOTNET_ROOT:/opt/dotnet:ro" \
             --env PYTHONPATH=/workspace \
             --env HOME=/tmp \
+            --env DOTNET_CLI_HOME=/tmp/dotnet-home \
+            --env NUGET_PACKAGES=/tmp/nuget \
             --env TEST_IMAGE="$TEST_IMAGE" \
             --env VIYADOCSAS_PAGINATION_PYTHON=/usr/bin/python3 \
             --workdir /workspace \

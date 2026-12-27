@@ -16,10 +16,13 @@ def main(argv=None):
 
     direct = commands.add_parser('generate', description=GENERATE_DESCRIPTION,
                                  help='Generate a local report from a collection.')
-    direct.add_argument('archive', type=Path)
+    direct.add_argument('archive', type=Path, nargs='?', default=None,
+                        help='Recolha viya4-ark principal. Pode faltar quando se fornece apenas --project-zip.')
     direct.add_argument('output', type=Path)
     direct.add_argument('--deployment', type=Path)
     direct.add_argument('--deployment-data', type=Path)
+    direct.add_argument('--project-zip', type=Path,
+                        help='ZIP de deployment suplementar; nunca substitui a recolha ARK.')
     direct.add_argument('--complement', type=Path)
     direct.add_argument('--answers', type=Path, help='JSON answer records or a web answer envelope; no workbook required.')
     direct.add_argument('--version', type=int, default=1)
@@ -50,6 +53,7 @@ def main(argv=None):
         if args.command == 'generate':
             result = workflows.generate_report(args.archive, args.output, deployment=args.deployment,
                                                deployment_data=args.deployment_data,
+                                               project_zip=args.project_zip,
                                                complement=args.complement, answers_path=args.answers, version=args.version)
             print(f'Relatório: {args.output}\nPontos por esclarecer: {result["pending"]}')
             print(f'Observações viya4-ark: {result["deployment_warnings"]}')

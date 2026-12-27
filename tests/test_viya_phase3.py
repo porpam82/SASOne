@@ -1,0 +1,102 @@
+"""Synthetic Phase 3 integration checks for deployment-package supplementation."""
+import json
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from app.platform_service import extract_installation
+from app.workflows import _merge_deployment_facts, _supplement_with_project, empty_viya_extraction
+
+from .test_viya_deployment_assets import ASSET_NAME, asset_bytes
+from .test_viya_web_sources import attachment
+
+
+def project_with_asset(path, *, cadence='lts', version='2026.09', release='20261224.1798150949175'):
+    with ZipFile(path, 'w', ZIP_DEFLATED) as archive:
+        archive.writestr('project/deploy/dac/' + ASSET_NAME,
+                         asset_bytes(cadence=cadence, version=version, release=release))
+    return path
+
+
+def runtime_bundle(package, *, order='ORDER1', namespace='viya-runtime'):
+    from app.platforms.viya4.collector import extract
+    result = extract(package(namespace=namespace))
+    result['facts']['software.order_number'] = {
+        'value': order, 'source': 'ARK runtime', 'status': 'observed',
+    }
+    return result
+
+
+def test_project_zip_is_discovered_and_combined_with_ark_runtime(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    result = _supplement_with_project(runtime_bundle(package, order='ORDER9'), project)
+    assert result['summary']['namespace'] == 'viya-runtime'
+    assert result['facts']['software.order_number']['value'] == 'ORDER9'
+    assert result['facts']['software.order_number']['supporting_sources'][0]['value'] == 'ORDER9'
+    assert result['web_sources']['deployment_package']['asset']['order_number'] == 'ORDER9'
+
+
+def test_deployment_package_order_conflict_is_review_with_alternatives(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    result = _supplement_with_project(runtime_bundle(package, order='OTHER'), project)
+    fact = result['facts']['software.order_number']
+    assert fact['status'] == 'review' and fact['value'] == ''
+    assert {item['value'] for item in fact['alternatives']} == {'OTHER', 'ORDER9'}
+
+
+def test_deployment_package_release_conflict_remains_review(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip', version='2026.10', release='20261225.2')
+    result = _supplement_with_project(runtime_bundle(package), project)
+    fact = result['facts']['software.version']
+    assert fact['status'] == 'review' and len(fact['alternatives']) == 3
+
+
+def test_without_ark_runtime_package_metadata_is_review_context(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    result = _supplement_with_project(empty_viya_extraction(), project)
+    assert result['summary']['namespace'] == ''
+    assert result['summary']['runtime_status'] == 'missing'
+    assert result['facts']['software.order_number']['status'] == 'observed_from_deployment_package'
+    assert 'deployment.namespace' not in result['web_sources']['deployment_package']
+    assert 'contour' not in json.dumps(result['web_sources']['deployment_package']).casefold()
+
+
+def test_platform_service_accepts_project_without_ark_and_preserves_no_runtime_namespace(tmp_path):
+    input_dir = tmp_path / 'input'
+    input_dir.mkdir()
+    project = project_with_asset(input_dir / 'project.zip')
+    job = {'platform': 'viya4', 'collections': [], 'attachments': {
+        'project_zip': {'stored': project.name, 'name': project.name,
+                        'sha256': __import__('hashlib').sha256(project.read_bytes()).hexdigest()}
+    }, 'answers': {}}
+    result = extract_installation(job, tmp_path)
+    assert result['summary']['namespace'] == ''
+    assert result['summary']['runtime_status'] == 'missing'
+    assert result['facts']['software.order_number']['value'] == 'ORDER9'
+
+
+def test_deployment_package_metadata_cannot_expose_secrets(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    result = _supplement_with_project(runtime_bundle(package), project)
+    serialized = json.dumps(result, sort_keys=True)
+    assert 'PRIVATE KEY' not in serialized
+    assert 'JWT' not in serialized
+    assert 'license.jwt' not in serialized
+
+
+def test_web_upload_accepts_project_zip_without_ark_runtime(isolated_data, tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from .support import authenticate, csrf, wait_ready
+    project = project_with_asset(tmp_path / 'project.zip')
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/'))
+        response = client.post('/installations', data={'csrf': token, 'platform': 'viya4'},
+                               files={'project_zip': ('project.zip', project.read_bytes(), 'application/zip')})
+        assert response.status_code == 200, response.text
+        ident = str(response.url).split('/')[-1]
+        wait_ready(client, ident)
+        from app import db
+        job = db.get(ident)
+        assert not job['collections']
+        assert job['extracted']['summary']['runtime_status'] == 'missing'
+        assert job['extracted']['facts']['software.order_number']['value'] == 'ORDER9'

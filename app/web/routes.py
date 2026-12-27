@@ -299,10 +299,12 @@ async def _upload(request):
     incoming = sum(item.size or 0 for _,item in form.multi_items() if isinstance(item,UploadFile))
     await run_in_threadpool(_admit, incoming)
     uploads = [item for key in ('archive','collections') for item in form.getlist(key) if isinstance(item,UploadFile) and item.filename]
-    if not uploads:
-        raise HTTPException(400, 'Selecione pelo menos uma recolha.')
-    ident = db.create(request.state.workspace, str(form.get('name','')).strip()[:160] or filename(uploads[0].filename),
-        filename(uploads[0].filename), owner_id=request.state.user['id'], platform=platform)
+    project_upload = form.get('project_zip')
+    if not uploads and not (platform == 'viya4' and isinstance(project_upload, UploadFile) and project_upload.filename):
+        raise HTTPException(400, 'Selecione pelo menos uma recolha ou um projeto de deployment Viya.')
+    display_upload = uploads[0] if uploads else project_upload
+    ident = db.create(request.state.workspace, str(form.get('name','')).strip()[:160] or filename(display_upload.filename),
+        filename(display_upload.filename), owner_id=request.state.user['id'], platform=platform)
     folder = config.DATA_DIR/ident/'input'
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:

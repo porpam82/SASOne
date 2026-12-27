@@ -20,7 +20,10 @@ from .platforms.viya4.collector import extract, resolve
 from .platforms.viya4.deployment import compile_deployment
 from .platforms.viya4.fields import FIELDS, CHOICES
 from .platforms.viya4.report import generate
-from .platforms.viya4.source_facts import license_facts, inspect_projects, audit_all_url_sources
+from .platforms.viya4.source_facts import (license_facts, inspect_projects, audit_all_url_sources,
+    inspect_deployment_package)
+from .platforms.viya4.web_sources import apply_web_sources
+from .provenance import SOURCE
 from .platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
 from .questionnaire import WorkbookAnswers
 
@@ -108,14 +111,84 @@ def read_answers(path, extracted):
     return answers, source, raw
 
 
-def generate_report(archive, output, *, deployment=None, deployment_data=None, complement=None, answers_path=None, version=1):
+def empty_viya_extraction():
+    """Create an explicit no-runtime context for deployment-package review."""
+    return {
+        'schema_version': 1, 'facts': {}, 'warnings': [], 'source_records': [],
+        'collected_licenses': [], 'nodes': [], 'service_accounts': [],
+        'additional_urls': [], 'url_candidates': [],
+        'summary': {'platform': 'Viya 4', 'namespace': '', 'namespace_uid': '',
+                    'kubernetes': '', 'openshift': '', 'pods': 0, 'files': 0,
+                    'expanded_bytes': 0, 'contains_private_keys': False},
+        'kustomization': {'text': '', 'status': 'missing',
+                          'source': 'assets/kustomization.yaml'},
+    }
+
+
+def _merge_deployment_facts(extracted, deployment_package):
+    """Add safe package metadata while retaining ARK values and conflicts."""
+    for key, candidate in (deployment_package or {}).get('facts', {}).items():
+        if key not in {'software.order_number', 'software.version'}:
+            continue
+        candidate = {**candidate, 'content_origin': SOURCE,
+                     'status': candidate.get('status', 'observed_from_deployment_package')}
+        current = extracted.setdefault('facts', {}).get(key)
+        if not current or not str(current.get('value', '')).strip():
+            extracted['facts'][key] = candidate
+            continue
+        if str(current.get('value', '')).strip().casefold() == str(candidate.get('value', '')).strip().casefold():
+            current.setdefault('supporting_sources', []).append(candidate)
+            continue
+        alternatives = list(current.get('alternatives', []))
+        package_candidates = candidate.get('alternatives') or [candidate]
+        alternatives.extend(item for item in (current, *package_candidates)
+                            if not any(str(existing.get('value', '')).strip().casefold() ==
+                                       str(item.get('value', '')).strip().casefold() and
+                                       existing.get('source') == item.get('source')
+                                       for existing in alternatives))
+        extracted['facts'][key] = {
+            'value': '', 'source': '', 'status': 'review',
+            'content_origin': SOURCE,
+            'note': 'ARK runtime and deployment package provide conflicting values. Review the alternatives.',
+            'alternatives': alternatives,
+        }
+
+
+def _supplement_with_project(extracted, project_zip):
+    if not project_zip:
+        return extracted
+    project_zip = Path(project_zip)
+    if project_zip.is_symlink() or not project_zip.is_file():
+        raise WorkflowUsageError('The project ZIP is missing or is a symbolic link.')
+    try:
+        package = inspect_deployment_package(project_zip)
+    except (ValueError, OSError):
+        package = None
+    result = apply_web_sources(extracted, [{'kind': 'project_zip', 'path': project_zip,
+                                            'name': project_zip.name}],
+                               deployment_package=package)
+    if package:
+        _merge_deployment_facts(result, package)
+        if not result.get('summary', {}).get('namespace'):
+            result['summary']['runtime_status'] = 'missing'
+            result.setdefault('warnings', []).append(
+                'No ARK runtime collection was supplied. Deployment package metadata remains review-only.')
+    else:
+        result.setdefault('warnings', []).append(
+            'The project ZIP did not contain a readable deployment asset. Runtime evidence is still required.')
+    return result
+
+
+def generate_report(archive, output, *, deployment=None, deployment_data=None, project_zip=None,
+                    complement=None, answers_path=None, version=1):
     """Generate the direct report and its original compact provenance record."""
     provenance = output.with_suffix('.provenance.json')
     if output.exists() or provenance.exists():
         raise WorkflowUsageError('O destino já existe. Escolha um novo nome para conservar a versão anterior.')
     if version < 1:
         raise WorkflowUsageError('A versão deve ser positiva.')
-    extracted = extract(archive)
+    extracted = extract(archive) if archive else empty_viya_extraction()
+    extracted = _supplement_with_project(extracted, project_zip)
     if complement and answers_path:
         raise WorkflowUsageError('Select one answer input: --answers or --complement.')
     answers, _, _ = read_answers(answers_path or complement, extracted)
@@ -123,7 +196,7 @@ def generate_report(archive, output, *, deployment=None, deployment_data=None, c
     output.parent.mkdir(parents=True, exist_ok=True)
     pending = render_report(extracted, answers, output, version)
     sources = []
-    for path in (archive, deployment, deployment_data, answers_path or complement):
+    for path in (archive, deployment, deployment_data, project_zip, answers_path or complement):
         if path:
             with path.open('rb') as source:
                 sources.append({'name': path.name, 'sha256': hashlib.file_digest(source, 'sha256').hexdigest()})

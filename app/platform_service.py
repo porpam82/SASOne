@@ -51,9 +51,15 @@ def extract_installation(job, folder):
         paths.append(path)
     if platform == 'viya4':
         from .platforms.viya4.collector import extract_collections
-        from .workflows import prepare_deployment
+        from .workflows import prepare_deployment, _merge_deployment_facts
         # Earlier Viya collections remain immutable in source/report history.
-        extracted = extract_collections(paths or [Path(folder) / 'input' / 'archive.tgz'])
+        if paths:
+            extracted = extract_collections(paths)
+        else:
+            from .workflows import empty_viya_extraction
+            extracted = empty_viya_extraction()
+            extracted['summary']['runtime_status'] = 'missing'
+            extracted['warnings'].append('No ARK runtime collection was supplied. Runtime fields require review.')
         attachments = job.get('attachments', {})
         for attachment in attachments.values():
             path = contained(Path(folder) / 'input', attachment['stored'])
@@ -72,6 +78,19 @@ def extract_installation(job, folder):
         extracted = apply_web_sources(extracted, supplements, job.get('answers'),
             selected_project=attachments.get('project_zip', {}).get('selected_project'),
             installation_customer=None if automatic_catalogue(job) else job.get('customer'))
+        # Keep ARK facts primary while retaining safe deployment-package metadata
+        # as corroboration or review alternatives. The package never supplies a
+        # runtime namespace or an active Contour claim.
+        project = attachments.get('project_zip')
+        if project:
+            from .platforms.viya4.source_facts import inspect_deployment_package
+            package_path = contained(Path(folder) / 'input', project['stored'])
+            try:
+                package = inspect_deployment_package(package_path)
+            except (ValueError, OSError):
+                package = None
+            if package:
+                _merge_deployment_facts(extracted, package)
         return extracted
     if platform != 'sas94' or not paths:
         raise ValueError('Selecione uma plataforma suportada e pelo menos uma recolha.')

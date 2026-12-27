@@ -76,7 +76,7 @@ jobs:
           TEST_IMAGE: viyadocsas-ci-test:${{ github.sha }}
         run: |
           docker run --rm --network=none --user viya \
-            --volume "$DOTNET_ROOT_8_X64:/opt/dotnet:ro" \
+            --volume "$DOTNET_ROOT:/opt/dotnet:ro" \
             --env PYTHONPATH=/workspace \
             --env HOME=/tmp \
             --env TEST_IMAGE="$TEST_IMAGE" \

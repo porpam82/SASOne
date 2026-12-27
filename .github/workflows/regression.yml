@@ -45,7 +45,7 @@ jobs:
           printf '.git\n**/__pycache__\n.pytest_cache\n' > "$RUNNER_TEMP/sas94-ci-context/.dockerignore"
           docker build --pull=false --file "$RUNNER_TEMP/Dockerfile.sas94-ci" \
             --tag "$TEST_IMAGE" "$RUNNER_TEMP/sas94-ci-context"
-      - name: Validate the runtime and run the complete synthetic suite in Docker
+      - name: Validate the runtime in Docker
         env:
           TEST_IMAGE: viyadocsas-ci-test:${{ github.sha }}
         run: |
@@ -65,6 +65,20 @@ jobs:
               echo "VIYADOCSAS_PAGINATION_PYTHON: $VIYADOCSAS_PAGINATION_PYTHON"
               /usr/bin/python3 -c "import uno; print(\"uno: imported from \" + uno.__file__)"
               /usr/bin/python3 scripts/render_sas94_pagination.py --help >/dev/null
+            '
+      - name: Run the offline specification suite with network disabled
+        env:
+          TEST_IMAGE: viyadocsas-ci-test:${{ github.sha }}
+        run: |
+          docker run --rm --network=none --user viya \
+            --env PYTHONPATH=/workspace \
+            --env HOME=/tmp \
+            --env TEST_IMAGE="$TEST_IMAGE" \
+            --env VIYADOCSAS_PAGINATION_PYTHON=/usr/bin/python3 \
+            --workdir /workspace \
+            "$TEST_IMAGE" sh -eu -c '
+              echo "Offline specification suite running inside Docker with network disabled"
+              python -c "import socket; s=socket.socket(); s.settimeout(3); rc=s.connect_ex((\"1.1.1.1\",443)); s.close(); print(\"network isolation verified: connect_ex=%s\" % rc) if rc else (_ for _ in ()).throw(SystemExit(\"network isolation failed: external connection succeeded\"))"
               ulimit -c 0
               python scripts/specification_regression.py --output /tmp/specification-regression
               python scripts/openxml_regression.py --output /tmp/openxml-regression \

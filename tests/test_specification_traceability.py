@@ -223,7 +223,14 @@ def test_ci_executes_full_release_gate_with_required_offline_prerequisite():
     workflow = (ROOT/'.github/workflows/regression.yml').read_text()
     assert 'scripts/specification_regression.py --output' in workflow
     assert '--requirements-only' not in workflow
-    assert 'bubblewrap' in workflow
+    offline_steps = [step for step in workflow.split('      - name: ')
+                     if 'offline' in step.lower()]
+    assert len(offline_steps) == 1
+    offline = offline_steps[0]
+    assert 'docker run --rm --network=none' in offline
+    assert 'scripts/specification_regression.py --output' in offline
+    assert 'network isolation verified' in offline
+    assert 'network isolation failed' in offline
     assert 'pull_request:' in workflow and 'push:' in workflow
     assert 'continue-on-error' not in workflow
     assert 'scripts/openxml_regression.py --output' in workflow

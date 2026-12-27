@@ -134,17 +134,32 @@ def test_actual_shell_without_python_exports_local_log_destinations(tmp_path):
 def test_instances_are_dynamic_and_not_filled_from_other_servers(instances):
     facts = []
     for i in instances:
-        facts.append({'key': 'sas.configuration', 'value': {'key': 'CATALINA_BASE', 'value': '/config/Web/WebAppServer/' + i},
+        root = '/config/Web/WebAppServer/' + i
+        source = {'file': root + '/bin/setenv.sh', 'path': root + '/bin/setenv.sh',
+                  'sha256': 'b' * 64, 'hash_basis': 'source_content'}
+        facts.append({'key': 'sas.components',
+                      'value': {'type': 'web_app_server', 'locality': 'local',
+                                'identification_status': 'identified',
+                                'paths': {'root': root},
+                                'files': [{'path': root + '/bin/setenv.sh', 'kind': 'file',
+                                           'lifecycle': 'runtime', 'sha256': 'b' * 64}]},
+                      'host': 'node-a', 'status': 'confirmed',
+                      'evidence_class': 'component_discovery', 'source': source})
+        facts.append({'key': 'sas.configuration', 'value': {'key': 'CATALINA_BASE', 'value': root},
                       'host': 'node-a', 'status': 'confirmed',
                       # A payload hash cannot prove a literal came from this
                       # file: the existing source contract needs its own hash.
-                      'source': {'file': '/config/' + i + '/setenv.sh', 'sha256': 'b' * 64}})
+                      'source': source})
+        facts.append({'key': 'sas.configuration',
+                      'value': {'key': 'config.lev.web.appserver.logs.dir', 'value': root + '/logs'},
+                      'host': 'node-a', 'status': 'confirmed', 'source': source})
     b = _adapt_collection({'schema': 'sas94-collection-v1', 'client': 'Example', 'environment': 'TEST',
                           'hostname': 'node-a', 'facts': facts}, {'path': 'collector.json', 'sha256': 'a' * 64})
     model = LogData(Resolver(consolidate([sample(all_in_one=False), b]), {}))
     rows = [r for r in model.rows('node-a') if r['product'] == 'SAS Web Application Server']
     assert {r['configuration_root'].split('/')[-1] for r in rows} == set(instances)
-    assert all(r['path'].get('value') is None for r in rows)
+    assert {r['path'].get('value') for r in rows} == {
+        '/config/Web/WebAppServer/' + instance + '/logs' for instance in instances}
 
 
 def test_batch_logdir_property_joins_to_owning_server(tmp_path):

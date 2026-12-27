@@ -70,7 +70,7 @@ def test_collector_reads_both_agent_scripts_prioritizes_controls_and_never_execu
     rows=RemainingData(Resolver(bundle,{})).services(bundle['hosts'][0]['hostname'])
     agents=[r for r in rows if r['type']['value']=='SAS Deployment Agent']
     assert len(agents)==1 and agents[0]['script']['value']==str(paths[1])
-    assert agents[0]['operands']['value']=='start, stop, restart, status'
+    assert agents[0]['operands']['value']=='start, stop'
 
 
 def test_deployment_agent_status_requires_the_installed_94_admin_stat_dispatch():

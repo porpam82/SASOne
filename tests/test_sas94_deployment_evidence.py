@@ -133,9 +133,11 @@ def test_foundation_file_must_be_original_and_host_bound():
     record = model.resolve('sas_configuration_file', 'node-a')
     assert record['value'] == path and record['status'] == 'confirmed' and not record.get('highlight')
     item['host'] = 'other'
-    assert model.resolve('sas_configuration_file', 'node-a')['highlight']
+    unresolved = model.resolve('sas_configuration_file', 'node-a')
+    assert unresolved['status'] == 'not_found' and unresolved['value'] is None
     item.update(host='node-a', content_status='not_exported')
-    assert model.resolve('sas_configuration_file', 'node-a')['highlight']
+    unresolved = model.resolve('sas_configuration_file', 'node-a')
+    assert unresolved['status'] == 'not_found' and unresolved['value'] is None
 
 
 def test_visible_rows_keep_technical_support_and_remove_redundant_identifiers():

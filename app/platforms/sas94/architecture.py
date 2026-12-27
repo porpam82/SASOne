@@ -215,7 +215,13 @@ class ArchitectureData:
                         if not any(rec['value'] == label for rec in roles):
                             rec = dict(self.record(label, [row]), evidence_state=evidence_state([row]))
                             if supplied_roles:
-                                rec['resolution'] = {'type':'explicit_manual_roles','previous':deepcopy(declared_rows)}
+                                # Keep the physical role observations that the
+                                # manual declaration replaces.  The declaration
+                                # is the selected value, while ``previous`` is
+                                # an audit trail and must never be replaced by
+                                # the manual rows themselves.
+                                rec['resolution'] = {'type':'explicit_manual_roles',
+                                                     'previous':deepcopy(physical_role_rows)}
                             roles.append(rec)
             # A Grid Worker is a compute host by definition for the physical
             # diagram.  Keep the literal Grid Node role and add the Compute tier

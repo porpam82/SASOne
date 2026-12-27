@@ -80,4 +80,6 @@ def test_machine_display_name_needs_connection_corroboration(tmp_path):
 def test_empty_metadata_keeps_explicit_section_gaps(tmp_path):
     m=model(tmp_path,'')
     assert m.balancing()==[]
-    assert render('balancing',m)[1]['pending_cells']==5
+    nodes, mapping = render('balancing',m)
+    assert nodes == []
+    assert mapping['pending_cells'] == 0

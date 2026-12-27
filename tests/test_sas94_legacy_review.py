@@ -95,7 +95,8 @@ def test_saved_paths_use_stable_component_keys_and_keep_meaningful_labels():
     fields, records = review(bundle, rows)
     assert any(r.get('value','').endswith('/sasv9.cfg') for r in records.values())
     assert any('sasv9.cfg' in f.label and 'node-a' in f.label for f in fields.values())
-    assert any(r['status']=='not_found' and r.get('expected_file') for r in records.values())
+    assert any(r['status']=='inferred' and r.get('expected_file') and r.get('highlight')
+               for r in records.values())
 
 
 def test_inapplicable_saved_cells_optional_omissions_and_existing_answers():

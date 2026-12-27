@@ -290,12 +290,13 @@ def test_identical_archive_repeats_technical_content_and_provenance(tmp_path):
     from tests.test_sas94_shell_package import archive, payloads, observation
     host = 'other.example'
     source = '/level/Backup/BackupServer.ini'
-    vault = observation('sas.deployment_backup',dict(record_type='local_configuration',
-        property='backupserver.vault.dir',value='/opt/verified/local'),host=host,source=source,
-        evidence_class='file_configuration')
     raw = b'backupserver.vault.dir=/opt/verified/local\n'
     from hashlib import sha256
     file_hash = sha256(raw).hexdigest()
+    vault = observation('sas.deployment_backup',dict(record_type='local_configuration',
+        property='backupserver.vault.dir',value='/opt/verified/local'),host=host,source=source,
+        evidence_class='file_configuration')
+    vault['source'].update(path=source, sha256=file_hash)
     data = payloads(host=host,facts=[vault],inventory=[dict(path=source,bytes=len(raw),sha256=file_hash,
         role='metadata',rule='deployment_backup',status='completed',reason=None)])
     folder = tmp_path/'input'
@@ -304,6 +305,7 @@ def test_identical_archive_repeats_technical_content_and_provenance(tmp_path):
     job = dict(platform='sas94',collections=[dict(stored=path.name,sha256=digest(path))])
     def replay():
         bundle = extract_installation(job,tmp_path)
+        bundle['collection_packages'][0]['selected_roles'] = ['middle-tier']
         nodes,mapping=render('backup',RemainingData(Resolver(bundle,{})))
         local, = [c for c in mapping['cells'] if c.get('vault_type')=='local']
         ref, = local['sources']

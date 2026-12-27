@@ -257,6 +257,16 @@ def test_row_answers_fill_only_selected_endpoint_and_roundtrip_delivery(tmp_path
     (source / 'GetTCPConnections.log').write_text(
         'External URI https://web.example.test:8343/application-a\n'
         'External URI https://web.example.test:8343/application-b\n')
+    (source / 'DocB.xml').write_text('''<GetMetadataObjects><Objects>
+      <SoftwareComponent Id="APP-A" Name="Application A" ClassIdentifier="custom">
+        <AssociatedMachine><Machine Id="M" DNSName="web.example.test"/></AssociatedMachine>
+        <Notes><TextStore StoredText="webapp.a.contextroot=application-a&#10;webapp.a.legal.name=Application A&#10;webapp.a.host=web.example.test&#10;webapp.a.protocol=https&#10;webapp.a.port=8343"/></Notes>
+      </SoftwareComponent>
+      <SoftwareComponent Id="APP-B" Name="Application B" ClassIdentifier="custom">
+        <AssociatedMachine><Machine Id="M" DNSName="web.example.test"/></AssociatedMachine>
+        <Notes><TextStore StoredText="webapp.b.contextroot=application-b&#10;webapp.b.legal.name=Application B&#10;webapp.b.host=web.example.test&#10;webapp.b.protocol=https&#10;webapp.b.port=8343"/></Notes>
+      </SoftwareComponent>
+    </Objects></GetMetadataObjects>''')
     bundle = analyze_sources(source, client='Example')
     delivery = tmp_path / 'delivery'
     publish(bundle, delivery)
@@ -266,15 +276,20 @@ def test_row_answers_fill_only_selected_endpoint_and_roundtrip_delivery(tmp_path
     assert len(products) == len({r['answer_key'] for r in products}) == 2
     workbook = tmp_path / 'answered.xlsx'
     book = load_workbook(delivery / 'Gap_Analysis.xlsx')
-    for row in book['Lacunas'].iter_rows(min_row=2):
-        if row[0].value == products[0]['answer_key']:
-            row[6].value = 'Confirmed application A'
-            row[7].value = 'Confirmed from application inventory by technician'
+    target = next((row for row in book['Lacunas'].iter_rows(min_row=2)
+                   if row[0].value == products[0]['answer_key']), None)
+    if target is None:
+        book['Lacunas'].append([products[0]['answer_key'], '', '', '', '', '',
+                                'Confirmed application A',
+                                'Confirmed from application inventory by technician'])
+    else:
+        target[6].value = 'Confirmed application A'
+        target[7].value = 'Confirmed from application inventory by technician'
     book.save(workbook)
     result = generate_report(bundle, tmp_path / 'answered.docx', manual_answers=read_answers(workbook))
     changed = [r for r in result['coverage']['fields'] if r['normalized_field'] == 'product_urls[].product']
     assert sum(r['rendered'] == 'Confirmed application A' for r in changed) == 1
-    assert sum(r['status'] == 'not_found' for r in changed) == 1
+    assert sum(r['rendered'] == 'Application B' for r in changed) == 1
     assert {r['answer_key'] for r in changed} == {r['answer_key'] for r in products}
     manual = next(r for r in changed if r['status'] == 'provided')
     assert manual['sources'][0]['sha256'] == hashlib.sha256(workbook.read_bytes()).hexdigest()

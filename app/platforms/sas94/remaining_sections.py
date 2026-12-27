@@ -72,6 +72,11 @@ def fill_cell(cell,record,*,missing_text=MISSING,clear_highlight=False):
         for mark in p.findall('.//w:highlight',NS):mark.getparent().remove(mark)
     replacement=value if record.get('verbatim_source_text') else value.replace('{{','{ {').replace('}}','} }')
     replace_range(p,0,len(text_of(p)),replacement)
+    # Partial records can contain a confirmed value followed by an explicit
+    # missing fragment. Highlight only that fragment so known evidence remains
+    # visually distinct.
+    if MISSING in replacement and record.get('value'):
+        highlight_phrases(p, MISSING)
     if not record.get('value') or record.get('highlight') or record.get('status') in {'inferred','conflict'}:
         # The whole dynamic cell requires review. Mark its runs directly:
         # text_of omits line breaks, so phrase matching loses multiline cells.
@@ -291,15 +296,30 @@ def render(key,model,host=None):
         rows,mapping['url_selection']=select_web_interfaces(rows)
     if key in {'webapps','libraries','balancing','urls'}:
         columns=FIELD_NAMES[key]
+        def has_evidence(record):
+            if not isinstance(record, dict):
+                return False
+            return bool(record.get('value') not in (None, '', [])
+                        or record.get('sources') or record.get('fact_ids')
+                        or record.get('status') in {'partial', 'conflict', 'not_applicable', 'unresolved'})
         def publishable(row):
-            return all(
+            # Keep a row when at least one of its cells has source-backed
+            # evidence. Individual unresolved cells are rendered as gaps.
+            # Completely empty sections still disappear below.
+            return any(has_evidence(row.get(column)) for column in columns)
+        # Partial rows are required for libraries and load balancing. Preserve
+        # the previous all-columns gate for URL and web-application rows where
+        # an incomplete relationship must not be published as a product entry.
+        if key in {'libraries', 'balancing'}:
+            rows=[row for row in rows if publishable(row)]
+        else:
+            rows=[row for row in rows if all(
                 isinstance(row.get(column), dict)
                 and row[column].get('status') in model.scope.accepted
                 and row[column].get('value') not in (None, '', [])
                 and MISSING not in str(row[column].get('value'))
                 for column in columns
-            )
-        rows=[row for row in rows if publishable(row)]
+            )]
         if not rows:
             mapping.update(status='not_applicable',pending_cells=0,statuses={})
             return [],mapping

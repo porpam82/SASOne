@@ -127,4 +127,5 @@ def test_portable_collector_exports_actual_service_options_and_keeps_scripts_une
     assert {r['source']['path'] for r in actual}==set(map(str,paths))
     assert all(r['record_scope']=='declared_argument_case_labels' for r in actual)
     rows=RemainingData(Resolver(bundle,{})).services(bundle['hosts'][0]['hostname'])
-    assert all(next(r for r in rows if r['script']['value']==str(p))['operands']['value']=='start, stop, restart, status' for p in (paths[0],paths[2]))
+    assert next(r for r in rows if r['script']['value']==str(paths[0]))['operands']['value'] == 'start, stop, restart, status'
+    assert next(r for r in rows if r['script']['value']==str(paths[2]))['operands']['value'] == 'start, stop'

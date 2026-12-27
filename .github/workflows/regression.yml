@@ -52,11 +52,16 @@ jobs:
           docker run --rm --user viya \
             --env PYTHONPATH=/workspace \
             --env HOME=/tmp \
+            --env DOTNET_CLI_HOME=/tmp/dotnet-home \
+            --env DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
+            --env NUGET_PACKAGES=/tmp/nuget \
             --env TEST_IMAGE="$TEST_IMAGE" \
             --env VIYADOCSAS_PAGINATION_PYTHON=/usr/bin/python3 \
             --workdir /workspace \
             "$TEST_IMAGE" sh -eu -c '
               echo "CI tests running inside Docker image: $TEST_IMAGE"
+              id
+              whoami
               python --version
               echo "LibreOffice: $(libreoffice --version)"
               echo "python3-uno: $(dpkg-query -W -f="\${Package} \${Version}" python3-uno)"
@@ -71,6 +76,7 @@ jobs:
           TEST_IMAGE: viyadocsas-ci-test:${{ github.sha }}
         run: |
           docker run --rm --network=none --user viya \
+            --volume "$DOTNET_ROOT_8_X64:/opt/dotnet:ro" \
             --env PYTHONPATH=/workspace \
             --env HOME=/tmp \
             --env TEST_IMAGE="$TEST_IMAGE" \
@@ -78,9 +84,11 @@ jobs:
             --workdir /workspace \
             "$TEST_IMAGE" sh -eu -c '
               echo "Offline specification suite running inside Docker with network disabled"
+              mkdir -p "$DOTNET_CLI_HOME" "$NUGET_PACKAGES"
               python -c "import socket; s=socket.socket(); s.settimeout(3); rc=s.connect_ex((\"1.1.1.1\",443)); s.close(); print(\"network isolation verified: connect_ex=%s\" % rc) if rc else (_ for _ in ()).throw(SystemExit(\"network isolation failed: external connection succeeded\"))"
               ulimit -c 0
               python scripts/specification_regression.py --output /tmp/specification-regression
               python scripts/openxml_regression.py --output /tmp/openxml-regression \
-                --validator scripts/openxml/bin/Release/net8.0/Validator.dll
+                --validator scripts/openxml/bin/Release/net8.0/Validator.dll \
+                --dotnet /opt/dotnet/dotnet
             '

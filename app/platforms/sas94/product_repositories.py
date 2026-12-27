@@ -332,17 +332,6 @@ class RepositoryData:
             if cls == 'metadatasrv' and absolute_values:
                 observations = [r for r in observations
                                 if not relative_repository_path(r.get('path'))]
-            # Metadata backup properties commonly use the literal relative
-            # directory ``Backups``.  Resolve it only against the exact
-            # captured MetadataServer component root on the same host.
-            if cls == 'metadatasrv' and component and absolute(component):
-                relative_values = {r.get('path') for r in observations
-                                   if relative_repository_path(r.get('path'))}
-                if len(relative_values) == 1:
-                    resolved = str(PurePosixPath(component) / next(iter(relative_values)))
-                    observations = [dict(r, path=resolved, resolved_from_relative=True)
-                                    for r in observations]
-                    policy = False
             def valid(row):
                 path = row.get('path')
                 return repository_path(path) or (policy and relative_repository_path(path))

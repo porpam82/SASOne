@@ -47,5 +47,15 @@ def test_latest_v2_extra_commands_are_preserved_and_tail_is_populated(package, t
     assert 'sas-start-all-`date +%s`' in text
     assert '$kustomize build -o site.yaml' in text
     assert '--prune-allowlist=autoscaling/v2/HorizontalPodAutoscaler' in text
+    note = ('The prune allowlist shown above applies to updates without Contour. '
+            'If Contour is enabled, follow the installed-release SAS documentation '
+            'for the additional HTTPProxy prune allowlist.')
+    assert note in text
+    command = '$kubectl apply --selector="sas.com/admin=namespace" -f site.yaml --prune --prune-allowlist=autoscaling/v2/HorizontalPodAutoscaler'
+    assert text.index(command) < text.index(note)
+    assert text.count(command) == 1
+    assert text.count('sas-orchestration') >= 2
+    assert '--cadence-name lts' in text and '--cadence-version 2021.1' in text
+    assert '/install/google-cloud-sdk:/usr/lib64/google-cloud-sdk' in text
     assert 'HTML Deployment Report was not provided' in text
     assert data['report_validation']['passed']

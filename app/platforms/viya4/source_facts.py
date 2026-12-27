@@ -1,8 +1,11 @@
 """Allowlisted source readers. Never execute files, decode secret resources, or infer products from pods."""
 import base64
+import hashlib
 import json
 import re
 import stat
+import tarfile
+from io import BytesIO
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from zipfile import ZipFile
@@ -25,6 +28,15 @@ MAX_PROJECT_ENTRIES = 10000
 MAX_PROJECT_EXPANDED_BYTES = 200 * 1024 * 1024
 MAX_PROJECT_MEMBER_BYTES = 25 * 1024 * 1024
 MAX_LICENSE_BYTES = 1024 * 1024
+MAX_DEPLOYMENT_ASSET_MEMBERS = 10000
+MAX_DEPLOYMENT_ASSET_MEMBER_BYTES = 25 * 1024 * 1024
+MAX_DEPLOYMENT_ASSET_EXPANDED_BYTES = 200 * 1024 * 1024
+
+DEPLOYMENT_ASSET_NAME = re.compile(
+    r'^SASViyaV4_(?P<order>[A-Za-z0-9-]+)_(?P<cadence>lts|stable)_'
+    r'(?P<version>20\d{2}\.\d{2}(?:\.\d+)?)_(?P<release>\d{8}\.\d+)'
+    r'_deploymentAssets_\d+\.tgz$', re.I)
+DEPLOYMENT_CADENCE_MEMBER = 'sas-bases/.orchestration/cadence.yaml'
 
 
 class SourceLoader(yaml.SafeLoader):
@@ -104,6 +116,158 @@ def _yaml_mapping(raw):
     if len(documents) != 1 or not isinstance(documents[0], dict):
         raise ValueError('Expected one YAML configuration object.')
     return documents[0]
+
+
+def parse_deployment_asset_name(name):
+    """Parse only the non-secret identity encoded in a deployment asset name."""
+    filename = PurePosixPath(str(name)).name
+    match = DEPLOYMENT_ASSET_NAME.fullmatch(filename)
+    if not match:
+        raise ValueError('Deployment asset filename does not match the supported SAS Viya pattern.')
+    return {
+        'order_number': match['order'],
+        'cadence': match['cadence'].lower(),
+        'version': match['version'],
+        'release': match['release'],
+        'release_timestamp': match['release'],
+        'filename': filename,
+    }
+
+
+def read_deployment_cadence(raw, source='sas-bases/.orchestration/cadence.yaml'):
+    """Read safe cadence metadata without reading any licence or deployment secret."""
+    if not isinstance(raw, (bytes, bytearray)):
+        raise ValueError('Deployment cadence must be bytes.')
+    if len(raw) > MAX_DEPLOYMENT_ASSET_MEMBER_BYTES:
+        raise ValueError('Deployment cadence exceeds the read limit.')
+    config = _yaml_mapping(bytes(raw))
+    spec = config.get('spec')
+    if not isinstance(spec, dict):
+        raise ValueError('Deployment cadence has no spec mapping.')
+    required = ('name', 'version', 'release')
+    if any(not isinstance(spec.get(key), str) or not spec[key].strip() for key in required):
+        raise ValueError('Deployment cadence is missing required metadata.')
+    cadence = spec['name'].strip().lower()
+    if cadence not in {'lts', 'stable'}:
+        raise ValueError('Deployment cadence has an unsupported cadence name.')
+    version = spec['version'].strip()
+    release = spec['release'].strip()
+    if not re.fullmatch(r'20\d{2}\.\d{2}(?:\.\d+)?', version):
+        raise ValueError('Deployment cadence has an invalid version.')
+    if not re.fullmatch(r'\d{8}\.\d+', release):
+        raise ValueError('Deployment cadence has an invalid release.')
+    return {
+        'cadence': cadence,
+        'version': version,
+        'release': release,
+        'display_name': str(spec.get('displayName', '')).strip(),
+        'path': source,
+        'sha256': hashlib.sha256(bytes(raw)).hexdigest(),
+    }
+
+
+def compare_deployment_asset_metadata(filename_metadata, cadence_metadata):
+    """Compare filename and cadence metadata while retaining every conflict."""
+    pairs = (('cadence', 'cadence'), ('version', 'version'), ('release', 'release'))
+    conflicts = [key for key, field in pairs
+                 if filename_metadata.get(key) != cadence_metadata.get(field)]
+    status = 'observed_from_deployment_package' if not conflicts else 'review'
+    return {'status': status, 'conflicts': conflicts,
+            'filename': {key: filename_metadata.get(key) for key, _ in pairs},
+            'cadence': {key: cadence_metadata.get(field) for key, field in pairs}}
+
+
+def _safe_tar_members(raw):
+    try:
+        archive = tarfile.open(fileobj=BytesIO(raw), mode='r:gz')
+    except (tarfile.TarError, OSError):
+        raise ValueError('Deployment asset is not a valid gzip TAR.') from None
+    try:
+        members = archive.getmembers()
+        if len(members) > MAX_DEPLOYMENT_ASSET_MEMBERS:
+            raise ValueError('Deployment asset contains too many members.')
+        names, expanded = set(), 0
+        for member in members:
+            path = PurePosixPath(member.name)
+            normalized = str(path)
+            if (not member.name or '\\' in member.name or path.is_absolute() or '..' in path.parts or
+                    normalized in {'', '.'} or normalized in names or
+                    member.issym() or member.islnk() or not (member.isdir() or member.isfile())):
+                raise ValueError('Deployment asset contains an unsafe member path.')
+            names.add(normalized)
+            if member.size < 0 or member.size > MAX_DEPLOYMENT_ASSET_MEMBER_BYTES:
+                raise ValueError('Deployment asset member exceeds the read limit.')
+            expanded += member.size
+            if expanded > MAX_DEPLOYMENT_ASSET_EXPANDED_BYTES:
+                raise ValueError('Deployment asset exceeds the expanded-size limit.')
+        return archive, members
+    except Exception:
+        archive.close()
+        raise
+
+
+def inspect_deployment_package(path):
+    """Inspect deployment package metadata from a TGZ or a ZIP containing one."""
+    path = Path(path)
+    outer_raw = path.read_bytes()
+    package_sha256 = hashlib.sha256(outer_raw).hexdigest()
+    asset_raw, asset_path = outer_raw, path.name
+    if path.suffix.lower() == '.zip':
+        with ZipFile(BytesIO(outer_raw)) as archive:
+            validated_project_members(archive)
+            candidates = [item for item in archive.infolist()
+                          if DEPLOYMENT_ASSET_NAME.fullmatch(PurePosixPath(item.filename).name)]
+            if len(candidates) != 1:
+                raise ValueError('ZIP must contain exactly one supported deployment asset.')
+            item = candidates[0]
+            if item.file_size > MAX_DEPLOYMENT_ASSET_EXPANDED_BYTES:
+                raise ValueError('Deployment asset exceeds the read limit.')
+            asset_raw = _project_read(archive, item.filename, MAX_DEPLOYMENT_ASSET_EXPANDED_BYTES)
+            asset_path = item.filename
+    filename_metadata = parse_deployment_asset_name(asset_path)
+    asset_sha256 = hashlib.sha256(asset_raw).hexdigest()
+    tar, members = _safe_tar_members(asset_raw)
+    try:
+        cadence_member = next((item for item in members if item.name == DEPLOYMENT_CADENCE_MEMBER), None)
+        if cadence_member is None:
+            raise ValueError('Deployment asset is missing cadence.yaml.')
+        stream = tar.extractfile(cadence_member)
+        cadence_raw = stream.read(cadence_member.size) if stream else b''
+    finally:
+        tar.close()
+    cadence_metadata = read_deployment_cadence(cadence_raw, DEPLOYMENT_CADENCE_MEMBER)
+    comparison = compare_deployment_asset_metadata(filename_metadata, cadence_metadata)
+    source = 'deployment_package'
+    provenance_status = 'observed_from_deployment_package'
+    asset_source = {'path': asset_path, 'sha256': asset_sha256, 'source': source,
+                    'provenance_status': provenance_status}
+    cadence_source = {'path': cadence_metadata['path'], 'sha256': cadence_metadata['sha256'],
+                      'source': source, 'provenance_status': provenance_status}
+    filename_version = ' '.join((filename_metadata['cadence'], filename_metadata['version'],
+                                 filename_metadata['release']))
+    cadence_version = ' '.join((cadence_metadata['cadence'], cadence_metadata['version'],
+                                cadence_metadata['release']))
+    version_fact = {'value': cadence_version, 'status': comparison['status'], **cadence_source}
+    if comparison['conflicts']:
+        version_fact.update(value='', note='Deployment asset filename and cadence.yaml disagree.',
+                            alternatives=[
+                                {'value': filename_version, **asset_source},
+                                {'value': cadence_version, **cadence_source},
+                            ])
+    facts = {
+        'software.order_number': {'value': filename_metadata['order_number'],
+                                  'status': provenance_status, **asset_source},
+        'software.version': version_fact,
+    }
+    return {
+        'source': source,
+        'path': str(path),
+        'sha256': package_sha256,
+        'asset': {**filename_metadata, 'path': asset_path, 'sha256': asset_sha256},
+        'cadence': cadence_metadata,
+        'comparison': comparison,
+        'facts': facts,
+    }
 
 
 def resource_urls(resources, source):

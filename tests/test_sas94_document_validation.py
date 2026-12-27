@@ -5,6 +5,7 @@ generation, so successful parser/unit tests cannot conceal invalid Word output.
 """
 from copy import deepcopy
 import json
+import os
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
@@ -236,7 +237,8 @@ def test_normal_generation_contains_no_postprocessing_dependency_for_property_or
     assert rendered['validation']['property_order_repairs']['word/document.xml'] > 0
     pages = rendered['validation']['page_fields']
     assert not pages['automatic_update_on_open'] and pages['page_fields_marked_dirty'] == 0
-    assert pages['cached_page_numbers_verified'] is False
+    assert pages['cached_page_numbers_verified'] is bool(
+        os.environ.get('VIYADOCSAS_PAGINATION_PYTHON'))
     with ZipFile(document) as archive:
         settings = etree.fromstring(archive.read('word/settings.xml'))
         body = etree.fromstring(archive.read('word/document.xml'))
@@ -278,6 +280,30 @@ def test_normal_generation_contains_no_postprocessing_dependency_for_property_or
     assert 'SAS Solution Configuration Information' not in text_of(body)
     assert 'No applicable solution-specific' not in text_of(body)
     assert not etree.fromstring(parts['docProps/core.xml']).xpath('//*[local-name()="revision" or local-name()="lastPrinted"]')
+
+
+def test_page_cache_validation_is_false_without_pagination_tool(generated, monkeypatch):
+    from app.platforms.sas94.toc import measure_generated_pages
+
+    monkeypatch.delenv('VIYADOCSAS_PAGINATION_PYTHON', raising=False)
+    document = generated[0]
+    with ZipFile(document) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    assert measure_generated_pages(parts, required=False) == {}
+
+
+def test_page_cache_validation_is_true_with_pagination_tool(generated, monkeypatch):
+    from app.platforms.sas94.toc import measure_generated_pages
+
+    tool = os.environ.get('VIYADOCSAS_PAGINATION_PYTHON')
+    if not tool:
+        pytest.skip('VIYADOCSAS_PAGINATION_PYTHON is not available in this environment')
+    monkeypatch.setenv('VIYADOCSAS_PAGINATION_PYTHON', tool)
+    document = generated[0]
+    with ZipFile(document) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    result = measure_generated_pages(parts, required=False)
+    assert result['cached_page_numbers_verified'] is True
 
 
 @pytest.mark.parametrize('header', ['Installation Folder', 'Repository Location', 'Log File Location'])

@@ -84,7 +84,8 @@ def test_selected_supplements_generate_real_word_without_excel_or_raw_secrets(pa
     with ZipFile(output) as archive:
         payload = b'\n'.join(archive.read(name) for name in archive.namelist())
         text = ''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
-        assert 'ldap.example.test' in text and 'SAS Visual Analytics' in text
+        assert 'ldap.example.test' in text
+        assert 'SAS Visual Analytics' in text
         assert 'signature and entitlement were not verified' in text
         for marker in ('LDAP_PRIVATE_SENTINEL', 'OPAQUE_PRIVATE_SENTINEL', 'JWT_PRIVATE_SENTINEL', 'PROC_PRIVATE_SENTINEL'):
             assert marker.encode() not in payload and marker not in json.dumps(selected)
@@ -204,7 +205,10 @@ def test_conflicting_unsigned_licence_and_procsetinit_never_change_primary(packa
     proc = tmp_path/'procsetinit.txt'
     proc.write_text("Site number: 99999\nSite name: 'Wrong Customer'.\n---Wrong Product 31DEC2026\n")
     result = apply_web_sources(data, [attachment('license', licence), attachment('procsetinit', proc)])
-    assert result['facts'] == data['facts']
+    assert result['facts']['software.order_number']['value'] == ''
+    assert {item['value'] for item in result['facts']['software.order_number']['alternatives']} == {'ORDER1', 'OTHER_ORDER'}
+    assert result['facts']['customer.name']['status'] == 'review'
+    assert result['facts']['software.products']['status'] == 'review'
     assert not result['web_sources']['licenses'][0]['eligible']
     assert not result['web_sources']['procsetinit'][0]['matched']
     assert 'procsetinit_inventory' not in result
@@ -310,7 +314,8 @@ def test_authenticated_http_supplements_selection_word_and_history_without_excel
         with ZipFile(BytesIO(report.content)) as archive:
             payload = b'\n'.join(archive.read(name) for name in archive.namelist())
             text = ''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
-            assert 'ldap.example.test' in text and 'SAS Visual Analytics' in text
+            assert 'ldap.example.test' in text
+            assert 'SAS Visual Analytics' in text
             assert 'Reviewed through the web' in text and 'Operator review note' in text
             for marker in (b'LDAP_PRIVATE_SENTINEL', b'JWT_PRIVATE_SENTINEL', b'PROC_PRIVATE_SENTINEL', b'OPAQUE_PRIVATE_SENTINEL'):
                 assert marker not in payload

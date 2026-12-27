@@ -15,7 +15,7 @@ from zipfile import ZipFile, BadZipFile, LargeZipFile
 
 from ...redaction import redact, sanitize_value
 from ...provenance import SOURCE, VALIDATION
-from .source_facts import (inspect_projects, license_facts, audit_url_text,
+from .source_facts import (inspect_deployment_package, inspect_projects, license_facts, audit_url_text,
     validated_project_members, _project_read)
 
 UPLOAD_LIMITS = {'project_zip': 50 * 1024 * 1024, 'license': 1024 * 1024,
@@ -48,6 +48,47 @@ def _replace_source_names(value, before, after):
 def _technical_fact(record, explanation):
     return {**sanitize_value(record), 'status': 'review', 'content_origin': SOURCE,
             'note': explanation, 'note_parts': [{'text': explanation, 'origin': VALIDATION}]}
+
+
+def _license_candidate_fact(licence, key, value):
+    """Keep a licence-derived value reviewable without promoting it."""
+    return {
+        'value': str(value or ''),
+        'source': licence.get('source', 'license source'),
+        'status': 'review',
+        'content_origin': SOURCE,
+        'note': 'Value supplied by the licence payload; cryptographic signature and entitlement were not verified. License candidate requires explicit validation before publication.',
+        'signature_verified': False,
+        'entitlement_verified': False,
+        'license_field': key,
+        'source_path': licence.get('source_path', ''),
+        'source_sha256': licence.get('source_sha256', ''),
+        'source_size': licence.get('source_size', 0),
+    }
+
+
+def _retain_license_candidate(result, key, licence, value):
+    """Store an unselected licence candidate as alternatives with an empty value."""
+    if not value:
+        return
+    candidate = _license_candidate_fact(licence, key, value)
+    current = result.setdefault('facts', {}).get(key)
+    alternatives = list(current.get('alternatives', [])) if current else []
+    if current and current.get('value'):
+        prior = deepcopy(current)
+        prior.setdefault('content_origin', SOURCE)
+        alternatives.insert(0, prior)
+    if not any(_identity(item.get('value')) == _identity(value) and
+               item.get('source') == candidate['source'] for item in alternatives):
+        alternatives.append(candidate)
+    result['facts'][key] = {
+        'value': '',
+        'source': '',
+        'status': 'review',
+        'content_origin': SOURCE,
+        'note': 'License customer and product values remain candidates pending explicit validation. Cryptographic signature and entitlement were not verified.',
+        'alternatives': alternatives,
+    }
 
 
 def _merge_fact(result, key, candidate, conflicts, *, normalize=_identity):
@@ -96,12 +137,15 @@ def _hosts(extracted):
     return result
 
 
-def _licence_compatibility(licence, order, customers):
+def _licence_compatibility(licence, order, customers, deployment_order=''):
     issues = []
-    if not order or not licence.get('order'):
+    expected_order = deployment_order or order
+    if not expected_order or not licence.get('order'):
         issues.append('SAS order is missing; the supplied licence cannot be associated automatically.')
-    elif _identity(licence['order']) != _identity(order):
+    elif _identity(licence['order']) != _identity(expected_order):
         issues.append('SAS order differs from the primary collection.')
+    if deployment_order and order and _identity(deployment_order) != _identity(order):
+        issues.append('Deployment package order differs from the runtime collection.')
     if any(_identity(customer) != _identity(licence.get('holder')) for customer in customers if licence.get('holder')):
         issues.append('Licence holder differs from the installation customer.')
     return issues
@@ -160,7 +204,8 @@ def _procsetinit(raw, source, licences):
     return sanitize_value(result)
 
 
-def apply_web_sources(extracted, attachments, answers=None, *, selected_project=None, installation_customer=None):
+def apply_web_sources(extracted, attachments, answers=None, *, selected_project=None,
+                      installation_customer=None, deployment_package=None):
     """Return an independent sanitized extraction with explicit source candidates.
 
     ``attachments`` is a sequence of ``{kind, path, name}`` mappings. Supported
@@ -173,14 +218,41 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
     facts = extracted.get('facts', {})
     namespace = str(extracted.get('summary', {}).get('namespace') or _value(facts.get('deployment.namespace')))
     order = _value(facts.get('software.order_number'))
+    if deployment_package is None:
+        for item in attachments or ():
+            if not isinstance(item, Mapping) or item.get('kind') != 'project_zip':
+                continue
+            candidate_path = Path(item.get('path', ''))
+            if candidate_path.is_symlink() or not candidate_path.is_file():
+                continue
+            try:
+                deployment_package = inspect_deployment_package(candidate_path)
+            except (ValueError, OSError):
+                continue
+            break
+    deployment_package = deployment_package or extracted.get('deployment_package', {})
+    deployment_order = _value(deployment_package.get('facts', {}).get('software.order_number'))
     customers = list(dict.fromkeys(v for v in (_value(facts.get('customer.name')),
                                               _value(answers.get('customer.name')), _value(installation_customer)) if v))
     state = {'projects': [], 'licenses': [], 'procsetinit': [], 'conflicts': [],
              'url_audit': {'scanned_text_members': [], 'candidates': []},
              'selected_project': None, 'warnings': [],
              'originals_embedded': False}
+    if deployment_package:
+        deployment_asset = deployment_package.get('asset', {})
+        deployment_asset_order = _value(deployment_asset.get('order_number')) or deployment_order
+        state['deployment_package'] = {
+            'source': 'deployment_package',
+            'sha256': deployment_package.get('sha256', ''),
+            'asset': {key: deployment_asset.get(key, '')
+                      for key in ('order_number', 'cadence', 'version', 'release', 'sha256')},
+            'cadence': {key: deployment_package.get('cadence', {}).get(key, '')
+                        for key in ('cadence', 'version', 'release', 'sha256')},
+            'comparison': deployment_package.get('comparison', {}),
+        }
+        state['deployment_package']['asset']['order_number'] = deployment_asset_order
     for licence in result.get('collected_licenses', []):
-        issues = _licence_compatibility(licence, order, customers)
+        issues = _licence_compatibility(licence, order, customers, deployment_order)
         state['licenses'].append({**licence, 'issues': issues, 'eligible': not issues})
         state['warnings'].extend(issues)
     records = list(result.get('source_records', []))
@@ -207,6 +279,13 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
                 projects = inspect_projects(path)
                 for project in projects:
                     project = _replace_source_names(project, path.name, name)
+                    for licence in project.get('licenses', []):
+                        licence.update(supplementary=True, source_path=licence.get('source', name),
+                                      source_sha256=checksum, source_size=path.stat().st_size)
+                    if project.get('license'):
+                        project['license'].update(supplementary=True,
+                                                 source_path=project['license'].get('source', name),
+                                                 source_sha256=checksum, source_size=path.stat().st_size)
                     state['projects'].append(_project_candidate(project, checksum, namespace, order, customers, _hosts(extracted)))
                 with ZipFile(path) as archive:
                     for member in validated_project_members(archive):
@@ -223,10 +302,19 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
                     state['warnings'].append('No paired site.yaml/kustomization.yaml project was found in the supplied ZIP.')
             elif kind == 'license':
                 licence = sanitize_value(license_facts(path.read_bytes(), source))
-                licence['issues'] = _licence_compatibility(licence, order, customers)
+                licence.update(supplementary=True, source_path=name, source_sha256=checksum,
+                               source_size=path.stat().st_size)
+                licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
                 licence['eligible'] = not licence['issues']
                 licence['source_id'] = source_id
                 state['licenses'].append(licence)
+                for key, record in licence.get('facts', {}).items():
+                    if key in {'customer.name', 'software.products'}:
+                        _retain_license_candidate(result, key, licence, record.get('value'))
+                if any('order' in issue.casefold() for issue in licence['issues']) and licence.get('order'):
+                    _merge_fact(result, 'software.order_number',
+                                _license_candidate_fact(licence, 'software.order_number', licence['order']),
+                                state['conflicts'])
             else:
                 pending_proc.append((path.read_bytes(), source))
         except (ValueError, KeyError, TypeError, AttributeError, UnicodeError, OSError, BadZipFile, LargeZipFile, RecursionError):
@@ -239,6 +327,8 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
         chosen['selected'] = True
         state['selected_project'] = chosen['id']
         for key, record in chosen.get('facts', {}).items():
+            if key == 'deployment.namespace':
+                continue
             if key in chosen.get('license', {}).get('facts', {}):
                 continue  # All supplied licences are compared before promotion.
             _merge_fact(result, key, _technical_fact(record,
@@ -257,7 +347,8 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
                 state['url_audit']['candidates'].append({**candidate, 'context': 'Operator-selected rendered project'})
         if chosen.get('license'):
             licence = deepcopy(chosen['license'])
-            licence['issues'] = _licence_compatibility(licence, order, customers)
+            licence.update(supplementary=True)
+            licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
             licence['eligible'] = not licence['issues']
             state['licenses'].append(licence)
     elif state['projects']:
@@ -269,6 +360,10 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
         state['warnings'].append('Compatible-order licence payloads disagree. Review them before selecting product/customer facts.')
         eligible = []
     for licence in eligible:
+        if licence.get('supplementary'):
+            for key, record in licence.get('facts', {}).items():
+                _retain_license_candidate(result, key, licence, record.get('value'))
+            continue
         for key, record in licence.get('facts', {}).items():
             _merge_fact(result, key, _technical_fact(record,
                 'Value supplied by the licence payload; cryptographic signature and entitlement were not verified.'), state['conflicts'])

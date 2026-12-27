@@ -372,6 +372,7 @@ def license_facts(raw, source):
               'site': str(payload.get('siteNumber', '')), 'holder': holder[1].replace("''", "'") if holder else '',
               'products': [' '.join(name.strip().strip("'").split()) + ' (' + code + ')' for code, name in products]}
     result['signature_verified'] = False
+    result['entitlement_verified'] = False
     result['verification'] = 'Decoded supplied payload only; signature and entitlement were not verified.'
     result['facts'] = {}
     for key, value, detail in [('customer.name', result['holder'], 'license_payload.setinit / SITEINFO NAME'),
@@ -502,7 +503,12 @@ def inspect_projects(path):
             item['licenses'] = []
             for name in dict.fromkeys(licence_names):
                 if name in names and not any(other != root and other.startswith(root) and name.startswith(other) for other in roots):
-                    item['licenses'].append(license_facts(_project_read(archive, name, MAX_LICENSE_BYTES), Path(path).name + '!' + name))
+                    raw_license = _project_read(archive, name, MAX_LICENSE_BYTES)
+                    licence = license_facts(raw_license, Path(path).name + '!' + name)
+                    licence.update(source_path=Path(path).name + '!' + name,
+                                   source_sha256=hashlib.sha256(raw_license).hexdigest(),
+                                   source_size=len(raw_license))
+                    item['licenses'].append(licence)
             if item['licenses']:
                 # Preserve the existing CLI primary reader contract, while
                 # exposing every supplied payload for explicit web validation.

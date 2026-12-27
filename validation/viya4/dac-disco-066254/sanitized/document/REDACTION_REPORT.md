@@ -1,0 +1,603 @@
+# Redaction report
+
+The sanitized archive is **SYNTHETICALLY REDACTED FROM REAL LAB COLLECTION**. It is not the original collector output. The original TGZ is preserved unchanged outside Git.
+
+- Files copied unchanged: 4907
+- Files redacted: 36
+- Files excluded: 27
+
+## Redacted files
+
+- `assets/sas-bases/.orchestration/images.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/components/crunchydata/internal-cds-postgres/sas-crunchy-cds-postgres.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/components/crunchydata/internal-platform-postgres/sas-crunchy-platform-postgres.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/components/crunchydata/internal-platform-postgres-rls/sas-crunchy-platform-postgres-rls-transformer.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/components/crunchydata/internal-platform-postgres-systemdb/sas-crunchy-platform-postgres-systemdb-transformer.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/docs/configure_oracle.htm`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/docs/configure_python_for_the_sas_viya_platform_using_a_docker_image.htm`
+  - credential-like JSON field replaced with `[REDACTED]`
+  - credential-like JSON field replaced with `[REDACTED]`
+- `assets/sas-bases/docs/configure_sas_micro_analytic_service_to_enable_access_to_databricks.htm`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/docs/modify_the_sitedefaultyaml_file.htm`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/configuration/README.md`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/configuration/sitedefault.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/data-access/odbc.sample.ini`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/oracle/README.md`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/sas-microanalytic-score/databricks/README.md`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/examples/sas-open-source-config/python-image/README.md`
+  - credential-like JSON field replaced with `[REDACTED]`
+  - credential-like JSON field replaced with `[REDACTED]`
+- `assets/sas-bases/examples/security/cert-manager-pre-created-ingress-certificate.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/overlays/crunchydata/postgres-operator/install/crd/bases/postgres-operator.crunchydata.com_pgadmins.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/overlays/crunchydata/postgres-operator/install/crd/bases/postgres-operator.crunchydata.com_postgresclusters.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/sas-bases/overlays/internal-elasticsearch/opendistro/resources.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/site-config/sitedefault.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `assets/site-config/vdm/generators/openldap-bootstrap-config.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - known unredacted laboratory LDAP password replaced with `[REDACTED]`
+- `kubernetes/clusterwide/describe/customresourcedefinitions.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/clusterwide/yaml/customresourcedefinitions.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/configmaps.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - known unredacted laboratory LDAP password replaced with `[REDACTED]`
+- `kubernetes/dac/describe/cronjobs.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/daemonsets.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/deployments.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/jobs.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/pods.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/replicasets.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/describe/statefulsets.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/dac/exec/sas-consul-server-0/sas-consul-server_sas-bootstrap-config_kv_read.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like JSON field replaced with `[REDACTED]`
+  - Consul credential-like key replaced with `[REDACTED]`
+  - Consul credential-like key replaced with `[REDACTED]`
+  - Consul credential-like key replaced with `[REDACTED]`
+- `kubernetes/dac/json/configmaps.json`
+  - known unredacted laboratory LDAP password replaced with `[REDACTED]`
+- `kubernetes/dac/yaml/configmaps.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - credential-like assignment replaced with `[REDACTED]`
+  - known unredacted laboratory LDAP password replaced with `[REDACTED]`
+- `kubernetes/kube-system/describe/configmaps.txt`
+  - credential-like assignment replaced with `[REDACTED]`
+- `kubernetes/kube-system/yaml/configmaps.yaml`
+  - credential-like assignment replaced with `[REDACTED]`
+
+## Excluded files
+
+- `assets/operator-deploy-clusterwide/site-config/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/base/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/examples/configure-elasticsearch/external/secret.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/examples/deployment-operator/samples/sample_secrets_sasdeployment.yaml` — private key or client certificate material
+- `assets/sas-bases/examples/kerberos/cas-server/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/examples/kerberos/sas-servers/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/examples/kerberos/sssd/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/examples/sas-files/azure/blob/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/overlays/internal-elasticsearch/add-image-secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sas-bases/overlays/sas-model-publish/buildkit/buildkit-client-certs.yaml` — Kubernetes Secret export or credential/key path
+- `assets/sasdeployment.yaml` — restricted SAS license payload or license file
+- `assets/site-config/vdm/generators/postgres-default-secrets.yaml` — Kubernetes Secret export or credential/key path
+- `assets/site-config/vdm/generators/sas-license.yaml` — restricted SAS license payload or license file
+- `kubernetes/dac/describe/sasdeployments.txt` — restricted SAS license payload or license file
+- `kubernetes/dac/describe/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/dac/get/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/dac/json/sasdeployments.json` — restricted SAS license payload or license file
+- `kubernetes/dac/json/secrets.json` — Kubernetes Secret export or credential/key path
+- `kubernetes/dac/yaml/sasdeployments.yaml` — restricted SAS license payload or license file
+- `kubernetes/dac/yaml/secrets.yaml` — Kubernetes Secret export or credential/key path
+- `kubernetes/kube-system/describe/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/kube-system/get/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/projectcontour/describe/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/projectcontour/get/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/sasoperator/describe/secrets.txt` — Kubernetes Secret export or credential/key path
+- `kubernetes/sasoperator/get/secrets.txt` — Kubernetes Secret export or credential/key path
+- `versions/dac_license.txt` — restricted SAS license payload or license file

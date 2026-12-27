@@ -1,0 +1,4 @@
+commit=204bf4a84029d6b42ccf41ad76d0cdc585260ddd
+version=v1.8.13
+case_id=not available, omitted because --case is optional
+The script's documented optional case prompt defaulted an omitted case to CS0000000. No real customer case ID was found locally. CS0000000 is a tool placeholder only and is not treated as customer identity.

@@ -1,0 +1,180 @@
+{
+  "namespace": "dac",
+  "pod": "sas-consul-server-0",
+  "container": "sas-consul-server",
+  "source": "config/SASLogon",
+  "records": [
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/anonymousBind",
+      "value": "[CONFIGURADO — VALOR OMITIDO POR SEGURANÇA]"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/host",
+      "value": "ldap-svc"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/password",
+      "value": "[CONFIGURADO — VALOR OMITIDO POR SEGURANÇA]"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.enabled",
+      "value": "true"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.evictionTimePeriodMillis",
+      "value": "240000"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.idleTimeMillis",
+      "value": "480000"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.maxActive",
+      "value": "30"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.maxIdle",
+      "value": "30"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.maxSize",
+      "value": "-1"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.maxWait",
+      "value": "30000"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.minIdle",
+      "value": "0"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.testOnBorrow",
+      "value": "true"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.testOnReturn",
+      "value": "false"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.testWhileIdle",
+      "value": "true"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/pool.whenExhaustedAction",
+      "value": "1"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/port",
+      "value": "389"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/startTLS.mode",
+      "value": "none"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/url",
+      "value": "ldap://${sas.identities.providers.ldap.connection.host}:${sas.identities.providers.ldap.connection.port}"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.connection/userDN",
+      "value": "[CONFIGURADO — VALOR OMITIDO POR SEGURANÇA]"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/accountId",
+      "value": "uid"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/address.country",
+      "value": "co"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/address.locality",
+      "value": "l"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/address.postalCode",
+      "value": "postalCode"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/address.region",
+      "value": "region"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/address.street",
+      "value": "street"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/baseDN",
+      "value": "ou=people,dc=example,dc=com"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/createdDate",
+      "value": "whenCreated"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/description",
+      "value": "description"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/distinguishedName",
+      "value": "distinguishedName"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/emailAddress.other",
+      "value": "otherMailbox"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/emailAddress.work",
+      "value": "mail"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/memberOf",
+      "value": "memberOf"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/modifiedDate",
+      "value": "whenChanged"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/name",
+      "value": "displayName"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/objectClass",
+      "value": "inetOrgPerson"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/objectFilter",
+      "value": "(objectClass=inetOrgPerson)"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/phone.business",
+      "value": "telephoneNumber"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/phone.businessFax",
+      "value": "facsimileTelephoneNumber"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/phone.home",
+      "value": "homePhone"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/phone.mobile",
+      "value": "mobile"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/phone.pager",
+      "value": "pager"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/searchFilter",
+      "value": "uid={0}"
+    },
+    {
+      "key": "config/SASLogon/sas.identities.providers.ldap.user/title",
+      "value": "title"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "source_html_sha256": "a772b068d34971adbcc491059f34ad8879fcecd38b3fe9a32d1fba4bdcefc38f",
+  "source_json_sha256": "208a9a17e27a7d2b7cbc15eaa9be9120cfeabe9ae95bdca81fca30dce07017a7",
+  "outputs": {
+    "viya_deployment_report_data_2026-12-27T12_27_10.json": "6b89e4c492bacd0756f4c1e6ee8c311c376cebc8c56df71230d0a6ee7a375818",
+    "viya_deployment_report_2026-12-27T12_27_10.html": "43ce063be4acc55eaff0a14215e4ceb8963f47db33edb8dc5fce7d06b3d41027"
+  }
+}

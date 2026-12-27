@@ -1,0 +1,2 @@
+NOT EXECUTED
+Reason: no verified SAS Ansible inventory. The available infrastructure inventory is unrelated and contains restricted credentials.

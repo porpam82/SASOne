@@ -1,0 +1,6 @@
+Observed in official script source:
+- kubectl exec -it ... gridmon.sh
+- kubectl cp ... from a pod
+- kubectl exec ... rm -f /tmp/get-k8s-info_gridmon.out /tmp/gridmon.hosts
+- prompt text offering to restart the container
+No cluster-changing command was run.

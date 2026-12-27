@@ -1,0 +1,1 @@
+/opt/viya4-validation/tools/get-k8s-info/source/fact-gathering/get-k8s-info-vk/get-k8s-info.sh --namespace dac --deploypath /home/cloud-user/project/deploy/dac-working/disco-066254-oss/dac --out /opt/viya4-validation/collections/dac-disco-066254/get-k8s-info --no-update

@@ -1,0 +1,10 @@
+{
+  "source": "kubectl exec read-only stream",
+  "namespace": "dac",
+  "pod": "sas-consul-server-0",
+  "container": "sas-consul-server",
+  "command": "export CONSUL_HTTP_ADDR=https://localhost:8500; /opt/sas/viya/home/bin/sas-bootstrap-config kv read --recurse config/SASLogon",
+  "raw_output_persisted": false,
+  "sanitizer": "allowlisted key names with secret-value redaction",
+  "kubeconfig": "not copied or included"
+}

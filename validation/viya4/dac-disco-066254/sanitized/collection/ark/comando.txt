@@ -1,0 +1,1 @@
+PYTHONPATH=/opt/viya4-validation/tools/viya4-ark/b5efda421a9a392b47575ae7c4d3965bce8577f5 /opt/viya4-validation/venv-viya4-ark/bin/python /opt/viya4-validation/tools/viya4-ark/b5efda421a9a392b47575ae7c4d3965bce8577f5/viya-ark.py deployment-report --namespace dac --ingress-namespace projectcontour --output-dir /opt/viya4-validation/collections/dac-disco-066254/ark

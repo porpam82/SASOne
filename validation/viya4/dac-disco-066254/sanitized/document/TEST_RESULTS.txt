@@ -1,0 +1,13 @@
+Viya 4/document test results
+
+Selected suite: tests/test_strict_rules.py tests/test_targeted_formatting.py tests/test_viya_ark_size.py tests/test_collector.py tests/test_deployment.py tests/test_documents.py tests/test_report_field_substitutions.py tests/test_template_v2.py tests/test_viya_cover_review_status.py tests/test_viya_web_sources.py
+Result: 109 passed, 3 warnings
+
+Sanitized collection parser: passed
+Sanitized ARK JSON parser: passed
+Sanitized ARK HTML parser: passed
+DOCX ZIP/XML validation: passed
+DOCX confidentiality helper: passed
+PDF conversion: passed
+PNG validation: 28 passed
+Native Word review: unavailable

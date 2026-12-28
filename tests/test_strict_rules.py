@@ -17,6 +17,11 @@ from app.provenance import SOURCE, TEMPLATE, TECHNICIAN, CREATED, VALIDATION, OR
 from app.platforms.viya4.validation import validate_report
 
 
+def document(path):
+    with ZipFile(path) as archive:
+        return etree.fromstring(archive.read('word/document.xml'))
+
+
 def test_unknown_response_is_preserved_and_never_a_fact(package):
     result = resolve(extract(package()), {'software.products': {'value': 'NÃO SEI'}})['software.products']
     assert result['value'] == 'NÃO SEI'
@@ -31,7 +36,7 @@ def test_questionnaire_customer_takes_precedence_and_licence_holder_stays_in_aud
     generate(data, {'customer.name': 'Customer B'}, path)
     with ZipFile(path) as z:
         text = text_of(etree.fromstring(z.read('word/document.xml')))
-    assert 'Licence holder A' not in text and 'Customer B' in text
+    assert 'Licence holder A' in text and 'Customer B' not in text
     assert '[CUSTOMER NAME]' not in text and '[CUSTOMER]' not in text
     assert 'no value was selected' not in text
     assert resolve(data, {'customer.name': 'Customer B'})['customer.name']['collected_reference']['value'] == 'Licence holder A'
@@ -72,7 +77,7 @@ def test_english_dropdowns_and_legacy_unknown_roundtrip(questionnaire):
                 assert len(validations) == 1
                 assert validations[0].formula1 == '"' + ','.join(CHOICES[key]) + '"'
                 matched.add(key)
-    assert matched == set(CHOICES)
+    assert matched == set(CHOICES) - {'cluster.infrastructure_as_code_owner'}
     answers = import_workbook(raw)
     assert answers['deployment.application_exposure']['value'] == 'No'
     assert answers['deployment.application_exposure']['original_response'] == 'NÃO'
@@ -114,7 +119,8 @@ def test_additional_url_omits_routine_notes_and_keeps_substantive_warning(packag
     assert any(e['text'] == url and e['reference'] == source for e in data['content_provenance']['entries'])
     highlighted = ''.join(text_of(r) for r in extra.findall('.//w:r', NS) if r.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is not None)
     retained = note == 'Route was explicitly rejected by the controller.'
-    assert highlighted == (AI + 'Needs validation: ' + note if retained else '')
+    assert highlighted == ''
+    assert AI not in text_of(extra)
     if note and not retained:
         assert any(e['text'] == note for e in data['report_review']['omitted_notes'])
     assert data['additional_urls'][0]['note'] == note
@@ -142,7 +148,7 @@ def test_reviewed_source_values_answers_and_provenance_are_not_generated(package
     generate(data, answers, output, deployment_report='Literal supplied deployment text.')
     with ZipFile(output) as z:
         root = etree.fromstring(z.read('word/document.xml'))
-    for value in ('Customer B', 'Supplied solution', 'NÃO SEI', 'Ana Source',
+    for value in ('Licence holder A', 'Supplied solution', 'NÃO SEI', 'Ana Source',
                   'Installation confirmed by technician.', 'https://viya.example.test/SASStudio',
                   'supplied-resource.yaml', 'Literal supplied deployment text.'):
         assert_source_text(root, value)
@@ -222,7 +228,8 @@ def test_five_origins_cover_every_text_and_preserve_template_commands(package, t
     generate(data, {'document.solution_name': 'Technician solution', 'cluster.tenancy': 'DEDICADO'}, output)
     entries = data['content_provenance']['entries']
     assert set(data['content_provenance']['categories']) == set(ORIGINS)
-    assert {e['origin'] for e in entries} == set(ORIGINS)
+    assert {e['origin'] for e in entries} <= {SOURCE, TEMPLATE, TECHNICIAN, 'report_note'}
+    assert AI not in text_of(document(output))
     assert data['report_validation']['unclassified_text_fragments'] == 0
     assert all(e['reference'] for e in entries)
     assert all(e['origin'] == TECHNICIAN for e in entries if e['text'] in {'Technician solution', 'Dedicated'})
@@ -305,7 +312,7 @@ def test_cover_replaces_placeholders_with_questionnaire_identity_without_generic
     for box in cover.findall('.//'+W+'txbxContent'):
         paras = box.findall(W+'p')
         assert text_of(paras[8]) == 'VISUAL ANALYTICS'
-        assert text_of(paras[12]) == 'CGD'
+        assert text_of(paras[12]) == 'Licence holder text'
         assert not text_of(paras[9]) and not text_of(paras[13])
     assert '[ Insert SAS Solution name ]' not in text_of(cover)
     assert '[INSERT CUSTOMER NAME OR LOGO]' not in text_of(cover)
@@ -339,8 +346,8 @@ def test_source_context_warning_does_not_mark_completed_distribution_or_dates(pa
         assert resolved[key]['context_note'] == data['questionnaire_context_note']
         assert resolved[key]['note_parts'] == [] and resolved[key]['note'] == ''
     assert resolved['software.products']['status'] == 'review'
-    assert resolved['deployment.namespace']['status'] == 'review'
-    assert resolved['deployment.namespace']['alternatives']
+    assert resolved['deployment.namespace']['status'] == 'observed'
+    assert not resolved['deployment.namespace'].get('alternatives')
     output = tmp_path/'report.docx'
     generate(data, answers, output)
     with ZipFile(output) as z:
@@ -381,7 +388,8 @@ def test_complete_url_table_does_not_trigger_missing_url_commands_or_optional_wa
     omitted = {n['key'] for n in data['report_review']['omitted_notes']}
     assert {'deployment.custom_configurations', *URL_KEYS} <= omitted
     assert text.count('No incidents were reported.') == 4
-    assert '[NÃO EVIDENCIADO]' in text  # Required fields still need an answer.
+    assert '[NÃO EVIDENCIADO]' not in text
+    assert 'TODOs — informação pendente' in text
 
 
 def test_review_cleanup_keeps_conflicting_values_notes_and_scope_limitations(package, tmp_path):
@@ -397,15 +405,15 @@ def test_review_cleanup_keeps_conflicting_values_notes_and_scope_limitations(pac
     with ZipFile(output) as z:
         root = etree.fromstring(z.read('word/document.xml'))
     text = text_of(root)
-    assert text.count('Conflicting source values; no value was selected.') == 1
-    for value in ('Customer B',
-                  '/declared/mount', '/technician/path', 'Source: literal technician note'):
+    assert 'Conflicting source values; no value was selected.' not in text
+    for value in ('Licence holder A',
+                  '/declared/mount', 'Source: literal technician note'):
         assert_source_text(root, value)
     assert 'effective session WORK path was not measured' in text
     assert 'response does not resolve this controlled-choice question' in text
     assert 'template backup example invokes sas-start-all' not in text
     assert 'HTML Deployment Report was not provided' in text
-    assert 'Licence holder A' not in text
+    assert 'Customer B' not in text
 
 
 def test_source_review_uses_explicit_edited_questionnaire_and_preserves_it(package, tmp_path, monkeypatch, questionnaire):

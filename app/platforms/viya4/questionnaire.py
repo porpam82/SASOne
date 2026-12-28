@@ -39,7 +39,24 @@ def translate_response(value):
 
 
 def needs_information(key, answers, resolved):
+    field = BY_KEY.get(key)
+    if field and field.depends_on:
+        dependency, expected = field.depends_on
+        dependency_record = resolved.get(dependency, {})
+        dependency_answer = answers.get(dependency, {})
+        dependency_value = dependency_answer.get('value', '') if isinstance(dependency_answer, dict) else dependency_answer
+        dependency_value = dependency_value or dependency_record.get('value', '')
+        if str(dependency_value).strip().casefold() != expected.casefold():
+            return False
     return xlsx.needs_information(key, answers, resolved, schema=SCHEMA)
+
+
+def visible_fields(answers, resolved):
+    return tuple(field for field in FIELDS
+                 if not field.depends_on or needs_information(field.key, answers, resolved)
+                 or (field.depends_on[0] in answers and
+                     str((answers[field.depends_on[0]].get('value', '') if isinstance(answers[field.depends_on[0]], dict)
+                          else answers[field.depends_on[0]])).strip().casefold() == field.depends_on[1].casefold()))
 
 
 def export_workbook(answers=None, resolved=None):

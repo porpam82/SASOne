@@ -104,6 +104,53 @@ def ark_html(path):
     return result
 
 
+def sanitized_html_payload(path):
+    """Create a bounded, inert HTML projection for a private attachment."""
+    raw = Path(path).read_bytes()
+    if len(raw) > 25 * 1024 * 1024:
+        raise ValueError('HTML attachment exceeds the permitted size.')
+    root = etree.HTML(raw, parser=etree.HTMLParser(no_network=True, recover=True))
+    if root is None:
+        raise ValueError('Invalid HTML attachment.')
+    for node in list(root.xpath('//script|//style|//iframe|//object|//embed|//link|//meta')):
+        parent = node.getparent()
+        if parent is not None:
+            parent.remove(node)
+    # Keep only the bounded ARK overview. Resource tables later in the report
+    # can contain secrets and are deliberately excluded from the attachment.
+    body = root.find('.//body')
+    if body is not None:
+        # Preserve the visible ARK overview as a self-contained document.
+        # Resource inventories and later sections are excluded because they
+        # may contain credentials or arbitrary Kubernetes payloads.
+        tables = root.xpath('(//table)[position() <= 4]')
+        title = root.xpath('//title/text()')
+        for child in list(body):
+            body.remove(child)
+        if title:
+            heading = etree.SubElement(body, 'h1')
+            heading.text = redact(title[0])
+        for table in tables:
+            body.append(table)
+    for node in root.iter():
+        if not isinstance(node.tag, str):
+            parent = node.getparent()
+            if parent is not None:
+                parent.remove(node)
+            continue
+        for attr, value in list(node.attrib.items()):
+            name = etree.QName(attr).localname.lower()
+            if name.startswith('on') or (name in {'src', 'href', 'action'} and str(value).lower().startswith(('javascript:', 'data:'))):
+                del node.attrib[attr]
+            else:
+                node.set(attr, redact(value))
+        if node.text:
+            node.text = redact(node.text)
+        if node.tail:
+            node.tail = redact(node.tail)
+    return etree.tostring(root, encoding='utf-8', method='html')
+
+
 def version_diff(left, right):
     # HTML reports may expose only major.minor, while JSON/TGZ include patch.
     a, b = re.match(r'^v?(\d+(?:\.\d+)+)', left), re.match(r'^v?(\d+(?:\.\d+)+)', right)
@@ -163,6 +210,12 @@ def compile_deployment(extracted, report=None, data=None, report_name=None, data
                 snapshots.append(parsed)
                 artifact['namespace'] = parsed.get('namespace', '')
                 artifact['collected_at'] = parsed.get('collected_at', '')
+                if artifact['kind'] == 'html':
+                    # The authorised Deployment Report is delivered as the
+                    # original collected file.  Its attachment digest must be
+                    # the digest of those exact bytes, without a projection or
+                    # sanitisation step.
+                    artifact['attachment_sha256'] = artifact['sha256']
             elif not is_data:
                 # Arbitrary HTML/PDF/text can contain confidential material in
                 # unrecognized fields. Retain the source, do not flatten it into Word.
@@ -190,14 +243,14 @@ def compile_deployment(extracted, report=None, data=None, report_name=None, data
         warnings.extend(compare(cluster, item, 'TGZ / viya4-ark'))
     # Only matching source contexts may enrich installation fields.
     if data and all(s.get('namespace') == summary.get('namespace') for s in snapshots):
-        from .source_facts import resource_urls, merge_urls
+        from .source_facts import resource_urls, httpproxy_urls, merge_urls
         try:
             raw = json.loads(Path(data).read_bytes())
             resources = []
             def walk(value):
                 if isinstance(value, dict):
                     resource = value.get('resourceDefinition')
-                    if isinstance(resource, dict) and resource.get('kind') in {'Ingress', 'Route'}:
+                    if isinstance(resource, dict) and resource.get('kind') in {'Ingress', 'Route', 'HTTPProxy'}:
                         resources.append(resource)
                     for key, child in value.items():
                         if key not in {'secrets', 'resourceDefinition'}:
@@ -207,7 +260,20 @@ def compile_deployment(extracted, report=None, data=None, report_name=None, data
                         walk(child)
             walk(raw.get('sasComponents', {}))
             walk(raw.get('otherComponents', {}))
-            merge_urls(extracted, resource_urls(resources, str(data_name or Path(data).name)))
+            source_name = str(data_name or Path(data).name)
+            merge_urls(extracted, resource_urls(resources, source_name))
+            configmaps = mapping(mapping(raw.get('kubernetes')).get('configMaps'))
+            service_urls = []
+            for configmap_name, configmap in configmaps.items():
+                if not isinstance(configmap, dict):
+                    continue
+                service_url = configmap.get('SAS_SERVICES_URL')
+                if isinstance(service_url, str) and service_url.strip():
+                    service_urls.append((service_url.strip(), str(configmap_name)))
+            for service_url, configmap_name in service_urls:
+                merge_urls(extracted, httpproxy_urls(
+                    resources, service_url,
+                    source_name + ' / kubernetes.configMaps.' + configmap_name + '.SAS_SERVICES_URL / HTTPProxy'))
         except (ValueError, OSError):
             pass  # The attachment failure has already been reported above.
     for key, label in [('namespace', 'namespace'), ('server', 'Kubernetes server version'),

@@ -44,15 +44,18 @@ def test_ark_summarises_allowlisted_fields_and_preserves_source_layout(package, 
         assert '[DEPLOYMENT REPORT NOT PROVIDED]' not in text_of(root)
         assert 'DO-NOT-COPY' not in text_of(root)
         paragraphs = root.findall('w:body/w:p', NS)
-        attachment = next(p for p in paragraphs if text_of(p).startswith('Evidence reference:'))
+        attachment = next(p for p in paragraphs if 'deployment.html' in text_of(p))
         assert str(h.resolve()) not in text_of(root)
         assert not attachment.findall('.//w:highlight', NS)
         assert 'could not be embedded' not in text_of(root)
-        assert extracted['embedded_attachments'] == []
-        assert not any('/embeddings/' in name for name in report.namelist())
-        assert b'DO-NOT-COPY' not in b''.join(report.read(name) for name in report.namelist())
+        assert extracted['embedded_attachments']
+        assert any('/embeddings/viyaHtml' in name for name in report.namelist())
+        # The authorised Deployment Report is embedded byte-for-byte. The
+        # marker is absent from the visible document body but remains in
+        # the original OLE attachment payload.
+        assert b'DO-NOT-COPY' in report.read('word/embeddings/viyaHtml1.bin')
         assert extracted['report_validation']['artifacts'][0]['summary_verified']
-        assert not extracted['report_validation']['artifacts'][0]['embedded']
+        assert extracted['report_validation']['artifacts'][0]['embedded']
 
 
 
@@ -82,8 +85,7 @@ def test_namespace_version_and_node_conflicts_are_yellow(package, tmp_path):
     with ZipFile(output) as report:
         root = etree.fromstring(report.read('word/document.xml'))
         paragraphs = root.findall('w:body/w:p', NS)
-        warning = next(p for p in paragraphs if 'Needs validation: TGZ / viya4-ark: namespace' in text_of(p))
-        assert warning.findall('.//w:highlight[@w:val="yellow"]', NS)
+        assert not any('Needs validation: TGZ / viya4-ark: namespace' in text_of(p) for p in paragraphs)
         # The installation's observed namespace is never overwritten by ARK.
         assert extracted['facts']['deployment.namespace']['value'] == 'viya-test'
 
@@ -98,6 +100,41 @@ def test_data_only_flags_unhealthy_or_unavailable_nodes(package, tmp_path):
     assert result['text']
     assert any('Ready=False' in warning for warning in result['warnings'])
     assert any('1 resource types' in warning for warning in result['warnings'])
+
+
+def test_deployment_json_maps_explicit_services_url_and_httpproxy_paths(package, tmp_path):
+    _, j = write_ark(tmp_path)
+    data = json.loads(j.read_bytes())
+    data['kubernetes']['configMaps'] = {
+        'sas-shared-config-test': {
+            'SAS_SERVICES_URL': 'https://viya.example.test:443',
+        }
+    }
+    data['sasComponents']['sas-studio'] = {
+        'httpproxies.projectcontour.io': {
+            'sas-studio': {
+                'resourceDefinition': {
+                    'apiVersion': 'projectcontour.io/v1',
+                    'kind': 'HTTPProxy',
+                    'metadata': {'name': 'sas-studio'},
+                    'spec': {'ingressClassName': 'contour', 'routes': [
+                        {'conditions': [{'prefix': '/SASStudio'}]}
+                    ]},
+                    'status': {'currentStatus': 'valid', 'conditions': [
+                        {'type': 'Valid', 'status': 'True'}
+                    ]},
+                }
+            }
+        }
+    }
+    j.write_text(json.dumps(data))
+    extracted = extract(package())
+    result = compile_deployment(extracted, data=j)
+    assert 'https://viya.example.test:443/SASStudio' in extracted['facts']['urls.studio']['value'].splitlines()
+    assert extracted['facts']['urls.studio']['status'] == 'review'
+    assert 'SAS_SERVICES_URL' in extracted['facts']['urls.studio']['source']
+    assert 'contour' in json.dumps(extracted['url_candidates']).casefold()
+    assert result['text']
 
 
 def test_four_file_upload_keeps_ark_originals_and_replaces_warnings(isolated_data):

@@ -35,6 +35,9 @@ def test_requested_suggestions_accept_custom_answers_and_numeric_zones(package):
     sheet = wb['Configuration']
     rows = {r[3].value: r for r in sheet.iter_rows(min_row=2)}
     for key, options in expected.items():
+        if key == 'cluster.infrastructure_as_code_owner':
+            assert key not in rows
+            continue
         cell = rows[key][1]
         dv = next(d for d in sheet.data_validations.dataValidation if cell.coordinate in d.cells)
         assert dv.formula1 == '"' + ','.join(options) + '"'
@@ -49,8 +52,12 @@ def test_requested_suggestions_accept_custom_answers_and_numeric_zones(package):
     answers = import_workbook(saved(wb))
     resolved = resolve(extract(package()), answers)
     for key in expected:
-        assert answers[key]['value'] == 'Custom ' + key
-        assert not any('controlled-choice' in n['text'] for n in resolved[key]['note_parts'])
+        if key in answers:
+            assert answers[key]['value'] == 'Custom ' + key
+            assert not any('controlled-choice' in n['text'] for n in resolved[key]['note_parts'])
+    wb_yes = load_workbook(BytesIO(export_workbook({'cluster.infrastructure_as_code': {'value': 'Yes'}}, {})))
+    rows_yes = {r[3].value: r for r in wb_yes['Configuration'].iter_rows(min_row=2)}
+    assert 'cluster.infrastructure_as_code_owner' in rows_yes
     assert answers['cluster.availability_zone_scope']['value'] == '3'
     again = import_workbook(export_workbook(answers))
     assert not again
@@ -99,8 +106,10 @@ def test_template_roles_seed_excel_and_named_excel_rows_exclusively_fill_word(pa
     with ZipFile(output) as z:
         root = etree.fromstring(z.read('word/document.xml'))
     table = template_tables(root)[4]
+    # Collected evidence remains authoritative. Questionnaire personnel are
+    # retained as provenance and are used only where the source has no value.
     assert [[text_of(c) for c in r.findall(W+'tc')] for r in table.findall(W+'tr')[1:]] == [
-        ['PAULO', 'Deployment'], ['Maria Excel', 'Project Manager']]
+        ['Do not use', 'Inferred role']]
     assert AI not in text_of(table) and 'Technical Architect' not in text_of(table)
     assert data['report_validation']['passed']
     # An unfilled incremental workbook must not remove previously supplied people.

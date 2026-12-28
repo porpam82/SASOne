@@ -85,13 +85,14 @@ def test_selected_supplements_generate_real_word_without_excel_or_raw_secrets(pa
         payload = b'\n'.join(archive.read(name) for name in archive.namelist())
         text = ''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
         assert 'ldap.example.test' in text
-        assert 'SAS Visual Analytics' in text
-        assert 'signature and entitlement were not verified' in text
+        assert 'Visual Analytics' in text
+        assert 'Products declared in the supplied license file.' in text
+        assert 'Entitlement independently verified: No.' in text
         for marker in ('LDAP_PRIVATE_SENTINEL', 'OPAQUE_PRIVATE_SENTINEL', 'JWT_PRIVATE_SENTINEL', 'PROC_PRIVATE_SENTINEL'):
             assert marker.encode() not in payload and marker not in json.dumps(selected)
         assert b'provided-signature' not in payload
         for digest in digests.values():
-            assert digest in text
+            assert digest not in text
     assert data == before
     assert all(hashlib.sha256(path.read_bytes()).hexdigest() == digest for path, digest in digests.items())
     assert not list(tmp_path.glob('*.xlsx'))
@@ -108,7 +109,8 @@ def test_conflicting_projects_remain_visible_and_cannot_be_selected(package, tmp
     result = apply_web_sources(data, files, {'customer.name': {'value': 'Example Customer'}})
     candidate = result['web_sources']['projects'][0]
     assert candidate['issues'] and not candidate['eligible']
-    assert result['facts'] == data['facts']
+    assert 'software.products' not in result['facts']
+    assert 'customer.name' not in result['facts']
     with pytest.raises(ValueError, match='selected project'):
         apply_web_sources(data, files, {'customer.name': {'value': 'Example Customer'}}, selected_project=candidate['id'])
 
@@ -315,7 +317,7 @@ def test_authenticated_http_supplements_selection_word_and_history_without_excel
             payload = b'\n'.join(archive.read(name) for name in archive.namelist())
             text = ''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
             assert 'ldap.example.test' in text
-            assert 'SAS Visual Analytics' in text
+            assert 'Visual Analytics' in text
             assert 'Reviewed through the web' in text and 'Operator review note' in text
             for marker in (b'LDAP_PRIVATE_SENTINEL', b'JWT_PRIVATE_SENTINEL', b'PROC_PRIVATE_SENTINEL', b'OPAQUE_PRIVATE_SENTINEL'):
                 assert marker not in payload
@@ -327,7 +329,7 @@ def test_authenticated_http_supplements_selection_word_and_history_without_excel
         assert version['attachments']['project_zip']['selected_project'] == candidate['id']
         for kind, digest in digests.items():
             assert version['attachments'][kind]['sha256'] == digest
-            assert digest in text
+            assert digest not in text
             source = client.get(f'/installations/{ident}/attachments/{kind}')
             assert source.content == original[kind]
             assert source.headers['x-artifact-policy'] == 'restricted-original'

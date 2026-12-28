@@ -111,7 +111,12 @@ def _extract(a):
 
     def fact(key, value, source, note='', status='observed'):
         if value is not None and str(value).strip():
-            facts[key] = {'value': redact(value), 'source': source, 'status': status, 'note': note}
+            projected = redact(value)
+            record = {'value': projected, 'source': source, 'status': status, 'note': note}
+            if key == 'identity.ldap.bind_user_dn' and projected.strip() == '[REDACTED]':
+                record.update(status='source_redacted', source_redacted=True,
+                              note='The authorised source already redacted this value.')
+            facts[key] = record
 
     def objects(name):
         text = a.read(name)
@@ -162,8 +167,7 @@ def _extract(a):
     fact('software.order_number', a.read(f'versions/{ns}_order.txt').strip(), f'versions/{ns}_order.txt')
     fact('security.tls_mode', kv.get('TLS Mode'), report_path)
     if kv.get('Deployment Method'):
-        fact('deployment.operator_used', kv['Deployment Method'], report_path,
-             'Confirm the deployment method used for this installation.', 'review')
+        fact('deployment.operator_used', kv['Deployment Method'], report_path)
     versions = {}
     try:
         versions = yaml.safe_load(a.read('versions/kubernetes.txt')) or {}
@@ -250,6 +254,8 @@ def _extract(a):
         unique = sorted({v for v,_ in values if v.strip()})
         if unique:
             fact(field, '\n'.join(unique), values[0][1], 'Consul exports disagree.' if len(unique)>1 else '', 'review' if len(unique)>1 else 'observed')
+    if collected.get('identity.ldap.host') and not facts.get('identity.ldap.type'):
+        fact('identity.ldap.type', 'LDAP', collected['identity.ldap.host'][0][1])
     urls = {v.split(':',1)[0].lower() for v,_ in collected.get('_url',[]) if ':' in v}
     modes = {v.lower() for v,_ in collected.get('_startTLS.mode',[])}
     if urls:

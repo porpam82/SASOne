@@ -265,6 +265,14 @@ def review_installation_sources(input_dir, output_dir, *, version=3, complement=
         item['source'] = archive.name + '!' + item['source']
     for item in extracted.get('url_candidates', []):
         item['source'] = archive.name + '!' + item['source']
+    # A full source review may include the original deployment project ZIP.
+    # Feed it through the same bounded supplemental-source path as direct
+    # generation so its order-matched licence facts, deployment metadata and
+    # provenance are available to resolution and the DOCX renderer.  The ZIP
+    # remains an input source and is never copied into the delivery bundle.
+    project_zip = single(input_dir, 'project.zip', False)
+    if project_zip:
+        extracted = _supplement_with_project(extracted, project_zip)
     incoming, questionnaire_source, questionnaire_bytes = read_answers(answer_input, extracted)
     if emit_workbook is None:
         emit_workbook = bool(answer_input and answer_input.suffix.lower() == '.xlsx')

@@ -170,11 +170,15 @@ def read_package(data):
 def add_html_object(contents, root, paragraph, artifact):
     """Insert an OLE icon at the supplied paragraph and add only internal parts."""
     file = Path(artifact['location'])
-    if file.stat().st_size > MAX_HTML_BYTES:
-        raise ValueError('O anexo HTML excede o limite de 25 MB.')
+    # Embed the authorised source bytes exactly as collected.  The caller's
+    # source gate is responsible for selecting the authorised report, and the
+    # digest check below prevents accidental substitution after collection.
     data = file.read_bytes()
+    if len(data) > MAX_HTML_BYTES:
+        raise ValueError('O anexo HTML excede o limite de 25 MB.')
     digest = hashlib.sha256(data).hexdigest()
-    if digest != artifact.get('sha256'):
+    expected = artifact.get('attachment_sha256', artifact.get('sha256'))
+    if digest != expected:
         raise ValueError('O ficheiro HTML mudou após a leitura; volte a gerar o relatório.')
     rels = etree.fromstring(contents['word/_rels/document.xml.rels'])
     types = etree.fromstring(contents['[Content_Types].xml'])
@@ -191,6 +195,8 @@ def add_html_object(contents, root, paragraph, artifact):
     for ident, kind, part in ((object_id, 'oleObject', package_path), (image_id, 'image', icon_path)):
         etree.SubElement(rels, REL+'Relationship', Id=ident, Type=REL_BASE+kind, Target=part.removeprefix('word/'))
     etree.SubElement(types, CT+'Override', PartName='/'+package_path, ContentType=OLE_CONTENT_TYPE)
+    if not any(t.get('Extension') == 'bin' for t in types):
+        etree.SubElement(types, CT+'Default', Extension='bin', ContentType='application/octet-stream')
     if not any(t.get('Extension') == 'png' for t in types):
         etree.SubElement(types, CT+'Default', Extension='png', ContentType='image/png')
     shape_number = 3000 + index
@@ -208,7 +214,6 @@ def add_html_object(contents, root, paragraph, artifact):
         alignment = etree.SubElement(props, W+'jc')
     alignment.set(W+'val', 'left')
     run = etree.SubElement(paragraph, W+'r')
-    etree.SubElement(run, W+'br')
     obj = etree.SubElement(run, W+'object', {W+'dxaOrig': '960', W+'dyaOrig': '960'})
     # Use Word's standard picture shapetype, so desktop viewers actually render
     # the icon as well as retaining the embedded Package object.
@@ -230,6 +235,10 @@ def add_html_object(contents, root, paragraph, artifact):
     etree.SubElement(shape, V+'imagedata', {R+'id': image_id, O+'title': 'HTML attachment'})
     etree.SubElement(obj, O+'OLEObject', {R+'id': object_id, 'Type': 'Embed', 'ProgID': 'Package',
                                        'ShapeID': shape_id, 'DrawAspect': 'Icon', 'ObjectID': f'_17000000{index}'})
+    label_run = etree.SubElement(paragraph, W+'r')
+    label = etree.SubElement(label_run, W+'t')
+    label.text = ' ' + artifact['name']
+    label.set('_viya_provenance', '{"origin":"source_supported","reference":"' + artifact.get('source_id', artifact['name']).replace('"', '') + '"}')
     contents['word/_rels/document.xml.rels'] = etree.tostring(rels, xml_declaration=True, encoding='UTF-8', standalone=True)
     contents['[Content_Types].xml'] = etree.tostring(types, xml_declaration=True, encoding='UTF-8', standalone=True)
     return {'name': artifact['name'], 'sha256': digest, 'size': len(data), 'part': package_path,

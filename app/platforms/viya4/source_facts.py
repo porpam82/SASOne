@@ -303,6 +303,49 @@ def resource_urls(resources, source):
             or urlsplit(c['url']).path.startswith('/SAS')]
 
 
+def httpproxy_urls(resources, base_url, source):
+    """Build URL candidates from explicit runtime HTTPProxy paths.
+
+    The host is accepted only from the collected ``SAS_SERVICES_URL`` value.
+    HTTPProxy names and service names are never converted into hostnames.
+    ``ingressClassName`` is retained as configuration evidence and does not
+    establish that Contour is active.
+    """
+    try:
+        parsed = urlsplit(str(base_url or '').strip())
+    except ValueError:
+        return []
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc or parsed.path not in {'', '/'}:
+        return []
+    base = parsed.scheme + '://' + parsed.netloc
+    candidates = []
+    for item in resources:
+        if item.get('kind') != 'HTTPProxy':
+            continue
+        metadata = item.get('metadata', {})
+        spec = item.get('spec', {})
+        status = item.get('status', {})
+        current_status = str(status.get('currentStatus', '')).casefold()
+        valid = any(c.get('type') == 'Valid' and str(c.get('status', '')).casefold() == 'true'
+                    for c in status.get('conditions', []) if isinstance(c, dict))
+        proxy_status = 'observed' if valid or current_status == 'valid' else 'review'
+        note = '' if proxy_status == 'observed' else 'HTTPProxy path was collected; route availability was not confirmed.'
+        for route in spec.get('routes', []):
+            for condition in route.get('conditions', []):
+                prefix = condition.get('prefix')
+                if not isinstance(prefix, str) or not prefix.startswith('/'):
+                    continue
+                path = '/' + prefix.strip('/') if prefix.strip('/') else '/'
+                candidates.append({'component': metadata.get('name', ''),
+                                   'url': base + path,
+                                   'source': source,
+                                   'status': proxy_status,
+                                   'note': note,
+                                   'http_proxy_ingress_class': spec.get('ingressClassName', '')})
+    return [c for c in candidates if urlsplit(c['url']).path.lower().rstrip('/') in APP_PATHS
+            or urlsplit(c['url']).path.startswith('/SAS')]
+
+
 def merge_urls(extracted, candidates):
     facts = extracted.setdefault('facts', {})
     additional = extracted.setdefault('additional_urls', [])
@@ -491,9 +534,14 @@ def inspect_projects(path):
                     selected['identity.ldap.protocol'] = 'LDAPS' if url.startswith('ldaps://') else 'LDAP'
                 for key, value in selected.items():
                     if value is not None and str(value).strip():
-                        item['facts'][key] = {'value': redact(str(value)),
-                            'source': source + ' / ' + resource.get('metadata', {}).get('name', '') + ' / SITEDEFAULT_CONF',
-                            'status': 'review', 'note': 'Deployment configuration; effective runtime setting was not verified.'}
+                        projected = redact(str(value))
+                        record = {'value': projected,
+                                  'source': source + ' / ' + resource.get('metadata', {}).get('name', '') + ' / SITEDEFAULT_CONF',
+                                  'status': 'review', 'note': 'Deployment configuration; effective runtime setting was not verified.'}
+                        if key == 'identity.ldap.bind_user_dn' and projected.strip() == '[REDACTED]':
+                            record.update(status='source_redacted', source_redacted=True,
+                                          note='The authorised source already redacted this value.')
+                        item['facts'][key] = record
             cadence_name = root + 'sas-bases/.orchestration/cadence.yaml'
             if cadence_name in names:
                 cadence = _yaml_mapping(_project_read(archive, cadence_name)).get('spec', {})

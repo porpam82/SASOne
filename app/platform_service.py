@@ -311,7 +311,13 @@ def fields_and_records(job):
         from .platforms.viya4.fields import FIELDS, WEB_CONTEXT_FIELDS
         from .platforms.viya4.collector import resolve
         fields = [*FIELDS, *WEB_CONTEXT_FIELDS]
-        return fields, resolve(job.get('extracted'), job.get('answers') or {}, fields=fields)
+        answers = job.get('answers') or {}
+        resolved = resolve(job.get('extracted'), answers, fields=fields)
+        # Keep dependent fields in the catalogue so the browser can reveal them
+        # immediately when the controlling answer changes. The descriptor marks
+        # them hidden for the current state, while the workbook export omits
+        # them until their dependency is satisfied.
+        return fields, {field.key: resolved[field.key] for field in fields}
     extracted = job.get('extracted') or {}
     coverage = extracted.get('_web_coverage', {})
     fields, records = [], {}
@@ -393,6 +399,53 @@ def fields_and_records(job):
 
 def validate_web_answer(platform, key, value, note, bundle=None):
     import re
+    if platform == 'viya4':
+        from urllib.parse import urlparse
+        from datetime import date, datetime
+        from .platforms.viya4.fields import BY_KEY, CHOICES
+        field = BY_KEY.get(key)
+        # Empty values are retained as unanswered questions. Required-field
+        # presentation is handled by the form and does not erase prior data.
+        if key.startswith('urls.') and value:
+            parsed = urlparse(value)
+            if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
+                raise ValueError('Introduza um URL HTTP ou HTTPS válido.')
+        if key in {'identity.ldap.host', 'deployment.server'} and value:
+            if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', value):
+                raise ValueError('Introduza um hostname válido.')
+        if field and field.input_type == 'date' and value:
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                raise ValueError('Introduza uma data válida no formato AAAA-MM-DD.') from None
+        if field and field.input_type == 'datetime' and value:
+            try:
+                datetime.fromisoformat(value.replace('Z', '+00:00'))
+            except ValueError:
+                raise ValueError('Introduza uma data e hora válidas em formato ISO.') from None
+        if key == 'cluster.availability_zone_scope' and value:
+            try:
+                number = int(value)
+                if number < 0 or str(number) != value.strip(): raise ValueError
+            except (TypeError, ValueError):
+                raise ValueError('Introduza um número inteiro não negativo.') from None
+        if field and field.input_type == 'number' and value:
+            try:
+                float(value)
+            except (TypeError, ValueError):
+                raise ValueError('Introduza um número válido.') from None
+        choices = tuple(CHOICES.get(key, ()))
+        if not choices and key == 'software.products' and bundle:
+            record = (bundle.get('facts', {}).get(key, {}) if isinstance(bundle, dict) else {})
+            if isinstance(record.get('value'), str):
+                choices = tuple(line.strip() for line in record['value'].splitlines() if line.strip())
+        if field and field.input_type in {'select', 'boolean'} and value and choices and value not in choices:
+            raise ValueError('Selecione uma opção válida.')
+        if field and field.input_type == 'multiselect' and choices and value:
+            selected = {line.strip() for line in value.splitlines() if line.strip()}
+            if not selected.issubset(set(choices)):
+                raise ValueError('Selecione apenas opções conhecidas.')
+        return
     if platform != 'sas94':
         return
     if key == 'identity.customer_website' and value:
@@ -416,10 +469,56 @@ def field_groups(job):
         answer = job.get('answers', {}).get(field.key, {})
         if not isinstance(answer, dict):
             answer = {'value': answer}
+        # Viya evidence is resolved before the portal is built.  A field with
+        # one observed value is informationally complete and must not be sent
+        # back as an editable portal question.  Conflicts remain visible for
+        # explicit review, and unanswered fields continue into the form.
+        if (job.get('platform') == 'viya4'
+                and records[field.key].get('value')
+                and not records[field.key].get('alternatives')):
+            continue
         descriptor = asdict(field)
-        descriptor['readonly'] = (source_controlled(job.get('platform','viya4'), field.key)
-            or records[field.key].get('editable') is False
-            or records[field.key].get('method') == 'template_standard')
+        if job.get('platform') == 'viya4':
+            from .platforms.viya4.fields import CHOICES
+            record = records[field.key]
+            choices = list(CHOICES.get(field.key, ()))
+            # Source-derived choices are allowed only when the collector
+            # explicitly supplies them. A product value is split into lines
+            # for a multiselect without inventing a catalogue.
+            if not choices:
+                source_choices = record.get('choices') or record.get('available_choices')
+                if isinstance(source_choices, (list, tuple)):
+                    choices = [str(item) for item in source_choices if str(item).strip()]
+                elif field.key == 'software.products' and record.get('value'):
+                    choices = [line.strip() for line in str(record['value']).splitlines() if line.strip()]
+            descriptor['choices'] = choices
+            if field.depends_on:
+                dependency, expected = field.depends_on
+                dep_answer = job.get('answers', {}).get(dependency, {})
+                dep_value = dep_answer.get('value', '') if isinstance(dep_answer, dict) else dep_answer
+                dep_value = dep_value or records.get(dependency, {}).get('value', '')
+                descriptor['depends_visible'] = str(dep_value).strip().casefold() == expected.casefold()
+            else:
+                descriptor['depends_visible'] = True
+            if field.key == 'cluster.infrastructure_as_code':
+                descriptor['input_type'] = 'boolean'
+            elif field.key == 'software.products' and descriptor['choices']:
+                descriptor['input_type'] = 'multiselect'
+            elif descriptor['choices'] and descriptor.get('input_type') == 'text':
+                descriptor['input_type'] = 'select'
+            elif field.key.startswith('urls.'):
+                descriptor['input_type'] = 'url'
+            elif field.key == 'cluster.availability_zone_scope':
+                descriptor['input_type'] = 'number'
+            elif field.key == 'engagement.start_date' or field.key == 'engagement.end_date':
+                descriptor['input_type'] = 'date'
+        descriptor['required'] = bool(not field.optional and not records[field.key].get('value')
+                                      and not str(answer.get('value') or '').strip())
+        descriptor['readonly'] = ((job.get('platform') == 'viya4' and bool(records[field.key].get('value')) and
+                                   not records[field.key].get('alternatives'))
+                                  or source_controlled(job.get('platform','viya4'), field.key)
+                                  or records[field.key].get('editable') is False
+                                  or records[field.key].get('method') == 'template_standard')
         groups.setdefault(field.group, []).append({'field': descriptor,
             'record': records[field.key], 'answer': answer})
     return groups, records, [asdict(field) for field in fields]

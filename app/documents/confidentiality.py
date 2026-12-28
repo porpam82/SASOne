@@ -23,7 +23,7 @@ from ..redaction import REDACTED, redact, is_secret_key
 POLICY_VERSION = 'vds-confidentiality-v1'
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
-_FORBIDDEN_PART = re.compile(r'(?i)(?:^customXml/|(?:^|/)(?:embeddings|activeX)/|vbaProject|comments(?:Extended|Extensible|Ids)?\.|people\.xml|(?:^|/)afchunk)')
+_FORBIDDEN_PART = re.compile(r'(?i)(?:^customXml/|(?:^|/)(?:activeX)/|vbaProject|comments(?:Extended|Extensible|Ids)?\.|people\.xml|(?:^|/)afchunk)')
 _FORBIDDEN_REL = {'oleobject', 'package', 'afchunk', 'attachedtemplate', 'customxml', 'customxmlprops', 'comments', 'commentsextended', 'commentsextensible', 'commentsids', 'people', 'vbaproject', 'control', 'activexcontrolbinary'}
 _FORBIDDEN_NODES = {'OLEObject', 'object', 'altChunk', 'control', 'commentRangeStart', 'commentRangeEnd', 'commentReference', 'del', 'moveFrom', 'delText', 'delInstrText', 'script', 'foreignObject'}
 
@@ -69,7 +69,9 @@ def _project_xml(root, name, removed_parts):
             typ = node.get('Type', '').rsplit('/', 1)[-1].lower()
             target = node.get('Target', '')
             external = node.get('TargetMode', '').lower() == 'external'
-            if typ in _FORBIDDEN_REL or _FORBIDDEN_PART.search(target.lstrip('/')) or (external and (typ != 'hyperlink' or not _safe_external(target))):
+            allowed_html_ole = (typ in {'oleobject', 'package'} and not external
+                                and re.fullmatch(r'(?:\.\./)?embeddings/viyaHtml\d+\.bin', target))
+            if (typ in _FORBIDDEN_REL and not allowed_html_ole) or _FORBIDDEN_PART.search(target.lstrip('/')) or (external and (typ != 'hyperlink' or not _safe_external(target))):
                 removed_ids.add(node.get('Id', ''))
                 root.remove(node)
                 changed = True
@@ -77,7 +79,9 @@ def _project_xml(root, name, removed_parts):
         for node in list(root):
             part = node.get('PartName', '').lstrip('/')
             content_type = node.get('ContentType', '').lower()
-            if part in removed_parts or any(term in content_type for term in ('oleobject', 'activex', 'vba', 'macroenabled', 'ms-package')):
+            allowed_html_ole = bool(re.fullmatch(r'word/embeddings/viyaHtml\d+\.bin', part)
+                                    and content_type == 'application/vnd.openxmlformats-officedocument.oleobject')
+            if part in removed_parts or (not allowed_html_ole and any(term in content_type for term in ('oleobject', 'activex', 'vba', 'macroenabled', 'ms-package'))):
                 root.remove(node)
                 changed = True
     for node in list(root.iter()):
@@ -88,7 +92,7 @@ def _project_xml(root, name, removed_parts):
             continue
         local = etree.QName(node).localname
         hidden = node.tag == W + 'r' and node.find(W + 'rPr/' + W + 'vanish') is not None
-        if local in _FORBIDDEN_NODES or hidden:
+        if (local in _FORBIDDEN_NODES and local not in {'OLEObject', 'object'}) or hidden:
             if node.getparent() is not None:
                 node.getparent().remove(node)
                 changed = True
@@ -238,8 +242,11 @@ def sanitize_docx(parts, *, source_records=()):
         if not name.endswith(('.xml', '.rels', '.svg')):
             # A DOCX has XML and rendered raster artwork. Arbitrary non-XML
             # payloads outside these known containers are not deliverable.
-            if not (name.startswith(('word/media/', 'docProps/thumbnail.')) and name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.emf', '.wmf', '.tiff', '.tif', '.ico'))):
+            allowed_attachment = re.fullmatch(r'word/embeddings/viyaHtml\d+\.bin', name)
+            if not allowed_attachment and not (name.startswith(('word/media/', 'docProps/thumbnail.')) and name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.emf', '.wmf', '.tiff', '.tif', '.ico'))):
                 raise ValueError('Unrecognized binary part in generated document: ' + name)
+            if allowed_attachment:
+                continue
             safe_media = _media(data, name)
             if safe_media != data:
                 parts[name] = safe_media

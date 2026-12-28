@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from zipfile import ZipFile, BadZipFile, LargeZipFile
 
 from ...redaction import redact, sanitize_value
-from ...provenance import SOURCE, VALIDATION
+from ...provenance import SOURCE, VALIDATION, REPORT_NOTE
 from .source_facts import (inspect_deployment_package, inspect_projects, license_facts, audit_url_text,
     validated_project_members, _project_read)
 
@@ -103,6 +103,59 @@ def _retain_license_candidate(result, key, licence, value):
         'note': 'License customer and product values remain candidates pending explicit validation. Cryptographic signature and entitlement were not verified.',
         'alternatives': alternatives,
     }
+
+
+def _promote_declared_license_products(result, licence, value):
+    """Publish products declared by one explicit, order-matched license.
+
+    This records the declaration in the report while retaining the fact that
+    cryptographic signature and entitlement validation were not performed.
+    Customer identity remains review-only under the same license rules.
+    """
+    if not value or not licence.get('supplementary') or not licence.get('explicit_source'):
+        return
+    candidate = _license_candidate_fact(licence, 'software.products', value)
+    candidate.update(
+        status='observed',
+        note='Products declared in the supplied license file. Entitlement independently verified: No.',
+        note_parts=[{'text': 'Products declared in the supplied license file. Entitlement independently verified: No.',
+                     'origin': REPORT_NOTE, 'source': licence.get('source', 'license source')}],
+    )
+    current = result.setdefault('facts', {}).get('software.products')
+    if current and not _value(current) and current.get('alternatives'):
+        alternatives = [_with_content_origin(item) for item in current.get('alternatives', [])]
+        if not any(_identity(_value(item)) == _identity(value)
+                   and item.get('source') == candidate.get('source') for item in alternatives):
+            alternatives.append(candidate)
+        result['facts']['software.products'] = {**current, 'alternatives': alternatives,
+                                                'entitlement_verified': False}
+        return
+    if current and _value(current):
+        if _identity(_value(current)) == _identity(value):
+            result['facts']['software.products'] = {
+                **_with_content_origin(current),
+                'supporting_sources': [*current.get('supporting_sources', []), candidate],
+                'entitlement_verified': False,
+            }
+        else:
+            result['facts']['software.products'] = {
+                'value': '', 'source': '', 'status': 'review', 'content_origin': SOURCE,
+                'note': 'Collected products and the supplied license products disagree; review the alternatives.',
+                'alternatives': [_with_content_origin(deepcopy(current)), candidate],
+            }
+        return
+    result['facts']['software.products'] = candidate
+
+
+def _license_from_zip_member(archive, member, display_name, checksum, size):
+    """Read one explicitly supplied license member without retaining its bytes."""
+    raw = _project_read(archive, member.filename)
+    licence = sanitize_value(license_facts(raw, display_name + '!' + member.filename))
+    licence.update(supplementary=True, explicit_source=True,
+                   source_path=display_name + '!' + member.filename,
+                   source_sha256=hashlib.sha256(raw).hexdigest(),
+                   source_size=size)
+    return licence
 
 
 def _merge_fact(result, key, candidate, conflicts, *, normalize=_identity):
@@ -296,16 +349,35 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
                 projects = inspect_projects(path)
                 for project in projects:
                     project = _replace_source_names(project, path.name, name)
-                    for licence in project.get('licenses', []):
-                        licence.update(supplementary=True, source_path=licence.get('source', name),
-                                      source_sha256=checksum, source_size=path.stat().st_size)
                     if project.get('license'):
                         project['license'].update(supplementary=True,
                                                  source_path=project['license'].get('source', name),
-                                                 source_sha256=checksum, source_size=path.stat().st_size)
-                    state['projects'].append(_project_candidate(project, checksum, namespace, order, customers, _hosts(extracted)))
+                                                 explicit_source=True)
+                    candidate = _project_candidate(project, checksum, namespace, order, customers, _hosts(extracted))
+                    state['projects'].append(candidate)
+                    if candidate.get('eligible'):
+                        for licence in project.get('licenses', []):
+                            licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
+                            licence['eligible'] = not licence['issues']
+                            licence['order_compatible'] = not any('order' in issue.casefold() for issue in licence['issues'])
+                            state['licenses'].append(licence)
                 with ZipFile(path) as archive:
-                    for member in validated_project_members(archive):
+                    members = validated_project_members(archive)
+                    if not projects:
+                        for member in members:
+                            if member.is_dir() or Path(member.filename).name.casefold() != 'license.jwt':
+                                continue
+                            licence = _license_from_zip_member(archive, member, name, checksum, member.file_size)
+                            licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
+                            licence['eligible'] = not licence['issues']
+                            licence['order_compatible'] = not any('order' in issue.casefold() for issue in licence['issues'])
+                            state['licenses'].append(licence)
+                            if not licence['order_compatible']:
+                                for key, record in licence.get('facts', {}).items():
+                                    if key in {'customer.name', 'software.products'}:
+                                        _retain_license_candidate(result, key, licence, record.get('value'))
+                            break
+                    for member in members:
                         if member.is_dir() or Path(member.filename).suffix.lower() not in _URL_EXTENSIONS:
                             continue
                         label = name + '!' + member.filename
@@ -320,14 +392,16 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
             elif kind == 'license':
                 licence = sanitize_value(license_facts(path.read_bytes(), source))
                 licence.update(supplementary=True, source_path=name, source_sha256=checksum,
-                               source_size=path.stat().st_size)
+                               source_size=path.stat().st_size, explicit_source=True)
                 licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
                 licence['eligible'] = not licence['issues']
+                licence['order_compatible'] = not any('order' in issue.casefold() for issue in licence['issues'])
                 licence['source_id'] = source_id
                 state['licenses'].append(licence)
-                for key, record in licence.get('facts', {}).items():
-                    if key in {'customer.name', 'software.products'}:
-                        _retain_license_candidate(result, key, licence, record.get('value'))
+                if not licence['order_compatible']:
+                    for key, record in licence.get('facts', {}).items():
+                        if key in {'customer.name', 'software.products'}:
+                            _retain_license_candidate(result, key, licence, record.get('value'))
                 if any('order' in issue.casefold() for issue in licence['issues']) and licence.get('order'):
                     _merge_fact(result, 'software.order_number',
                                 _license_candidate_fact(licence, 'software.order_number', licence['order']),
@@ -367,19 +441,33 @@ def apply_web_sources(extracted, attachments, answers=None, *, selected_project=
             licence.update(supplementary=True)
             licence['issues'] = _licence_compatibility(licence, order, customers, deployment_order)
             licence['eligible'] = not licence['issues']
+            licence['order_compatible'] = not any('order' in issue.casefold() for issue in licence['issues'])
             state['licenses'].append(licence)
     elif state['projects']:
         state['warnings'].append('Projects are candidates only. Select a compatible project explicitly to use its configuration.')
     eligible = [licence for licence in state['licenses'] if licence.get('eligible')]
     # Two supplied payloads which disagree cannot silently replace each other.
-    licence_signatures = {(_identity(l.get('holder')), str(l.get('site')), tuple(l.get('products', []))) for l in eligible}
+    licence_signatures = {(_identity(l.get('order')), _identity(l.get('holder')), str(l.get('site')),
+                           tuple(l.get('products', []))) for l in state['licenses']}
     if len(licence_signatures) > 1:
         state['warnings'].append('Compatible-order licence payloads disagree. Review them before selecting product/customer facts.')
         eligible = []
+    products_can_be_declared = len(licence_signatures) <= 1
+    if products_can_be_declared:
+        for licence in state['licenses']:
+            if licence.get('order_compatible') and licence.get('explicit_source'):
+                product_value = licence.get('facts', {}).get('software.products', {}).get('value')
+                _promote_declared_license_products(result, licence, product_value)
     for licence in eligible:
         if licence.get('supplementary'):
             for key, record in licence.get('facts', {}).items():
-                _retain_license_candidate(result, key, licence, record.get('value'))
+                if key == 'software.products':
+                    existing = result.get('facts', {}).get('software.products', {})
+                    if not (existing.get('status') == 'observed' and
+                            _identity(_value(existing)) == _identity(record.get('value'))):
+                        _retain_license_candidate(result, key, licence, record.get('value'))
+                else:
+                    _retain_license_candidate(result, key, licence, record.get('value'))
             continue
         for key, record in licence.get('facts', {}).items():
             _merge_fact(result, key, _technical_fact(record,

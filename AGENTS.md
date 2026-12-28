@@ -120,10 +120,21 @@ original sources and the corresponding Word fragments.
   by SAS Usage and User_ID. Preserve separate assignments and original
   attribution, including direct Grid and Process Manager administrator roles.
   Require OS membership evidence for 6.2. Never infer groups from user names.
-  Never expose credentials or assume default identities. Limit additional
+  Never expose passwords, tokens, private keys or assume default identities. Limit additional
   read-only OS probes to deduplicated user candidates in current approved
   evidence. Exclude queue selectors and groups. Verify UID, primary and
   supplementary GIDs and local group names before reporting membership.
+
+## Viya 4 owner amendment · Binding UserDN presentation
+
+The Binding UserDN row is always retained in the Viya 4 report. When an
+explicitly authorised original source contains the value, the report must show
+the exact collected value and classify it as `observed`, without interpreting
+its domain, organisation or format. The value is never invented. A sanitised
+source that already replaced it with `[REDACTED]` keeps that literal value and
+records the state as `source_redacted`, distinct from a missing field.
+Passwords, tokens, private keys, JWT signatures and certificates remain
+excluded from every report and export.
 
 # Report identity checks
 

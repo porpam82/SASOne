@@ -16,6 +16,17 @@ def resolve(extracted, answers, *, fields=FIELDS):
         supplied = answers.get(field.key, {})
         if isinstance(supplied, str):
             supplied = {'value': supplied}
+        if field.depends_on:
+            dependency, expected = field.depends_on
+            dependency_record = result.get(dependency, {})
+            dependency_answer = answers.get(dependency, {})
+            dependency_value = (dependency_answer.get('value', '') if isinstance(dependency_answer, dict)
+                                else dependency_answer) or dependency_record.get('value', '')
+            if str(dependency_value).strip().casefold() != expected.casefold():
+                result[field.key] = {'value': '', 'source': '', 'status': 'optional',
+                                     'note': '', 'note_parts': [], 'content_origin': SOURCE,
+                                     'depends_on_unmet': True}
+                continue
         raw = redact(supplied.get('value', '')).strip()
         historical = redact(supplied.get('original_response', raw))
         equivalent = translations.get(historical.strip().casefold(), historical).casefold() == raw.casefold()
@@ -50,7 +61,19 @@ def resolve(extracted, answers, *, fields=FIELDS):
                 observed_notes = [{'text': observed['note'], 'origin': VALIDATION}]
         decision = supplied.get('decision')
         reason = redact(supplied.get('decision_reason', '')).strip()
-        if observed and decision == 'manual' and value and not is_unknown:
+        if (observed and observed.get('value') and not observed.get('alternatives')
+                and observed.get('content_origin') not in GENERATED and decision != 'manual'):
+            result[field.key] = {**observed, 'questionnaire_reference': manual,
+                                 'decision': 'observed', 'decision_reason': reason,
+                                 'note_parts': [*observed_notes, *supplied_notes]}
+        elif (observed and observed.get('value') and not observed.get('alternatives')
+              and observed.get('content_origin') not in GENERATED and decision == 'manual'):
+            # Portal answers complete gaps and may annotate evidence, but do not
+            # replace a value already present in a valid source.
+            result[field.key] = {**observed, 'questionnaire_reference': manual,
+                                 'decision': 'observed', 'decision_reason': reason,
+                                 'note_parts': [*observed_notes, *supplied_notes]}
+        elif observed and decision == 'manual' and value and not is_unknown:
             result[field.key] = {**manual, 'collected_reference': observed,
                                  'decision': 'manual', 'decision_reason': reason}
         elif observed and decision == 'observed':

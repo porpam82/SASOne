@@ -163,6 +163,44 @@ if (search) search.addEventListener('input', () => {
   });
 });
 
+$$('[data-depends-key]').forEach(control => {
+  const key = control.dataset.dependsKey;
+  if (!key) return;
+  const dependencyQuestion = document.querySelector(`[data-field-key="${CSS.escape(key)}"]`);
+  const dependency = document.querySelector(`[name="${CSS.escape(key)}"]`)
+    || dependencyQuestion?.querySelector('input, select, textarea')
+    || dependencyQuestion;
+  const question = control.closest('[data-question]');
+  const current = () => dependency?.value ?? dependency?.dataset.fieldValue ?? '';
+  const update = () => {
+    if (!question) return;
+    const visible = current().trim().toLowerCase() === control.dataset.dependsValue.trim().toLowerCase();
+    question.hidden = !visible;
+    $$('input, select, textarea', question).forEach(item => { item.disabled = !visible; });
+  };
+  dependency?.addEventListener('change', update); dependency?.addEventListener('input', update); update();
+});
+
+// Keep validation feedback beside each answer while retaining native browser
+// controls and the server-side validation gate.
+$$('[data-question] input, [data-question] select, [data-question] textarea').forEach(control => {
+  const message = control.closest('[data-question]')?.querySelector('.field-validation');
+  if (!message) return;
+  const updateValidation = () => {
+    if (control.validity.valid) { message.hidden = true; message.textContent = ''; return; }
+    const text = control.validity.valueMissing ? 'Este campo é obrigatório.'
+      : control.type === 'url' ? 'Introduza um URL HTTP ou HTTPS válido.'
+      : control.pattern ? 'Introduza um hostname válido.'
+      : control.type === 'date' ? 'Introduza uma data válida.'
+      : control.type === 'number' ? 'Introduza um número válido.'
+      : 'Verifique o valor introduzido.';
+    message.textContent = text; message.hidden = false;
+  };
+  control.addEventListener('invalid', updateValidation);
+  control.addEventListener('input', updateValidation);
+  control.addEventListener('change', updateValidation);
+});
+
 const reapply = $('[data-confirm-reapply]');
 if (reapply) reapply.addEventListener('click', () => {
   const fields = $('[data-conflict-fieldset]');

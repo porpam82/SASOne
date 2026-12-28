@@ -61,8 +61,19 @@ def export_workbook(answers=None, resolved=None, *, schema, personnel_template):
     guide.column_dimensions['A'].width = 110
     guide['A1'].font = Font(size=18, bold=True, color='173D3B')
     for name, groups in SHEETS.items():
-        fields = [f for f in FIELDS if f.group in groups and f.key not in TABLE_FIELDS
-                  and needs_information(f.key, answers, resolved, schema=schema)]
+        fields = []
+        for f in FIELDS:
+            if f.group not in groups or f.key in TABLE_FIELDS:
+                continue
+            if f.depends_on:
+                dependency, expected = f.depends_on
+                dependency_answer = answers.get(dependency, {})
+                dependency_value = (dependency_answer.get('value', '') if isinstance(dependency_answer, dict)
+                                    else dependency_answer) or resolved.get(dependency, {}).get('value', '')
+                if str(dependency_value).strip().casefold() != expected.casefold():
+                    continue
+            if needs_information(f.key, answers, resolved, schema=schema):
+                fields.append(f)
         if not fields:
             continue
         sheet = wb.create_sheet(name)

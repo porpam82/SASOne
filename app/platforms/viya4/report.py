@@ -13,13 +13,14 @@ from ...documents.confidentiality import (POLICY_VERSION, evidence_record,
                                           sanitize_docx, validate_docx_confidentiality)
 from .collector import resolve
 from ...config import TEMPLATE_PATH
-from ...provenance import AI, SOURCE, TEMPLATE, TECHNICIAN, CREATED, VALIDATION, GENERATED, ORIGINS, Content, origin
+from ...provenance import AI, SOURCE, TEMPLATE, TECHNICIAN, CREATED, VALIDATION, REPORT_NOTE, GENERATED, ORIGINS, Content, origin
 from .template_fields import personnel_template
 from .url_presentation import group_application_urls, url_exclusion_reason
 from .product_table import product_table
 from ...documents.word import (NS, W, PARSER, SOURCE_STYLE, GENERATED_STYLE,
                                STYLES, PROVENANCE_ATTR, text_of, set_p, set_p_parts,
                                set_cell, set_rows, lines, replace_text, collect_provenance)
+from ...documents.ole import add_html_object
 from .template import (COVER_FIELDS, EMPTY_INCIDENT_TEXT, EMPTY_INCIDENT_REFERENCE,
                        COMMAND_EXAMPLE_PARAMETERS, template_tail_start)
 
@@ -55,6 +56,28 @@ def sanitized_kustomization(value):
     return value
 
 
+def freeze_word_fields(root, settings):
+    """Keep cached field results while removing all executable field markup."""
+    for node in list(root.xpath('.//w:fldSimple', namespaces=NS)):
+        parent = node.getparent()
+        index = parent.index(node)
+        for child in list(node):
+            parent.insert(index, child)
+            index += 1
+        parent.remove(node)
+    for node in list(root.xpath('.//w:instrText|.//w:fldChar', namespaces=NS)):
+        parent = node.getparent()
+        if parent is not None:
+            parent.remove(node)
+    for node in root.xpath('.//*[@w:dirty or @w:fldLock]', namespaces=NS):
+        node.attrib.pop(W+'dirty', None)
+        node.attrib.pop(W+'fldLock', None)
+    for node in settings.xpath('.//w:updateFields', namespaces=NS):
+        parent = node.getparent()
+        if parent is not None:
+            parent.remove(node)
+
+
 def generate(extracted, answers, target, version=1, history=None, deployment_report=None, deployment_warnings=None):
     """Fill only classified installation fields; retain the controlled template."""
     from .fields import CLUSTER_KEYS, LDAP_KEYS, URL_KEYS
@@ -76,7 +99,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
         if len(included) != len(rec['value'].splitlines()):
             rec['value'] = '\n'.join(included)
             if not included:
-                rec.update(status='missing', note_parts=[{'text': 'No concrete application access URL was supplied.', 'origin': VALIDATION}])
+                rec.update(status='missing', note_parts=[{'text': 'No concrete application access URL was supplied.', 'origin': REPORT_NOTE}])
     with ZipFile(TEMPLATE_PATH) as template:
         contents = {i.filename: template.read(i.filename) for i in template.infolist()}
     root = etree.fromstring(contents['word/document.xml'], PARSER)
@@ -96,7 +119,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # content keeps its exact OOXML; copying it never changes its origin.
     tree = root.getroottree()
     template_locations = {p: tree.getpath(p) for p in root.iter(W+'p')}
-    for node in root.iter(W+'t'):
+    for node in list(root.iter(W+'t')) + list(root.iter(W+'instrText')):
         node.set(PROVENANCE_ATTR, json.dumps({'origin': TEMPLATE,
                  'reference': TEMPLATE_PATH.name + '!word/document.xml#' + tree.getpath(node)}))
     trace = []
@@ -117,8 +140,10 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
         anchor.addnext(p)
         return p
 
-    def review(anchor, message, reference='app/report.py: generated validation rule'):
-        return after(anchor, message, VALIDATION, reference)
+    todos = []
+
+    def review(anchor, message, reference='app/report.py: report review note'):
+        return after(anchor, message, REPORT_NOTE, reference)
 
     def supported(anchor, value, category, reference):
         return after(anchor, value, category, reference or ('Explicitly generated value' if category in GENERATED else ''))
@@ -126,35 +151,31 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     def annotations(anchor, key, rec):
         # Citations remain on the classified values in the audit, not as Word
         # paragraphs. Keep substantive warnings and literal technician notes.
-        missing_label = '[NÃO EVIDENCIADO]\n' if rec['status'] in {'missing', 'optional'} and not rec['value'] else ''
+        missing_label = ''
+        if (key not in URL_KEYS and not rec['value'] and not rec.get('alternatives')
+                and rec['status'] in {'missing', 'optional', 'review'}):
+            todos.append((key, key))
         validation_notes, references = [], []
         for part in rec.get('note_parts', []):
             if part['origin'] in GENERATED:
                 reference = part.get('source') or rec.get('source') or 'app/collector.py: field validation rule'
-                reason = ''
-                if rec['status'] == 'optional' and not rec['value'] and part['text'] == 'Information was not found in the supplied sources.':
-                    reason = 'Empty optional field; retained in questionnaire/audit.'
-                elif key.startswith('urls.') and rec['value'] and rec['content_origin'] not in GENERATED and part['text'] in ROUTINE_URL_NOTES:
-                    reason = 'Configured URLs are supplied; availability diagnostics retained in audit.'
-                elif rec.get('alternatives') and part['text'] == 'Confirm the deployment method used for this installation.':
-                    reason = 'The retained conflict warning already requests resolution.'
-                elif (key, part['text']) in shown_notes:
-                    reason = 'This field warning already appears in the report.'
-                if reason:
-                    omit_note(key, part['text'], reference, reason)
-                    continue
-                shown_notes.add((key, part['text']))
-                validation_notes.append(part['text'])
-                if reference not in references:
-                    references.append(reference)
+                if key.startswith('urls.') and rec['value'] and part['text'] in ROUTINE_URL_NOTES:
+                    omit_note(key, part['text'], reference, 'Configured URL is supplied; diagnostic retained in audit.')
+                elif key in URL_KEYS and not rec['value']:
+                    omit_note(key, part['text'], reference, 'No endpoint observed; omitted from the dynamic URL table.')
+                else:
+                    todos.append((key, key))
+                    omit_note(key, part['text'], reference, 'Displayed in the consolidated TODO list.')
             else:
                 if key == 'software.products' and rec['value'] and rec['content_origin'] == SOURCE and part['text'].startswith('Technician response:'):
                     omit_note(key, part['text'], part.get('source') or rec['source'],
                               'Products are supplied by the installation evidence; previous answer retained in audit.')
                     continue
+                if key in URL_KEYS:
+                    continue
                 anchor = after(anchor, part['text'], part['origin'], part.get('source') or rec['source'])
         if validation_notes:
-            anchor = review(anchor, missing_label + 'Needs validation: ' + ' '.join(validation_notes), '; '.join(references))
+            anchor = review(anchor, 'Needs validation: ' + ' '.join(validation_notes), '; '.join(references))
         return anchor
 
     def record(key, requested):
@@ -223,9 +244,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 parts.append(Content((' / ' if parts else '') + value['value'], value['content_origin'],
                                      value.get('source') or 'Explicitly generated value'))
             if rec['status'] in {'missing', 'review'}:
-                parts.append(Content(('\nNeeds validation.' if parts else '[NÃO EVIDENCIADO]'), VALIDATION,
+                parts.append(Content(('\nNeeds validation.' if parts else 'Por confirmar'), REPORT_NOTE,
                                      'app/report.py: cover field validation'))
             set_p_parts(paras[answer_index], parts)
+            if not selected:
+                set_p(paras[field_index], '')
+                set_p(paras[answer_index], '')
+                extracted.setdefault('report_todos', []).append({'key': key, 'text': 'Value required from the portal.'})
         set_p(paras[17], f'Version {version}.0')
         _cover_review_status(paras[18])
         set_p(paras[19], 'Date: ' + datetime.now(timezone.utc).strftime('%B %d, %Y'))
@@ -246,6 +271,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             record('customer.name', txt)
         else:
             present(original[index], 'customer.name')
+            if index == 51:
+                # Do not leave the controlled heading as "Service Summary
+                # for" when the current collection has no customer value.
+                # Keep the approved heading text and record the missing value
+                # in the internal gap inventory instead.
+                set_p(original[index], 'Service Summary', TEMPLATE,
+                      TEMPLATE_PATH.name + '!word/document.xml#service-summary-gap')
     if extracted['customer_substitutions']:
         # Refresh the cached TOC labels without collapsing its hyperlink runs,
         # tabs or page fields. Word will update page numbers on opening.
@@ -263,6 +295,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 node.set(PROVENANCE_ATTR, json.dumps({'parts': [
                     {'text': p.text, 'origin': p.origin, 'reference': p.reference} for p in parts]}))
                 extracted['customer_substitutions'].append({'index': 7, 'placeholder': placeholder, **customer})
+    # Keep the static TOC label aligned with the body when the customer is a
+    # genuine gap in the current evidence.  A dangling "for" is a template
+    # placeholder, not report content.
+    if not customer['value']:
+        for node in original[7].iter(W+'t'):
+            if node.text and 'Service Summary for ' in node.text:
+                node.text = node.text.replace('Service Summary for ', 'Service Summary')
     # Replace the example range in its original paragraph, retaining its layout.
     date_keys = ('engagement.start_date', 'engagement.end_date')
     if all(resolved[key]['value'] and resolved[key]['status'] in {'provided', 'observed'}
@@ -289,6 +328,14 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     summary_fields = {'[CUSTOMER]': 'customer.name', '[SAS ORDER NUMBER]': 'software.order_number',
                       '[CADENCE AND VERSION]': 'software.version'}
     txt = text_of(original[53])
+    if not customer['value']:
+        # The sentence starts with a customer-dependent claim. Preserve the
+        # objective and order text while removing that incomplete claim.
+        prefix = '[CUSTOMER] has licensed for these products. '
+        if txt.startswith(prefix):
+            txt = txt[len(prefix):]
+            set_p(original[53], txt, TEMPLATE,
+                  TEMPLATE_PATH.name + '!word/document.xml#service-summary-gap')
     reference = TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[53]]
     parts, offset, mapped = [], 0, set()
     for match in re.finditer('|'.join(re.escape(p) for p in summary_fields), txt):
@@ -314,10 +361,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     products = resolved['software.products']
     if products['value'] and products['content_origin'] not in GENERATED and products['status'] in {'provided', 'observed'}:
         placeholder = text_of(original[54])
-        label = placeholder.strip('[]')
-        set_p(original[54], label, TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
-        extracted['field_substitutions'].append({'index': 54, 'key': 'software.products', 'placeholder': placeholder, 'value': label})
+        set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
+        extracted['field_substitutions'].append({'index': 54, 'key': 'software.products', 'placeholder': placeholder, 'value': ''})
     present(original[54], 'software.products')
+    if products['value']:
+        set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):
@@ -332,9 +380,19 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
         for row, key in zip(tables[ti].findall(W+'tr')[1:], keys):
             cells = row.findall(W+'tc')
             cell_value(cells[1], key, requested=text_of(cells[0]), remove_empty_anchor=True)
+    # The URL table is a projection of observed endpoints. Empty template
+    # rows must not survive into the delivered document.
+    for row, key in list(zip(tables[8].findall(W+'tr')[1:], URL_KEYS)):
+        if not resolved[key]['value']:
+            tables[8].remove(row)
     for row in tables[11].findall(W+'tr')[1:]:
         for cell, key in zip(row.findall(W+'tc'), ['deployment.server', 'deployment.directory']):
             cell_value(cell, key, remove_empty_anchor=True)
+        if not resolved['deployment.server']['value']:
+            set_cell(row.findall(W+'tc')[0], 'TODO: collect server where the deployment assets were used',
+                     REPORT_NOTE, 'app/report.py: deployment server gap')
+            if ('deployment.server', 'deployment.server') not in todos:
+                todos.append(('deployment.server', 'deployment.server'))
 
     # Personnel tables contain exactly the named rows supplied by the technician.
     # Template roles seed Excel, rather than leaving empty roles alongside new rows.
@@ -375,7 +433,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
 
     rows = tables[2].findall(W+'tr')[1:]
     revisions = [([f"{old['number']}.0", '', old['created_at'][:10], ''], False) for old in reversed(history or [])]
-    revisions.append(([f'{version}.0', resolved['document.author']['value'], datetime.now(timezone.utc).date().isoformat(), ''], False))
+    revisions.append(([f'{version}.0', resolved['document.author']['value'], datetime.now(timezone.utc).date().isoformat(),
+                       'Initial report generated from collected SAS Viya evidence.'], False))
     for index, (values, yellow) in enumerate(revisions):
         row = rows[index] if index < len(rows) else copy.deepcopy(rows[0])
         if index >= len(rows):
@@ -410,16 +469,25 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 else:
                     anchor = review(anchor, 'Needs validation: ' + app['note'], app['source'])
         tables[8].append(row)
+    if len(tables[8].findall(W+'tr')) <= 1:
+        # Remove the complete 3.3 block when no concrete endpoint was
+        # observed.  The static TOC remains a template navigation aid.
+        for element in original[74:78]:
+            if element.getparent() is body:
+                body.remove(element)
     missing_urls = any(not resolved[k]['value'] and not resolved[k].get('alternatives') for k in URL_KEYS)
     ns = resolved['deployment.namespace']
     namespace = ns['value'] if ns['status'] in {'observed', 'provided'} and ns['content_origin'] not in GENERATED else ''
-    if missing_urls:
+    if missing_urls and tables[8].getparent() is body:
         safe_ns = namespace if re.fullmatch(r'[a-z0-9][a-z0-9-]*', namespace) else '<name-of-namespace>'
         command = f'kubectl -n {safe_ns} get ingress -o yaml'
         if extracted.get('summary', {}).get('platform') == 'OpenShift':
             command += f'\nkubectl -n {safe_ns} get routes.route.openshift.io -o yaml'
-        anchor = review(tables[8], 'Needs validation: some application URLs were not found in the supplied sources.')
-        after(anchor, 'Suggested retrieval command:\n' + command, CREATED, 'app/report.py: retrieval recommendation')
+        extracted.setdefault('report_todos', []).append({
+            'key': 'urls',
+            'text': 'Needs validation: some application URLs were not found in the supplied sources.',
+            'suggested_command': command,
+        })
 
     asset = extracted.get('kustomization', {})
     asset_pending = asset.get('status') != 'observed'
@@ -429,7 +497,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             body.remove(element)
         for line in sanitized_kustomization(asset['text']).splitlines():
             p = copy.deepcopy(prototype)
-            category = VALIDATION if line == '[Collected YAML requires validation before it can be included.]' else SOURCE
+            category = REPORT_NOTE if line == '[Collected YAML requires validation before it can be included.]' else SOURCE
             set_p(p, line, category, asset['source'])
             original[152].addprevious(p)
         if asset.get('note'):
@@ -456,6 +524,10 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             if p.find('.//'+W+'p') is not None:
                 continue
             txt = text_of(p)
+            if namespace and 'Namespace:        ABC' in txt:
+                replacement = txt.replace('Namespace:        ABC', 'Namespace:        ' + namespace)
+                replace_text(p, txt, replacement, [Content(replacement, ns['content_origin'], ns['source'])])
+                txt = replacement
             if not ('kubectl' in txt or 'sas-orchestration' in txt):
                 continue
             updated = txt
@@ -526,7 +598,25 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     extracted['embedded_attachments'] = []
     extracted['report_evidence'] = [evidence_record(item, i) for i, item in enumerate(artifacts)]
     anchor = original[tail + 3]
-    if artifacts:
+    html_artifacts = [(a, e) for a, e in zip(artifacts, extracted['report_evidence'])
+                      if a.get('kind') == 'html' and a.get('attachment_sha256')]
+    if html_artifacts:
+        artifact, evidence = html_artifacts[0]
+        from pathlib import Path
+        source_path = Path(artifact['location'])
+        if hashlib.sha256(source_path.read_bytes()).hexdigest() != artifact.get('sha256'):
+            raise ValueError('O ficheiro original mudou após a recolha de evidência.')
+        set_p(anchor, '', SOURCE, evidence['source_id'])
+        attachment = add_html_object(contents, root, anchor, artifact)
+        extracted['embedded_attachments'].append(attachment)
+        artifact.update(included=True, embedded=True, summary_included=True)
+        artifact.pop('_sanitized_payload', None)
+        for other, _ in zip(artifacts, extracted['report_evidence']):
+            if other is not artifact:
+                other.update(included=False, embedded=False, summary_included=bool(other.get('processed')))
+        # Technical provenance and the ARK summary remain in the manifest only.
+        extracted['report_manifest_summary'] = redact(deployment.get('text', ''))
+    elif artifacts:
         for index, (artifact, evidence) in enumerate(zip(artifacts, extracted['report_evidence'])):
             # Verify the source identity without copying its payload into DOCX.
             from pathlib import Path
@@ -550,17 +640,45 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     else:
         anchor = review(anchor, 'NEEDS REVIEW: the HTML Deployment Report was not provided for this installation. Supply the HTML report to complete this reference.')
     extracted['collection_evidence'] = [evidence_record(item, i) for i, item in enumerate(extracted.get('source_records', []))]
-    for evidence in extracted['collection_evidence']:
-        anchor = after(anchor, 'Collection evidence: ' + evidence['source_id']
-                       + '\nSHA-256: ' + (evidence['sha256'] or 'not available')
-                       + '\nCollection date: ' + (evidence['collected_at'] or 'not recorded')
-                       + '\nConfidentiality policy: ' + POLICY_VERSION, SOURCE, evidence['source_id'])
+    if not any(key == 'deployment.server' for key, _ in todos) and not resolved['deployment.server']['value']:
+        todos.append(('deployment.server', 'deployment.server'))
+    extracted['report_todos'] = [*extracted.get('report_todos', []),
+                                 *({'key': key, 'text': label} for key, label in todos)]
     if deployment_report and not deployment:
         # Legacy caller-supplied text is retained as technician input, never proof of HTML inclusion.
         anchor = after(anchor, 'Supplied deployment text:\n' + deployment_report, TECHNICIAN, 'Technician-supplied deployment text')
         anchor = review(anchor, 'Technician text is separate from the original evidence files; no original is embedded.')
-    for warning in deployment_warnings or []:
-        anchor = review(anchor, 'Needs validation: ' + warning)
+    extracted['report_warnings'] = list(deployment_warnings or [])
+
+    # Never carry template tokens into a deterministic report. Missing values
+    # remain in the internal gap inventory and are handled by the portal later.
+    template_tokens = ('[ Insert SAS Solution name ]', '[INSERT CUSTOMER NAME OR LOGO]',
+                       '[CUSTOMER NAME]', '[CUSTOMER]',
+                       '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]')
+    for node in root.iter(W+'t'):
+        if node.text:
+            cleaned = node.text
+            for token in template_tokens:
+                cleaned = cleaned.replace(token, '')
+            if cleaned != node.text:
+                node.text = cleaned
+                raw = node.get(PROVENANCE_ATTR)
+                if raw:
+                    metadata = json.loads(raw)
+                    if 'parts' in metadata:
+                        metadata['parts'] = [part for part in metadata['parts'] if part.get('text')]
+                        if metadata['parts']:
+                            metadata['parts'][0]['text'] = cleaned
+                            metadata['parts'] = [metadata['parts'][0]]
+                    else:
+                        metadata['text'] = cleaned
+                    node.set(PROVENANCE_ATTR, json.dumps(metadata))
+    # Placeholder text may be split across Word runs. Remove any remaining
+    # fragments deterministically when the real product table is present.
+    for paragraph_node in root.iter(W+'p'):
+        if 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER' in text_of(paragraph_node):
+            set_p(paragraph_node, '', TEMPLATE,
+                  TEMPLATE_PATH.name + '!word/document.xml#product-placeholder')
 
     extracted['report_review'] = report_review
     for i, xml in immutable.items():
@@ -582,7 +700,9 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     contents['word/styles.xml'] = etree.tostring(styles, xml_declaration=True, encoding='UTF-8', standalone=True)
     settings = etree.fromstring(contents['word/settings.xml'], PARSER)
     from ...documents.integrity import set_update_fields, staged_docx
-    set_update_fields(settings, True)
+    freeze_word_fields(root, settings)
+    set_update_fields(settings, False)
+    contents['word/document.xml'] = etree.tostring(root, xml_declaration=True, encoding='UTF-8', standalone=True)
     contents['word/settings.xml'] = etree.tostring(settings, xml_declaration=True, encoding='UTF-8', standalone=True)
     extracted['confidentiality'] = sanitize_docx(contents, source_records=[*extracted.get('source_records', []), *artifacts])
     safe_root = etree.fromstring(contents['word/document.xml'], PARSER)

@@ -358,7 +358,9 @@ def _detail(request, job, *, submitted=None, conflict=False, validation_error=No
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
         validation_error=validation_error,
         row_schemas=web_row_schemas(job.get('extracted') or {}) if job['platform']=='sas94' else [],
-        pending=sum(row.get('status') in {'missing','review','not_found','conflict'} for row in records.values()))
+        pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'}
+                    for items in groups.values() for item in items
+                    if item['field'].get('depends_visible', True)))
     if conflict:
         response.status_code = 409
     elif validation_error:
@@ -399,7 +401,11 @@ async def _edit_locked(request, ident, generate, append_schema=None):
             continue
         previous = answers.get(key, {})
         previous = deepcopy(previous) if isinstance(previous,dict) else {'value': previous}
-        value = str(form.get(key, previous.get('value',''))).strip()
+        submitted_values = form.getlist(key) if hasattr(form, 'getlist') else []
+        value = ('\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
+                 if len(submitted_values) > 1 else str(form.get(key, previous.get('value',''))).strip())
+        if getattr(field, 'input_type', '') == 'multiselect':
+            value = '\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
         note = str(form.get('note:'+key, previous.get('note',''))).strip()
         from ..platform_service import source_controlled
         if (source_controlled(job['platform'],key) or records.get(key,{}).get('editable') is False

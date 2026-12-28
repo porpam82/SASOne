@@ -38,6 +38,19 @@ def test_ldap_dnames_keep_equals_and_empty_replicas_are_ignored(package):
     assert 'SECRET-NOT-ALLOWED' not in json.dumps(result)
 
 
+def test_redacted_binding_userdn_is_distinct_from_missing(package):
+    base = 'kubernetes/viya-test/exec/'
+    path = base + 'consul-1/consul_sas-bootstrap-config_kv_read.txt'
+    prefix = 'config/identities/sas.identities.providers.ldap.'
+    result = extract(package(extra={
+        path: prefix + 'connection/userDN=[REDACTED]\n'
+    }))
+    record = result['facts']['identity.ldap.bind_user_dn']
+    assert record['value'] == '[REDACTED]'
+    assert record['status'] == 'source_redacted'
+    assert record['source_redacted'] is True
+
+
 def test_conflicting_manual_answer_preserves_both_without_selecting(package):
     data=extract(package())
     resolved=resolve(data,{'deployment.namespace':{'value':'another-environment'}})

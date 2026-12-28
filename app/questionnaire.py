@@ -12,6 +12,8 @@ class Field:
     hint: str = ''
     optional: bool = False
     multiline: bool = False
+    depends_on: tuple = ()
+    input_type: str = 'text'
 
 
 @dataclass(frozen=True)

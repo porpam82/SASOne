@@ -10,7 +10,7 @@ from collections import defaultdict
 
 from lxml import etree
 
-from ..provenance import (AI, SOURCE, TEMPLATE, TECHNICIAN, CREATED, VALIDATION,
+from ..provenance import (AI, SOURCE, TEMPLATE, TECHNICIAN, CREATED, VALIDATION, REPORT_NOTE,
                           GENERATED, ORIGINS, Content, origin)
 
 NS = {'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
@@ -24,7 +24,7 @@ SOURCE_STYLE = 'ViyaSourceSupported'
 GENERATED_STYLE = 'ViyaAIGenerated'
 
 STYLES = {SOURCE: SOURCE_STYLE, TECHNICIAN: 'ViyaTechnicianProvided',
-          CREATED: GENERATED_STYLE, VALIDATION: 'ViyaValidationNote'}
+          CREATED: GENERATED_STYLE, VALIDATION: 'ViyaValidationNote', REPORT_NOTE: 'ViyaReportNote'}
 
 PROVENANCE_ATTR = '_viya_provenance'
 

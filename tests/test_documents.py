@@ -39,7 +39,7 @@ def test_docx_keeps_layout_parts_and_replaces_examples(package,tmp_path):
         assert '[LIST OF PRODUCTS' in text
         assert 'TEST-SECRET-MATERIAL' not in text
         assert 'Example Customer' in text
-        assert root.findall('.//w:highlight[@w:val="yellow"]',NS)
+        assert not root.findall('.//w:highlight[@w:val="yellow"]',NS)
 
 
 def test_optional_deployment_fills_existing_section(package,tmp_path):

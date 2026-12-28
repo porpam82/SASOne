@@ -44,6 +44,17 @@ def _sas_identities(bundles):
 def extract_installation(job, folder):
     platform = job.get('platform', 'viya4')
     records = source_records(job)
+    migrated_project = None
+    if platform == 'viya4':
+        # Older portal submissions could store project.zip in collections when
+        # the browser rejected the separate project control. Treat that saved
+        # file as supplemental evidence on the next generation.
+        for row in records:
+            if Path(row.get('name', '')).stem.casefold() == 'project':
+                migrated_project = row
+                break
+        if migrated_project:
+            records = [row for row in records if row is not migrated_project]
     paths = []
     for row in records:
         path = contained(Path(folder) / 'input', row['stored'])
@@ -92,7 +103,13 @@ def extract_installation(job, folder):
             extracted = empty_viya_extraction()
             extracted['summary']['runtime_status'] = 'missing'
             extracted['warnings'].append('No ARK runtime collection was supplied. Runtime fields require review.')
-        attachments = job.get('attachments', {})
+        attachments = deepcopy(job.get('attachments', {}))
+        if migrated_project and 'project_zip' not in attachments:
+            attachments['project_zip'] = {
+                'stored': migrated_project['stored'], 'name': migrated_project['name'],
+                'size': migrated_project['size'], 'sha256': migrated_project.get('sha256'),
+                'uploaded_at': migrated_project.get('uploaded_at'),
+            }
         for attachment in attachments.values():
             path = contained(Path(folder) / 'input', attachment['stored'])
             if not path.is_file() or (attachment.get('sha256') and digest(path) != attachment['sha256']):

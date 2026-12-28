@@ -24,6 +24,7 @@ from .platforms.viya4.source_facts import (license_facts, inspect_projects, audi
     inspect_deployment_package)
 from .platforms.viya4.web_sources import apply_web_sources
 from .provenance import SOURCE
+from .platforms.viya4.documentation_links import normalize_software_version, equivalent_software_versions
 from .platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
 from .questionnaire import WorkbookAnswers
 
@@ -147,6 +148,25 @@ def _merge_deployment_facts(extracted, deployment_package):
         if current:
             current = with_origin(current)
             extracted['facts'][key] = current
+        if key == 'software.version' and current and str(current.get('value', '')).strip():
+            left = normalize_software_version(current['value'])
+            right = normalize_software_version(candidate.get('value', ''))
+            if equivalent_software_versions(current['value'], candidate.get('value', '')):
+                archive_hash = next((item.get('sha256') for item in extracted.get('source_records', [])
+                                     if item.get('sha256')), '')
+                original_current = {**current, **({'source_sha256': archive_hash} if archive_hash else {})}
+                original_candidate = {**candidate}
+                extracted['facts'][key] = {
+                    **current, 'value': left['canonical'], 'status': 'observed',
+                    'normalization_status': 'validated_equivalent',
+                    'normalization': {'cadence': left['cadence'], 'version': left['version'],
+                                      'release': left['release'],
+                                      'collections': {k: v['version'] for k, v in left['collections'].items()},
+                                      'catalog_sha256': left['catalog_sha256'],
+                                      'catalog_retrieved_at': left['catalog_retrieved_at']},
+                    'supporting_sources': [original_current, original_candidate],
+                }
+                continue
         if not current or not str(current.get('value', '')).strip():
             extracted['facts'][key] = candidate
             continue

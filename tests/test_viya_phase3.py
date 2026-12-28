@@ -8,6 +8,8 @@ from app.workflows import (_merge_deployment_facts, _supplement_with_project,
 
 from .test_viya_deployment_assets import ASSET_NAME, asset_bytes
 from .test_viya_web_sources import attachment
+from app.platforms.viya4.documentation_links import (normalize_software_version,
+    equivalent_software_versions, documentation_context)
 
 
 def project_with_asset(path, *, cadence='lts', version='2026.09', release='20261224.1798150949175'):
@@ -17,9 +19,9 @@ def project_with_asset(path, *, cadence='lts', version='2026.09', release='20261
     return path
 
 
-def runtime_bundle(package, *, order='ORDER1', namespace='viya-runtime'):
+def runtime_bundle(package, *, order='ORDER1', namespace='viya-runtime', extra=None):
     from app.platforms.viya4.collector import extract
-    result = extract(package(namespace=namespace))
+    result = extract(package(namespace=namespace, extra=extra))
     result['facts']['software.order_number'] = {
         'value': order, 'source': 'ARK runtime', 'status': 'observed',
     }
@@ -107,6 +109,53 @@ def test_secret_scan_allows_approved_documentary_extensions_but_rejects_payloads
     assert not any(marker in approved for marker in (private_key_marker, jwt_marker, password_marker))
     unsafe = approved + ' ' + jwt_marker + 'JIUzI1NiJ9.payload.signature'
     assert jwt_marker in unsafe
+
+
+def test_equivalent_software_version_representations_normalize_to_official_v080():
+    left = normalize_software_version('Long-Term Support 2026.09 RELEASE 20261224.1798150949175')
+    right = normalize_software_version('lts 2026.09 20261224.1798150949175')
+    assert left['status'] == right['status'] == 'validated_equivalent'
+    assert equivalent_software_versions(left['value'], right['value'])
+    assert left['canonical'] == right['canonical'] == 'Long-Term Support 2026.09 RELEASE 20261224.1798150949175'
+    assert {key: value['version'] for key, value in left['collections'].items()} == {
+        'sasadmincdc': 'v_080', 'itopscdc': 'v_080'}
+    assert {key: value['version'] for key, value in right['collections'].items()} == {
+        'sasadmincdc': 'v_080', 'itopscdc': 'v_080'}
+
+
+def test_real_release_differences_remain_unresolved():
+    base = normalize_software_version('Long-Term Support 2026.09 RELEASE 20261224.1798150949175')
+    for value in ('Long-Term Support 2026.10 RELEASE 20261224.1798150949175',
+                  'Stable 2026.09 RELEASE 20261224.1798150949175',
+                  'Long-Term Support 2026.09 RELEASE 20261225.2'):
+        candidate = normalize_software_version(value)
+        assert candidate['status'] in {'validated_equivalent', 'unresolved'}
+        assert any(candidate[key] != base[key] for key in ('cadence', 'version', 'release'))
+
+
+def test_normalized_sources_and_hashes_are_preserved(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    extra = {'versions/viya-runtime_cadence.txt': 'VERSION Long-Term Support 2026.09 RELEASE 20261224.1798150949175'}
+    result = _supplement_with_project(runtime_bundle(package, extra=extra), project)
+    fact = result['facts']['software.version']
+    assert fact['normalization_status'] == 'validated_equivalent'
+    assert fact['value'] == 'Long-Term Support 2026.09 RELEASE 20261224.1798150949175'
+    assert len(fact['supporting_sources']) == 2
+    assert all(item.get('source') for item in fact['supporting_sources'])
+    assert fact['normalization']['collections'] == {'sasadmincdc': 'v_080', 'itopscdc': 'v_080'}
+    assert documentation_context(fact)['status'] == 'matched'
+
+
+def test_normal_generate_report_uses_v080_links_after_semantic_normalization(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    output = tmp_path / 'normalized.docx'
+    ark = package(extra={'versions/viya-test_cadence.txt': 'VERSION Long-Term Support 2026.09 RELEASE 20261224.1798150949175'})
+    generate_report(ark, output, project_zip=project)
+    provenance = json.loads(output.with_suffix('.provenance.json').read_text())
+    links = provenance['extracted']['documentation_links']
+    assert links['status'] == 'matched'
+    assert {key: value['version'] for key, value in links['collections'].items()} == {
+        'sasadmincdc': 'v_080', 'itopscdc': 'v_080'}
 
 
 def test_web_upload_accepts_project_zip_without_ark_runtime(isolated_data, tmp_path):

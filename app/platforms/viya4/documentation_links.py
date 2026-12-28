@@ -26,6 +26,51 @@ DOC_URL = re.compile(r'https://(?:go\.)?documentation\.sas\.com/doc/[^/\s]+/'
                      r'(?P<topic>[^\s<>"\]]+?\.htm(?:#[A-Za-z0-9_-]+)?)')
 
 
+def normalize_software_version(value):
+    """Normalize equivalent ARK and deployment-package version strings.
+
+    The release timestamp is retained as provenance and must match exactly.
+    A canonical value is returned only when both official collections resolve
+    to the same catalogued release identifier.
+    """
+    text = str(value or '').strip()
+    cadence_match = re.search(r'\b(long[ -]term\s+support|lts|stable)\b', text, re.I)
+    version_match = re.search(r'\b20\d{2}\.\d{2}(?:\.\d+)?\b', text)
+    release_match = re.search(r'\b\d{8}\.\d+\b', text)
+    cadence = ''
+    if cadence_match:
+        cadence = 'lts' if cadence_match.group(1).casefold() in {'lts', 'long term support', 'long-term support'} else 'stable'
+    version = version_match.group(0) if version_match else ''
+    release = release_match.group(0) if release_match else ''
+    raw = json.loads(CATALOG_PATH.read_bytes())
+    mappings = {}
+    if cadence and version:
+        for collection, source in raw['collections'].items():
+            matches = [entry for entry in source['versions'] if entry['softwareVersion'] == version
+                       and (cadence != 'lts' or entry['lts'])]
+            if len(matches) == 1:
+                mappings[collection] = {**matches[0], 'source': source['source']}
+    valid = bool(cadence and version and release and len(mappings) == 2
+                 and len({item['version'] for item in mappings.values()}) == 1)
+    canonical = ''
+    if valid:
+        canonical = ('Long-Term Support ' if cadence == 'lts' else 'Stable ') + version + ' RELEASE ' + release
+    return {'value': text, 'cadence': cadence, 'version': version, 'release': release,
+            'canonical': canonical, 'collections': mappings,
+            'status': 'validated_equivalent' if valid else 'unresolved',
+            'catalog_sha256': hashlib.sha256(CATALOG_PATH.read_bytes()).hexdigest(),
+            'catalog_retrieved_at': raw['retrieved_at']}
+
+
+def equivalent_software_versions(left, right):
+    """Return true only when both representations map to the same official release."""
+    a, b = normalize_software_version(left), normalize_software_version(right)
+    return (a['status'] == b['status'] == 'validated_equivalent'
+            and all(a[key] == b[key] for key in ('cadence', 'version', 'release'))
+            and {key: value['version'] for key, value in a['collections'].items()}
+            == {key: value['version'] for key, value in b['collections'].items()})
+
+
 def documentation_context(record):
     raw = CATALOG_PATH.read_bytes()
     catalog = json.loads(raw)

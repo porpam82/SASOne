@@ -1,6 +1,7 @@
 'use strict';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const ui = key => (window.SASONE_UI?.[document.documentElement.lang] || window.SASONE_UI?.en || {})[key] || key;
 
 // Equivalent mobile navigation: keyboard reachable when open, absent when closed.
 const navigation = $('[data-navigation]');
@@ -11,7 +12,7 @@ if (navigation && menuToggle) {
     navigation.classList.toggle('is-open', open);
     navigation.inert = mobile.matches && !open;
     menuToggle.setAttribute('aria-expanded', String(open));
-    menuToggle.setAttribute('aria-label', open ? 'Fechar navegação' : 'Abrir navegação');
+    menuToggle.setAttribute('aria-label', open ? ui('closeNavigation') : ui('openNavigation'));
     if (returnFocus) menuToggle.focus();
   }
   menuToggle.addEventListener('click', () => {
@@ -54,18 +55,18 @@ $$('[data-collection-picker]').forEach(picker => {
     input.files = transfer.files;
     const extensions = input.accept.split(',');
     const invalid = files.some(file => !extensions.some(ext => file.name.toLowerCase().endsWith(ext)));
-    const message = invalid ? 'Remova os ficheiros cujo formato não corresponde à plataforma.' : '';
+    const message = invalid ? ui('invalidFiles') : '';
     input.setCustomValidity(message);
     error.textContent = message; error.hidden = !message;
-    $('[data-file-title]', zone).textContent = files.length > 1 ? `${files.length} recolhas selecionadas` : files[0]?.name || 'Selecionar recolhas';
-    $('[data-file-description]', zone).textContent = files.length ? `${(files.reduce((n, file) => n + file.size, 0) / 1024 / 1024).toFixed(1)} MB · pronto para enviar` : 'Arraste os ficheiros ou selecione no computador.';
+    $('[data-file-title]', zone).textContent = files.length > 1 ? `${files.length} ${ui('selectedFiles')}` : files[0]?.name || ui('selectFiles');
+    $('[data-file-description]', zone).textContent = files.length ? `${(files.reduce((n, file) => n + file.size, 0) / 1024 / 1024).toFixed(1)} MB · ${ui('ready')}` : ui('dropFiles');
     zone.classList.toggle('selected', Boolean(files.length));
     list.replaceChildren(); list.hidden = !files.length;
     files.forEach((file, index) => {
       const row = document.createElement('li'), name = document.createElement('span'), remove = document.createElement('button');
       name.textContent = file.name;
-      remove.type = 'button'; remove.className = 'text-button'; remove.textContent = 'Remover';
-      remove.setAttribute('aria-label', `Remover ${file.name}`);
+      remove.type = 'button'; remove.className = 'text-button'; remove.textContent = ui('remove');
+      remove.setAttribute('aria-label', `${ui('remove')} ${file.name}`);
       remove.addEventListener('click', () => {
         files.splice(index, 1); update();
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -93,7 +94,7 @@ $$('[data-collection-picker]').forEach(picker => {
 
 let dirty = false;
 $$('[data-dirty-form]').forEach(form => {
-  function changed() { dirty = true; const label = $('[data-dirty-status]', form); if (label) label.textContent = 'Existem alterações por guardar.'; }
+  function changed() { dirty = true; const label = $('[data-dirty-status]', form); if (label) label.textContent = ui('unsaved'); }
   form.addEventListener('input', changed); form.addEventListener('change', changed);
   form.addEventListener('submit', () => { dirty = false; });
 });
@@ -110,7 +111,7 @@ if (upload) {
   error.hidden = true; progress.hidden = false; button.disabled = true;
   const request = new XMLHttpRequest(); request.open('POST', upload.action);
   request.upload.addEventListener('progress', event => {
-    if (event.lengthComputable) { const percent = Math.round(event.loaded / event.total * 100); $('progress', progress).value = percent; $('span', progress).textContent = percent < 100 ? `A enviar ficheiros… ${percent}%` : 'Envio concluído. A validar o pedido…'; }
+    if (event.lengthComputable) { const percent = Math.round(event.loaded / event.total * 100); $('progress', progress).value = percent; $('span', progress).textContent = percent < 100 ? `${ui('uploading')} ${percent}%` : ui('uploaded'); }
   });
   const fail = message => { dirty = true; error.textContent = message; error.hidden = false; progress.hidden = true; button.disabled = false; error.tabIndex = -1; error.focus(); };
   request.onload = () => {
@@ -118,44 +119,13 @@ if (upload) {
     else {
       let message;
       try { message = JSON.parse(request.responseText).detail; } catch (_) { const parsed = new DOMParser().parseFromString(request.responseText, 'text/html'); message = $('[data-error-message]', parsed)?.textContent; }
-      fail(typeof message === 'string' ? message : 'Não foi possível enviar os ficheiros. Confirme a sessão, o tamanho e os formatos antes de repetir.');
+      fail(typeof message === 'string' ? message : ui('uploadFailed'));
     }
   };
-  request.onerror = () => fail('A ligação foi interrompida. Consulte as instalações para confirmar se o envio foi recebido antes de repetir.');
+  request.onerror = () => fail(ui('interrupted'));
   request.send(new FormData(upload));
   });
 }
-
-// ARIA tabs with the complete keyboard contract, and readable no-JS panels.
-$$('[role=tablist]').forEach(list => {
-  const tabs = $$('[role=tab]', list);
-  function revealSelected() {
-    const tab = tabs.find(item => item.getAttribute('aria-selected') === 'true');
-    if (!tab) return;
-    const bounds = list.getBoundingClientRect(), selected = tab.getBoundingClientRect();
-    if (selected.left < bounds.left) list.scrollLeft += selected.left - bounds.left;
-    else if (selected.right > bounds.right) list.scrollLeft += selected.right - bounds.right;
-  }
-  window.addEventListener('resize', revealSelected);
-  function select(tab, focus = false) {
-    tabs.forEach(item => { const chosen = item === tab; item.setAttribute('aria-selected', String(chosen)); item.tabIndex = chosen ? 0 : -1; const panel = document.getElementById(item.getAttribute('aria-controls')); if (panel) panel.hidden = !chosen; });
-    if (focus) tab.focus();
-    revealSelected();
-  }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', event => {
-      let next = index;
-      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
-      else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = tabs.length - 1;
-      else return;
-      event.preventDefault(); select(tabs[next], true);
-    });
-  });
-  if (tabs.length) select(tabs.find(tab => tab.dataset.tab === location.hash.slice(1)) || tabs[0]);
-});
 
 const search = $('[data-field-search]');
 if (search) search.addEventListener('input', () => {
@@ -196,12 +166,12 @@ $$('[data-question] input, [data-question] select, [data-question] textarea').fo
   if (!message) return;
   const updateValidation = () => {
     if (control.validity.valid) { message.hidden = true; message.textContent = ''; return; }
-    const text = control.validity.valueMissing ? 'Este campo é obrigatório.'
-      : control.type === 'url' ? 'Introduza um URL HTTP ou HTTPS válido.'
-      : control.pattern ? 'Introduza um hostname válido.'
-      : control.type === 'date' ? 'Introduza uma data válida.'
-      : control.type === 'number' ? 'Introduza um número válido.'
-      : 'Verifique o valor introduzido.';
+    const text = control.validity.valueMissing ? ui('required')
+      : control.type === 'url' ? ui('url')
+      : control.pattern ? ui('hostname')
+      : control.type === 'date' ? ui('date')
+      : control.type === 'number' ? ui('number')
+      : ui('check');
     message.textContent = text; message.hidden = false;
   };
   control.addEventListener('invalid', updateValidation);
@@ -214,7 +184,7 @@ if (reapply) reapply.addEventListener('click', () => {
   const fields = $('[data-conflict-fieldset]');
   if (!fields) return;
   fields.disabled = false; dirty = true; reapply.disabled = true;
-  reapply.textContent = 'Valores preparados. Reveja o formulário e guarde quando estiver pronto.';
+  reapply.textContent = ui('prepared');
   $('input:not([type=hidden]),textarea,select', fields)?.focus();
 });
 
@@ -225,14 +195,14 @@ if (polling) {
   async function poll() {
     try {
       const response = await fetch(polling.dataset.poll, { cache: 'no-store', headers: { 'Accept': 'application/json' } });
-      if (response.status === 401 || response.status === 403) { $('[data-poll-message]', polling).textContent = 'A sessão terminou. Inicie sessão novamente para acompanhar o processamento.'; return; }
+      if (response.status === 401 || response.status === 403) { $('[data-poll-message]', polling).textContent = ui('sessionEnded'); return; }
       if (!response.ok) throw new Error('status');
       const result = await response.json();
       if (['ready', 'error'].includes(result.state)) {
         if (!dirty) { window.location.reload(); return; }
         elapsed.hidden = true;
-        $('[data-processing-title]', polling).textContent = result.state === 'error' ? 'O processamento precisa de atenção' : 'Processamento concluído';
-        $('[data-poll-message]', polling).textContent = result.error || 'Atualize depois de conservar as alterações por guardar.';
+        $('[data-processing-title]', polling).textContent = result.state === 'error' ? ui('processingAttention') : ui('processingComplete');
+        $('[data-poll-message]', polling).textContent = result.error || ui('saveBeforeUpdate');
         return;
       }
       $('[data-processing-title]', polling).textContent = result.stage_label;
@@ -240,7 +210,7 @@ if (polling) {
       $('span', elapsed).textContent = result.elapsed || '';
       $('[data-poll-message]', polling).textContent = '';
       delay = 1500;
-    } catch (_) { $('[data-poll-message]', polling).textContent = 'A ligação está temporariamente indisponível. O trabalho continua no servidor; vamos tentar novamente.'; delay = Math.min(delay * 2, 10000); }
+    } catch (_) { $('[data-poll-message]', polling).textContent = ui('temporary'); delay = Math.min(delay * 2, 10000); }
     setTimeout(poll, delay);
   }
   setTimeout(poll, 1000);

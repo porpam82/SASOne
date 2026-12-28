@@ -268,8 +268,8 @@ def test_detail_shows_persisted_gap_questions_as_visible_list(isolated_data):
         ident = str(response.url).split('/')[-1]
         wait_ready(client, ident)
         document = html.fromstring(client.get(f'/installations/{ident}').text)
-        assert document.xpath('//h2[@id="viya-questions-title"]')
-        assert document.xpath('//details[@data-field-group][@open]')
+        assert document.xpath('//details[contains(@class,"editor-card")]')
+        assert document.xpath('//input[@name="customer.name"] | //select[@name="customer.name"]')
 
 def test_source_only_viya_fields_are_absent_and_rejected():
     from app.platforms.viya4.fields import PORTAL_EXCLUDED_KEYS

@@ -21,6 +21,8 @@ from .security import form_data
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent/'templates')
+from .i18n import translate as _translate
+templates.env.globals['t'] = lambda key: _translate(key, 'en')
 BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
 NEW_VIYA_REQUIRED_KEYS = (
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
@@ -54,10 +56,13 @@ def _tabular_answers(form):
 
 
 def render(request, name, **values):
-    return templates.TemplateResponse(request=request, name=name, context={
-        'csrf': getattr(request.state, 'csrf', ''), 'user': getattr(request.state, 'user', None),
-        'platforms': PLATFORMS, 'topologies': TOPOLOGIES, 'active_page': request.url.path,
-        **values})
+    from .i18n import translate, language
+    lang = language(getattr(request.state, 'lang', 'en'))
+    context = {'csrf': getattr(request.state, 'csrf', ''), 'user': getattr(request.state, 'user', None),
+        'platforms': PLATFORMS, 'topologies': TOPOLOGIES, 'active_page': request.url.path, 'lang': lang,
+        't': lambda key: translate(key, lang)}
+    context.update(values)
+    return templates.TemplateResponse(request=request, name=name, context=context)
 
 
 async def http_error(request, exc):
@@ -71,12 +76,12 @@ async def http_error(request, exc):
 def own_job(request, ident, *, include_extracted=True):
     job = db.get_for_user(ident, request.state.user['id'], include_extracted=include_extracted)
     if not job:
-        raise HTTPException(404, 'Esta instalação não está disponível para a sua conta.')
+        raise HTTPException(404, 'This installation is not available for your account.')
     return job
 
 
 def filename(value):
-    return Path(str(value).replace('\\','/')).name[:180] or 'ficheiro'
+    return Path(str(value).replace('\\','/')).name[:180] or 'file'
 
 
 def _revision(form):
@@ -86,18 +91,18 @@ def _revision(form):
             raise ValueError
         return value
     except (KeyError, ValueError, TypeError):
-        raise HTTPException(428, 'A revisão da página é necessária. Atualize a página antes de guardar.')
+        raise HTTPException(428, 'The page revision is required. Refresh before saving.')
 
 
 def _admit(incoming=0):
     with db.connect() as conn:
         count = conn.execute("SELECT count(*) FROM installations WHERE state IN ('receiving','queued','regenerate','extracting','generating') AND lifecycle='active'").fetchone()[0]
     if count >= int(os.environ.get('MAX_QUEUED_JOBS', '20')):
-        raise HTTPException(429, 'A fila está ocupada. Aguarde antes de enviar novas recolhas.')
+        raise HTTPException(429, 'The queue is busy. Wait before uploading more collections.')
     minimum = int(os.environ.get('MIN_FREE_SPACE_MB', '256')) * 1024**2
     reservation = incoming + (count + 1) * config.MAX_JOB_DISK_BYTES
     if shutil.disk_usage(config.DATA_DIR).free < minimum + reservation:
-        raise HTTPException(507, 'O armazenamento precisa de atenção antes de receber mais ficheiros.')
+        raise HTTPException(507, 'Storage needs attention before accepting more files.')
     used = 0
     for path in config.DATA_DIR.rglob('*'):
         try:
@@ -106,7 +111,7 @@ def _admit(incoming=0):
         except FileNotFoundError:
             continue  # Retention may remove an already claimed expired file.
     if used + reservation > config.MAX_STORAGE_BYTES:
-        raise HTTPException(507, 'O limite de armazenamento foi atingido. Reveja a conservação ou a capacidade disponível.')
+        raise HTTPException(507, 'The storage limit has been reached. Review retention or capacity.')
 
 
 async def save_upload(upload, path, limit):
@@ -117,7 +122,7 @@ async def save_upload(upload, path, limit):
             while chunk := await upload.read(1024*1024):
                 size += len(chunk)
                 if size > limit:
-                    raise HTTPException(413, 'O ficheiro excede o tamanho permitido.')
+                    raise HTTPException(413, 'The file exceeds the permitted size.')
                 out.write(chunk)
             out.flush()
             os.fsync(out.fileno())
@@ -134,7 +139,7 @@ async def optional_logo(form, folder, attachments):
     if isinstance(item, UploadFile) and item.filename:
         raw = await item.read(4 * 1024 * 1024 + 1)
         if len(raw) > 4 * 1024 * 1024:
-            raise HTTPException(413, 'O logótipo pode ter, no máximo, 4 MB.')
+            raise HTTPException(413, 'The logo can be at most 4 MB.')
         try:
             from PIL import Image
             from io import BytesIO
@@ -145,7 +150,7 @@ async def optional_logo(form, folder, attachments):
             image.save(out, format='PNG', optimize=True)
             raw = out.getvalue()
         except Exception as exc:
-            raise HTTPException(400, 'O logótipo deve ser uma imagem válida.') from exc
+            raise HTTPException(400, 'The logo must be a valid image.') from exc
         stored = 'logo-' + secrets.token_hex(16) + '.png'
         path = folder / stored
         path.write_bytes(raw)
@@ -159,11 +164,11 @@ async def supplementary(form, folder, answers, attachments):
     if isinstance(excel, UploadFile) and excel.filename:
         data = await excel.read(5*1024*1024+1)
         if len(data) > 5*1024*1024:
-            raise HTTPException(413, 'O Excel pode ter, no máximo, 5 MB.')
+            raise HTTPException(413, 'The Excel file can be at most 5 MB.')
         try:
             imported = await run_in_threadpool(import_workbook, data)
         except Exception as exc:
-            raise HTTPException(400, 'Não foi possível validar este Excel de compatibilidade.') from exc
+            raise HTTPException(400, 'The compatibility workbook could not be validated.') from exc
         answers = merge_answers(answers, imported)
         stored = 'complement-' + secrets.token_hex(8) + '.xlsx'
         (folder/stored).write_bytes(data)
@@ -175,10 +180,10 @@ async def supplementary(form, folder, answers, attachments):
     for item in deployments:
         ext = Path(filename(item.filename)).suffix.lower()
         if ext not in {'.txt','.log','.md','.html','.htm','.pdf','.docx','.json'}:
-            raise HTTPException(400, 'O formato do complemento não é suportado.')
+            raise HTTPException(400, 'This supplement format is not supported.')
         kind = 'deployment_data' if ext == '.json' else 'deployment'
         if kind in kinds:
-            raise HTTPException(400, 'Envie apenas um relatório e um ficheiro de dados ARK por revisão.')
+            raise HTTPException(400, 'Upload only one report and one ARK data file per revision.')
         kinds.add(kind)
     for item in deployments:
         ext = Path(filename(item.filename)).suffix.lower()
@@ -196,7 +201,7 @@ async def supplementary(form, folder, answers, attachments):
             continue
         ext = Path(filename(item.filename)).suffix.lower()
         if ext not in extensions:
-            raise HTTPException(400, 'O formato do complemento Viya não é suportado.')
+            raise HTTPException(400, 'This Viya supplement format is not supported.')
         stored = kind + '-' + secrets.token_hex(8) + ext
         size = await save_upload(item, folder/stored, UPLOAD_LIMITS[kind])
         from ..platform_service import digest
@@ -218,7 +223,7 @@ async def collection_uploads(form, folder, platform, existing=()):
     excluded = set(form.getlist('exclude_collection'))
     active_ids = {row.get('id') for row in result if row.get('active', True)}
     if excluded - active_ids or (excluded and excluded == active_ids and not uploads):
-        raise HTTPException(400, 'Conserve pelo menos uma recolha desta instalação ou carregue uma substituição.')
+        raise HTTPException(400, 'Keep at least one collection or upload a replacement.')
     for row in result:
         if row.get('id') in excluded:
             row['active'] = False
@@ -232,7 +237,7 @@ async def collection_uploads(form, folder, platform, existing=()):
         low = name.lower()
         valid = low.endswith(('.tgz','.tar.gz','.zip')) or (platform == 'sas94' and low.endswith(('.tar','.7z','.json','.zip')))
         if not valid:
-            raise HTTPException(400, 'Viya: selecione uma recolha TGZ/TAR.GZ. SAS94: selecione recolhas TAR, TAR.GZ, TGZ, ZIP, 7Z ou JSON de evidência suportado.')
+            raise HTTPException(400, 'Viya accepts TGZ/TAR.GZ, ZIP, or project collections. SAS 9.4 accepts supported TAR, TGZ, ZIP, 7Z, or JSON evidence.')
         ext = '.tar.gz' if low.endswith('.tar.gz') else Path(low).suffix
         ident = secrets.token_hex(16)
         stored = 'collection-' + ident + ext
@@ -273,6 +278,12 @@ def _catalog(request):
     if platform not in PLATFORMS:
         platform = None
     rows = db.list_for_user(request.state.user['id'], limit=26, offset=(page-1)*25, search=search, platform=platform)
+    for row in rows:
+        job = db.get_for_user(row['id'], request.state.user['id'], include_extracted=False)
+        latest = (job or {}).get('versions', [])[:1]
+        row['latest_version'] = latest[0].get('number') if latest else None
+        row['latest_word'] = bool(latest)
+        row['latest_pdf'] = bool(latest and any(item.get('path') == 'report.pdf' for item in (latest[0].get('manifest') or {}).get('files', [])))
     return dict(installations=rows[:25], page=page, has_next=len(rows)>25, query=search,
                 selected_platform=platform or '', max_upload=config.MAX_UPLOAD_BYTES//1024//1024)
 
@@ -331,7 +342,10 @@ def reports(request: Request):
 
 @router.get('/collectors', response_class=HTMLResponse)
 def collectors(request: Request):
-    return render(request, 'collectors.html')
+    from ..collector_download import package
+    name, _, checksum = package()
+    version = name.removeprefix('SAS94_Collector_v').removesuffix('.tar.gz')
+    return render(request, 'collectors.html', collector_version=version, collector_name=name, collector_checksum=checksum)
 
 
 @router.get('/collectors/sas94/download')
@@ -362,6 +376,18 @@ def settings(request: Request):
     return render(request, 'settings.html', audit_events=events)
 
 
+@router.get('/language/{lang}')
+def set_language(request: Request, lang: str):
+    if lang not in {'en', 'pt'}:
+        raise HTTPException(404, 'Unsupported language.')
+    target = request.query_params.get('next', '/')
+    if not target.startswith('/') or target.startswith('//'):
+        target = '/'
+    response = RedirectResponse(target, status_code=303)
+    response.set_cookie('viyadocsas_lang', lang, max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
+    return response
+
+
 @router.get('/health')
 def health(request: Request):
     worker = request.app.state.worker
@@ -384,13 +410,13 @@ async def _upload(request):
     form = await form_data(request)
     platform = str(form.get('platform','viya4'))
     if platform not in PLATFORMS:
-        raise HTTPException(400, 'Selecione SAS Viya 4 ou SAS 9.4 Linux.')
+        raise HTTPException(400, 'Select SAS Viya 4 or SAS 9.4 Linux.')
     incoming = sum(item.size or 0 for _,item in form.multi_items() if isinstance(item,UploadFile))
     await run_in_threadpool(_admit, incoming)
     uploads = [item for key in ('archive','collections') for item in form.getlist(key) if isinstance(item,UploadFile) and item.filename]
     project_upload = form.get('project_zip')
     if not uploads and not (platform == 'viya4' and isinstance(project_upload, UploadFile) and project_upload.filename):
-        raise HTTPException(400, 'Selecione pelo menos uma recolha ou um projeto de deployment Viya.')
+        raise HTTPException(400, 'Select at least one collection or a Viya deployment project.')
     display_upload = uploads[0] if uploads else project_upload
     ident = db.create(request.state.workspace, str(form.get('name','')).strip()[:160] or filename(display_upload.filename),
         filename(display_upload.filename), owner_id=request.state.user['id'], platform=platform)
@@ -423,12 +449,12 @@ async def _upload(request):
                 answers.pop(key, None)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
-            raise HTTPException(400, 'SAS94 utiliza o editor web; não existe importação Excel nesta interface.')
+            raise HTTPException(400, 'SAS 9.4 uses the web editor. Excel import is not available here.')
         await optional_logo(form, folder, attachments)
         db.update_revision(ident, 0, owner_id=request.state.user['id'], answers=answers, attachments=attachments,
                            collections=collections, state='queued', stage='queued')
     except Exception:
-        db.update(ident, state='error', error='O envio não foi concluído. Pode corrigir as fontes e repetir.')
+        db.update(ident, state='error', error='The upload did not complete. Correct the sources and try again.')
         raise
     db.audit('installation.created',actor=request.state.user['id'],installation_id=ident,
              details={'platform':platform,'source_count':len(collections)})
@@ -438,19 +464,19 @@ async def _upload(request):
 def _processing_progress(job):
     state = job['state']
     titles = {
-        'queued': 'Na fila de processamento', 'regenerate': 'Na fila para gerar nova versão',
-        'receiving': 'A receber ficheiros', 'editing': 'A guardar informação',
-        'extracting': 'A validar e extrair as recolhas', 'generating': 'A gerar o relatório Word',
+        'queued': 'Queued for processing', 'regenerate': 'Queued for a new version',
+        'receiving': 'A receber files', 'editing': 'Saving information',
+        'extracting': 'Validating and extracting collections', 'generating': 'Generating the Word report',
     }
     title = titles.get(state, '')
     elapsed = None
     if state in {'extracting', 'generating'}:
         title = {
-            'starting': 'A iniciar o processamento das recolhas',
+            'starting': 'Starting collection processing',
             'verification': 'A verificar a confidencialidade e a integridade do Word',
-            'evidence': 'A guardar as evidências da versão',
-            'publication': 'A publicar o relatório Word',
-            'publication_recovery': 'A recuperar a publicação do relatório Word',
+            'evidence': 'Saving version evidence',
+            'publication': 'Publishing the Word report',
+            'publication_recovery': 'Recovering the Word publication',
         }.get(job.get('stage'), title)
         started = (job.get('progress') or {}).get('started_at')
         if started:
@@ -460,16 +486,34 @@ def _processing_progress(job):
     return {'stage_label': title, 'elapsed': elapsed}
 
 
+def _simplified_editor(job):
+    # Viya uses the existing resolved questionnaire catalogue. SAS 9.4 keeps a
+    # small cover editor and deliberately avoids the expensive technical review
+    # structures that the simplified page does not display.
+    if job.get('platform') == 'viya4':
+        return field_groups(job)
+    from dataclasses import asdict
+    from ..questionnaire import Field
+    answers = job.get('answers') or {}
+    labels = {'customer.name':'Customer name','document.author':'Report author',
+              'customer.website':'Customer website','engagement.start_date':'Engagement start date',
+              'engagement.end_date':'Engagement end date'}
+    fields, records = [], {}
+    keys = ('customer.name','document.author','customer.website','engagement.start_date','engagement.end_date')
+    for key in keys:
+        answer = answers.get(key, {})
+        value = answer.get('value','') if isinstance(answer, dict) else answer
+        field = Field(key, labels[key], 'Cover and engagement', optional=key not in {'customer.name'})
+        fields.append(field); records[key] = {'value': value or '', 'status':'provided' if value else 'missing', 'source': answer.get('source','') if isinstance(answer,dict) else ''}
+    groups = {'Cover and engagement': [{'field': {**asdict(field), 'required': not field.optional, 'readonly': False, 'depends_visible': True, 'choices': []}, 'record': records[field.key], 'answer': answers.get(field.key,{}) if isinstance(answers.get(field.key,{}),dict) else {'value':answers.get(field.key,'')}} for field in fields]}
+    return groups, records, [asdict(field) for field in fields]
+
+
 def _detail(request, job, *, submitted=None, conflict=False, validation_error=None):
-    groups, records, fields = field_groups(job)
-    from ..platforms.sas94.web_editing import web_row_schemas
+    groups, records, fields = _simplified_editor(job)
     response = render(request, 'detail.html', job=job, progress=_processing_progress(job), groups=groups, records=records, fields=fields,
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
-        validation_error=validation_error,
-        row_schemas=web_row_schemas(job.get('extracted') or {}) if job['platform']=='sas94' else [],
-        pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'}
-                    for items in groups.values() for item in items
-                    if item['field'].get('depends_visible', True)))
+        validation_error=validation_error, pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items))
     if conflict:
         response.status_code = 409
     elif validation_error:
@@ -513,7 +557,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
         submitted_excluded = {key for key in PORTAL_EXCLUDED_KEYS if key in form or 'note:' + key in form or 'clear:' + key in form}
         if submitted_excluded:
-            return _detail(request, job, submitted=submitted, validation_error='Este campo é preenchido exclusivamente pela recolha e não aceita resposta manual.')
+            return _detail(request, job, submitted=submitted, validation_error='This field is filled exclusively from collection evidence and does not accept a manual answer.')
     for field in fields:
         key = field.key
         if key not in form and key not in tabular and 'note:'+key not in form and 'clear:'+key not in form:
@@ -564,9 +608,9 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         if 'resolution:'+key in form:
             decision = str(form['resolution:'+key]) or 'unresolved'
             if decision not in {'manual','observed','unresolved'}:
-                return _detail(request, job, submitted=submitted, validation_error='A decisão selecionada não é válida.')
+                return _detail(request, job, submitted=submitted, validation_error='The selected decision is invalid.')
             if decision != 'unresolved' and not note:
-                return _detail(request, job, submitted=submitted, validation_error='Explique a decisão ao resolver um conflito de evidências.')
+                return _detail(request, job, submitted=submitted, validation_error='Explain the decision when resolving an evidence conflict.')
             previous.update(decision=decision, decision_reason=note)
         if form.get('confirm_scope:'+key) == '1':
             previous['scope_review_required'] = False
@@ -661,7 +705,7 @@ def answers_json(request: Request, ident: str):
 def download_workbook(request: Request, ident: str):
     job = own_job(request, ident)
     if job['platform'] != 'viya4':
-        raise HTTPException(404, 'Esta opção de compatibilidade aplica-se a instalações Viya.')
+        raise HTTPException(404, 'This compatibility option applies to Viya installations.')
     return Response(export_workbook(job['answers'], resolve(job['extracted'], job['answers'])),
         media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         headers={'Content-Disposition':'attachment; filename="informacao-complementar.xlsx"'})
@@ -670,8 +714,37 @@ def download_workbook(request: Request, ident: str):
 def _version(job, version):
     row = next((value for value in job['versions'] if value['number']==version), None)
     if not row:
-        raise HTTPException(404, 'Esta versão não está disponível.')
+        raise HTTPException(404, 'This version is not available.')
     return row
+
+
+def _report_download_name(job, version, extension):
+    def answer_value(key):
+        answer = (job.get('answers') or {}).get(key, {})
+        return answer.get('value', '') if isinstance(answer, dict) else answer
+    extracted = job.get('extracted') or {}
+    facts = extracted.get('facts') or {}
+    def fact_value(key):
+        value = facts.get(key, {}) if isinstance(facts, dict) else {}
+        return value.get('value', '') if isinstance(value, dict) else value
+    summary = extracted.get('summary') or {}
+    customer = str(job.get('customer') or answer_value('customer.name') or fact_value('customer.name') or summary.get('customer') or '').strip()
+    environment = str(job.get('environment') or answer_value('deployment.environment') or fact_value('deployment.environment') or summary.get('environment') or '').strip()
+    if not customer:
+        customer = str(job.get('name') or 'Installation').strip()
+    def clean(value):
+        value = ''.join(ch for ch in str(value) if ord(ch) >= 32 and ord(ch) != 127)
+        for char in '/\\:*?"<>|': value = value.replace(char, '-')
+        return ' '.join(value.split()).strip(' .') or 'Installation'
+    parts = ['SAS® 9.4' if job.get('platform') == 'sas94' else 'SAS® Viya 4', clean(customer)]
+    if environment: parts.append(clean(environment))
+    parts += ['Post-Engagement Implementation Report', f'v{int(version)}.00']
+    return ' - '.join(parts) + '.' + extension
+
+
+def _content_disposition(download_name):
+    ascii_name = download_name.replace('®', '')
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8\'\'{quote(download_name)}"
 
 
 @router.get('/installations/{ident}/reports/{version}.pdf')
@@ -681,12 +754,12 @@ def download_pdf_report(request: Request, ident: str, version: str):
     try:
         version_number = int(version)
     except ValueError:
-        raise HTTPException(404, 'Esta versão não está disponível.') from None
+        raise HTTPException(404, 'This version is not available.') from None
     found = _version(job, version_number)
     report = contained(config.DATA_DIR/ident/'reports', found['filename'])
     path = report.with_name('report.pdf')
     if not path.is_file():
-        raise HTTPException(404, 'O PDF desta versão não está disponível.')
+        raise HTTPException(404, 'The PDF for this version is not available.')
     from ..documents.pdf import validate_pdf
     try:
         checked = validate_pdf(path)
@@ -696,11 +769,10 @@ def download_pdf_report(request: Request, ident: str, version: str):
                 or expected[0].get('sha256') != checked['pdf_sha256']):
             raise ValueError('Publication PDF manifest mismatch')
     except (OSError, ValueError, KeyError, TypeError):
-        raise HTTPException(409, 'A integridade deste PDF não pôde ser confirmada. Gere uma nova versão.') from None
-    safe_name = ''.join(c if c.isalnum() or c in '-_ ' else '-' for c in job['name'])[:100]
-    filename = f'{safe_name}-v{version_number}.pdf'
-    return FileResponse(path, filename=filename, media_type='application/pdf',
-                        headers={'X-Artifact-Policy': found.get('confidentiality_policy') or 'legacy-unverified'})
+        raise HTTPException(409, 'The PDF integrity could not be confirmed. Generate a new version.') from None
+    download_name = _report_download_name(job, version_number, 'pdf')
+    return FileResponse(path, media_type='application/pdf',
+                        headers={'Content-Disposition': _content_disposition(download_name), 'X-Artifact-Policy': found.get('confidentiality_policy') or 'legacy-unverified'})
 
 
 
@@ -710,7 +782,7 @@ def download_report(request: Request, ident: str, version: int):
     found = _version(job, version)
     path = contained(config.DATA_DIR/ident/'reports', found['filename'])
     if not path.is_file():
-        raise HTTPException(404, 'O ficheiro desta versão não está disponível.')
+        raise HTTPException(404, 'O file desta versão não está disponível.')
     from ..documents.integrity import DocxIntegrityError, validate_docx_integrity
     manifest = found.get('manifest') or {}
     try:
@@ -728,16 +800,15 @@ def download_report(request: Request, ident: str, version: int):
                     or expected[0].get('sha256') != integrity['document_sha256']):
                 raise ValueError('Publication manifest mismatch')
     except (DocxIntegrityError, OSError, ValueError, KeyError, TypeError):
-        raise HTTPException(409, 'A integridade desta versão não pôde ser confirmada. Gere uma nova versão.') from None
-    safe_name = ''.join(c if c.isalnum() or c in '-_ ' else '-' for c in job['name'])[:100]
-    filename = f'{safe_name}-v{version}.docx'
+        raise HTTPException(409, 'The report integrity could not be confirmed. Generate a new version.') from None
+    download_name = _report_download_name(job, version, 'docx')
     media_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     headers = {'X-Artifact-Policy': found.get('confidentiality_policy') or 'legacy-unverified'}
     if sas94:
-        headers['Content-Disposition'] = (f"attachment; filename*=utf-8''{quote(filename)}"
-                                          if quote(filename) != filename else f'attachment; filename="{filename}"')
+        headers['Content-Disposition'] = _content_disposition(download_name)
         return Response(snapshot, media_type=media_type, headers=headers)
-    return FileResponse(path, filename=filename, media_type=media_type, headers=headers)
+    headers['Content-Disposition'] = _content_disposition(download_name)
+    return FileResponse(path, media_type=media_type, headers=headers)
 
 
 @router.get('/installations/{ident}/versions/{version}/provenance')
@@ -749,7 +820,7 @@ def download_provenance(request: Request, ident: str, version: int):
     from ..json_storage import artifact_path
     path = artifact_path(path)
     if not path.is_file():
-        raise HTTPException(404, 'A proveniência desta versão não está disponível.')
+        raise HTTPException(404, 'Provenance for this version is not available.')
     headers = {'X-Artifact-Policy':'restricted-evidence-not-a-sanitized-delivery'}
     if path.suffix == '.gz':
         headers['Content-Encoding'] = 'gzip'
@@ -761,7 +832,7 @@ def download_collection(request: Request, ident: str, collection_id: str):
     job = own_job(request, ident, include_extracted=False)
     row = next((r for r in job['collections'] if r['id']==collection_id), None)
     if not row:
-        raise HTTPException(404, 'Esta recolha não está disponível.')
+        raise HTTPException(404, 'This collection is not available.')
     return FileResponse(contained(config.DATA_DIR/ident/'input', row['stored']), filename=row['name'],
                         media_type='application/octet-stream', headers={'X-Artifact-Policy':'restricted-original'})
 
@@ -773,7 +844,7 @@ def original(request: Request, ident: str):
         return download_collection(request, ident, job['collections'][-1]['id'])
     path = config.DATA_DIR/ident/'input'/'archive.tgz'
     if not path.is_file():
-        raise HTTPException(404, 'O ficheiro original não está disponível.')
+        raise HTTPException(404, 'O file original não está disponível.')
     return FileResponse(path, filename=job['archive_name'], media_type='application/gzip',
                         headers={'X-Artifact-Policy':'restricted-original'})
 
@@ -783,6 +854,6 @@ def download_attachment(request: Request, ident: str, kind: str):
     job = own_job(request, ident)
     attachment = job['attachments'].get(kind)
     if not attachment:
-        raise HTTPException(404, 'O anexo não está disponível.')
+        raise HTTPException(404, 'The attachment is not available.')
     return FileResponse(contained(config.DATA_DIR/ident/'input', attachment['stored']), filename=attachment['name'],
         media_type='application/octet-stream', headers={'X-Artifact-Policy':'restricted-original'})

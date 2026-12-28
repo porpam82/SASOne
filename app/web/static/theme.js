@@ -1,7 +1,7 @@
 /* The only browser-persisted preference is this non-sensitive visual choice. */
 (() => {
   document.documentElement.classList.add('js');
-  let preference = 'system';
+  let preference = 'light';
   try { const stored = localStorage.getItem('viyadocsas-theme'); if (['light', 'dark', 'system'].includes(stored)) preference = stored; } catch (_) {}
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   function apply(value) {

@@ -11,11 +11,15 @@ from .security import form_data
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent / 'templates')
+from .i18n import translate as _translate
+templates.env.globals['t'] = lambda key: _translate(key, 'en')
 
 
 def _render(request, template, *, status=200, **context):
+    from .i18n import translate, language
+    lang = language(getattr(request.state, 'lang', 'en'))
     return templates.TemplateResponse(request=request, name=template,
-        context={'csrf':request.state.csrf,'user':request.state.user,'password_min_length':config.AUTH_PASSWORD_MIN_LENGTH,**context},status_code=status)
+        context={'csrf':request.state.csrf,'user':request.state.user,'password_min_length':config.AUTH_PASSWORD_MIN_LENGTH,'lang':lang,'t':lambda key: translate(key, lang),**context},status_code=status)
 
 
 def _clear_session(response):
@@ -36,7 +40,7 @@ async def login(request: Request):
                                               request.client.host if request.client else None)
     if not user:
         response=_render(request,'login.html',status=429 if retry else 401,
-                         error='Não foi possível iniciar sessão. Verifique as credenciais ou aguarde antes de tentar novamente.')
+                         error='Sign-in failed. Check your credentials or wait before trying again.')
         if retry:
             response.headers['Retry-After']=str(retry)
         return response
@@ -62,7 +66,7 @@ async def password_change(request: Request):
         auth.change_password,request.state.user['id'],str(form.get('current_password','')),new)
     if not valid:
         return _render(request,'password.html',status=400,
-                       error='Não foi possível alterar a palavra-passe. Confirme a palavra-passe atual, a confirmação e os requisitos indicados.')
+                       error='Password change failed. Check the current password and confirmation.')
     response=RedirectResponse('/login',status_code=303)
     _clear_session(response)
     return response

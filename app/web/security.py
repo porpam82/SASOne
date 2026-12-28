@@ -42,11 +42,15 @@ async def browser_context(request,call_next):
     if new_login_token:
         login_token=secrets.token_urlsafe(32)
     request.state.csrf=auth.csrf(session_token if user else login_token)
+    requested_language=request.query_params.get('lang')
+    request.state.lang=requested_language if requested_language in {'en','pt'} else request.cookies.get('viyadocsas_lang','en')
+    if request.state.lang not in {'en','pt'}:
+        request.state.lang='en'
     # A stable user-backed workspace is only a storage compatibility key.
     # Authorization always checks owner_id. Never replace the legacy cookie.
     request.state.workspace=hashlib.sha256(('user:'+user['id']).encode()).hexdigest() if user else None
     path=request.url.path
-    public=path in {'/login','/health'} or path.startswith('/static/')
+    public=path in {'/login','/health'} or path.startswith('/static/') or path.startswith('/language/')
     wants_json=path.endswith('/status') or path.startswith('/api/') or 'application/json' in request.headers.get('accept','')
     length=request.headers.get('content-length','0')
     if length.isdigit() and int(length)>config.MAX_UPLOAD_BYTES+55*1024*1024:
@@ -64,7 +68,9 @@ async def browser_context(request,call_next):
     # A no-referrer policy makes Chromium send Origin: null on native form
     # navigations. Preserve the origin for same-site forms; omit it externally.
     response.headers['Referrer-Policy']='same-origin'
-    response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    if request.query_params.get('lang') in {'en','pt'}:
+        response.set_cookie('viyadocsas_lang', request.query_params['lang'], max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
     return response
 
 

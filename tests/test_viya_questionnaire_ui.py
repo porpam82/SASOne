@@ -134,3 +134,16 @@ def test_detail_renders_native_controls_and_hides_evidenced_questions(isolated_d
         # A collected value is displayed read-only and has no answer control.
         if document.xpath('//textarea[@readonly]'):
             assert not document.xpath('//textarea[@readonly][@name]')
+
+
+def test_detail_shows_persisted_gap_questions_as_visible_list(isolated_data):
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/'))
+        response = client.post('/installations', data={'csrf': token, 'name': 'Visible gap questions'},
+                               files={'archive': ('fixture.tgz', package_bytes())})
+        ident = str(response.url).split('/')[-1]
+        wait_ready(client, ident)
+        document = html.fromstring(client.get(f'/installations/{ident}').text)
+        assert document.xpath('//h2[@id="viya-questions-title"]')
+        assert document.xpath('//details[@data-field-group][@open]')

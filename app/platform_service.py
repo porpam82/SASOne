@@ -63,7 +63,8 @@ def extract_installation(job, folder):
             scratch.mkdir(parents=True, exist_ok=True, mode=0o700)
             with ZipFile(path) as archive:
                 members = [info for info in archive.infolist()
-                           if not info.is_dir() and info.filename.lower().endswith(('.tgz', '.tar.gz'))]
+                           if not info.is_dir() and info.filename.lower().endswith(('.tgz', '.tar.gz'))
+                           and '.sanitized.' not in Path(info.filename).name.lower()]
                 if len(members) != 1:
                     raise ValueError('A Viya collection ZIP must contain exactly one TGZ/TAR.GZ collection.')
                 target = scratch / Path(members[0].filename).name

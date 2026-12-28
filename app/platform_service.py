@@ -501,6 +501,11 @@ def _manual_topology(bundle, answers):
 def field_groups(job):
     fields, records = fields_and_records(job)
     groups = {}
+    viya_gap_keys = None
+    if job.get('platform') == 'viya4':
+        persisted = (job.get('extracted') or {}).get('questionnaire_gaps')
+        if isinstance(persisted, list):
+            viya_gap_keys = {str(item.get('key', item)) for item in persisted}
     for field in fields:
         answer = job.get('answers', {}).get(field.key, {})
         if not isinstance(answer, dict):
@@ -509,6 +514,9 @@ def field_groups(job):
         # one observed value is informationally complete and must not be sent
         # back as an editable portal question.  Conflicts remain visible for
         # explicit review, and unanswered fields continue into the form.
+        if (job.get('platform') == 'viya4' and viya_gap_keys is not None
+                and field.key not in viya_gap_keys):
+            continue
         if (job.get('platform') == 'viya4'
                 and records[field.key].get('value')
                 and records[field.key].get('status') not in {'review', 'conflict', 'missing', 'not_found', 'unresolved'}
@@ -586,7 +594,11 @@ def render_installation(job, extracted, target, number, *, source_folder=None, c
         from .workflows import render_report
         if checkpoint:
             checkpoint('docx_rendering')
-        unresolved = render_report(extracted, deepcopy(job['answers']), target, number, job['versions'])
+        logo = None
+        logo_record = job.get('attachments', {}).get('customer_logo')
+        if logo_record and source_folder:
+            logo = contained(source_folder, logo_record['stored'])
+        unresolved = render_report(extracted, deepcopy(job['answers']), target, number, job['versions'], logo=logo)
         return {'unresolved': unresolved, 'extracted': extracted, 'validation': {}, 'artifacts': {}}
     from .platforms.sas94.processing import generate
     source_paths = ([contained(source_folder, row['stored']) for row in source_records(job)]

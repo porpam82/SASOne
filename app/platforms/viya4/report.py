@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from lxml import etree
@@ -78,7 +79,7 @@ def freeze_word_fields(root, settings):
             parent.remove(node)
 
 
-def generate(extracted, answers, target, version=1, history=None, deployment_report=None, deployment_warnings=None):
+def generate(extracted, answers, target, version=1, history=None, deployment_report=None, deployment_warnings=None, logo=None):
     """Fill only classified installation fields; retain the controlled template."""
     from .fields import CLUSTER_KEYS, LDAP_KEYS, URL_KEYS
     resolved = sanitize_value(resolve(extracted, answers))
@@ -102,6 +103,17 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 rec.update(status='missing', note_parts=[{'text': 'No concrete application access URL was supplied.', 'origin': REPORT_NOTE}])
     with ZipFile(TEMPLATE_PATH) as template:
         contents = {i.filename: template.read(i.filename) for i in template.infolist()}
+    if logo:
+        logo_path = Path(logo).resolve(strict=True)
+        logo_bytes = logo_path.read_bytes()
+        if not logo_bytes.startswith(b'\x89PNG\r\n\x1a\n'):
+            raise ValueError('O logótipo normalizado não é PNG.')
+        # The first-page header owns this artwork. Replacing the existing
+        # internal image keeps the approved placement and makes the uploaded
+        # customer logo part of the final DOCX, without external links.
+        contents['word/media/image2.png'] = logo_bytes
+        extracted['customer_logo'] = {'name': logo_path.name, 'sha256': hashlib.sha256(logo_bytes).hexdigest(),
+                                      'size': len(logo_bytes), 'source': 'portal_upload'}
     root = etree.fromstring(contents['word/document.xml'], PARSER)
     body = root.find(W+'body')
     original = list(body)

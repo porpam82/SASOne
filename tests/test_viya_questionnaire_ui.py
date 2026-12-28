@@ -53,6 +53,19 @@ def test_review_value_remains_an_editable_portal_question():
     assert item['record']['status'] == 'review'
 
 
+def test_persisted_processing_gap_list_is_the_portal_question_set():
+    job = _job(facts={
+        'customer.name': {'value': 'Observed Customer', 'status': 'observed'},
+        'identity.provider': {'value': 'LDAP', 'status': 'missing'},
+    })
+    job['extracted']['questionnaire_gaps'] = [
+        {'key': 'identity.provider', 'status': 'missing'},
+    ]
+    groups, _, _ = field_groups(job)
+    keys = {item['field']['key'] for items in groups.values() for item in items}
+    assert keys == {'identity.provider'}
+
+
 def test_iac_owner_is_hidden_until_iac_is_yes():
     groups, _, _ = field_groups(_job(answers={'cluster.infrastructure_as_code': {'value': 'No'}}))
     owner = next(item['field'] for items in groups.values() for item in items

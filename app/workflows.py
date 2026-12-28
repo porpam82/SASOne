@@ -40,11 +40,23 @@ def prepare_deployment(extracted, report=None, data=None, report_name=None, data
     return deployment
 
 
-def render_report(extracted, answers, target, version=1, history=None):
+def render_report(extracted, answers, target, version=1, history=None, logo=None):
     """Render using the prepared deployment, including any retained HTML copy."""
     deployment = extracted['deployment']
-    return generate(extracted, answers, target, version, history,
-                    deployment_report=deployment['text'], deployment_warnings=deployment['warnings'])
+    result = generate(extracted, answers, target, version, history,
+                    deployment_report=deployment['text'], deployment_warnings=deployment['warnings'], logo=logo)
+    resolved = resolve(extracted, answers, fields=FIELDS)
+    if not isinstance(extracted.get('questionnaire_gaps'), list):
+        extracted['questionnaire_gaps'] = [
+            {'key': field.key, 'status': resolved[field.key].get('status', 'missing'),
+             'value': resolved[field.key].get('value', ''),
+             'reason': resolved[field.key].get('note', '')}
+            for field in FIELDS
+            if not resolved[field.key].get('depends_on_unmet')
+            and (resolved[field.key].get('status') in {'missing', 'review', 'conflict', 'not_found', 'unresolved'}
+                 or not resolved[field.key].get('value'))
+        ]
+    return result
 
 
 def sha(path):

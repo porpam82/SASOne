@@ -103,9 +103,26 @@ async def save_upload(upload, path, limit):
 async def optional_logo(form, folder, attachments):
     item = form.get('customer_logo')
     if isinstance(item, UploadFile) and item.filename:
-        stored = 'logo-' + secrets.token_hex(16)
-        size = await save_upload(item, folder/stored, 4 * 1024 * 1024)
-        attachments['customer_logo'] = {'name': filename(item.filename), 'stored': stored, 'size': size}
+        raw = await item.read(4 * 1024 * 1024 + 1)
+        if len(raw) > 4 * 1024 * 1024:
+            raise HTTPException(413, 'O logótipo pode ter, no máximo, 4 MB.')
+        try:
+            from PIL import Image
+            from io import BytesIO
+            image = Image.open(BytesIO(raw))
+            image.verify()
+            image = Image.open(BytesIO(raw)).convert('RGBA')
+            out = BytesIO()
+            image.save(out, format='PNG', optimize=True)
+            raw = out.getvalue()
+        except Exception as exc:
+            raise HTTPException(400, 'O logótipo deve ser uma imagem válida.') from exc
+        stored = 'logo-' + secrets.token_hex(16) + '.png'
+        path = folder / stored
+        path.write_bytes(raw)
+        path.chmod(0o600)
+        attachments['customer_logo'] = {'name': filename(item.filename), 'stored': stored,
+            'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(), 'uploaded_at': db.now()}
 
 
 async def supplementary(form, folder, answers, attachments):
@@ -335,8 +352,7 @@ async def _upload(request):
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
             raise HTTPException(400, 'SAS94 utiliza o editor web; não existe importação Excel nesta interface.')
-        if platform == 'sas94':
-            await optional_logo(form, folder, attachments)
+        await optional_logo(form, folder, attachments)
         db.update_revision(ident, 0, owner_id=request.state.user['id'], answers=answers, attachments=attachments,
                            collections=collections, state='queued', stage='queued')
     except Exception:
@@ -486,6 +502,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         if job['platform'] == 'viya4':
             answers, attachments = await supplementary(form, folder, answers, attachments)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
+            await optional_logo(form, folder, attachments)
         else:
             await optional_logo(form, folder, attachments)
     except HTTPException as exc:

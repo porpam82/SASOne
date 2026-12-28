@@ -8,6 +8,7 @@ from dataclasses import asdict
 import hashlib
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 from .questionnaire import Field
 
@@ -53,8 +54,38 @@ def extract_installation(job, folder):
         from .platforms.viya4.collector import extract_collections
         from .workflows import prepare_deployment, _merge_deployment_facts
         # Earlier Viya collections remain immutable in source/report history.
-        if paths:
-            extracted = extract_collections(paths)
+        expanded = []
+        scratch = (Path(folder) / 'attempts' / (job.get('job_token') or 'viya-zip-input'))
+        for path in paths:
+            if path.suffix.lower() != '.zip':
+                expanded.append(path)
+                continue
+            scratch.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with ZipFile(path) as archive:
+                members = [info for info in archive.infolist()
+                           if not info.is_dir() and info.filename.lower().endswith(('.tgz', '.tar.gz'))]
+                if len(members) != 1:
+                    raise ValueError('A Viya collection ZIP must contain exactly one TGZ/TAR.GZ collection.')
+                target = scratch / Path(members[0].filename).name
+                target.write_bytes(archive.read(members[0]))
+                target.chmod(0o600)
+                expanded.append(target)
+                # The authorised dac-disco ZIP may also carry the paired ARK
+                # report and JSON. Keep them in the same private scratch area
+                # so the normal deployment compiler embeds the original HTML.
+                for suffix in ('.html', '.json'):
+                    candidates = [i for i in archive.infolist()
+                                  if not i.is_dir() and i.filename.lower().endswith(suffix)]
+                    if len(candidates) == 1:
+                        child = scratch / Path(candidates[0].filename).name
+                        child.write_bytes(archive.read(candidates[0]))
+                        child.chmod(0o600)
+                        if suffix == '.html':
+                            zip_report = child
+                        else:
+                            zip_data = child
+        if expanded:
+            extracted = extract_collections(expanded)
         else:
             from .workflows import empty_viya_extraction
             extracted = empty_viya_extraction()
@@ -66,9 +97,13 @@ def extract_installation(job, folder):
             if not path.is_file() or (attachment.get('sha256') and digest(path) != attachment['sha256']):
                 raise ValueError('A integridade de um complemento não corresponde ao registo guardado.')
         report, data = attachments.get('deployment'), attachments.get('deployment_data')
+        if report is None and 'zip_report' in locals():
+            report = {'stored': str(zip_report.relative_to(Path(folder) / 'input')) if zip_report.is_relative_to(Path(folder) / 'input') else str(zip_report), 'name': zip_report.name}
+        if data is None and 'zip_data' in locals():
+            data = {'stored': str(zip_data.relative_to(Path(folder) / 'input')) if zip_data.is_relative_to(Path(folder) / 'input') else str(zip_data), 'name': zip_data.name}
         prepare_deployment(extracted,
-            report=contained(Path(folder) / 'input', report['stored']) if report else None,
-            data=contained(Path(folder) / 'input', data['stored']) if data else None,
+            report=Path(report['stored']) if report and Path(report['stored']).is_absolute() else contained(Path(folder) / 'input', report['stored']) if report else None,
+            data=Path(data['stored']) if data and Path(data['stored']).is_absolute() else contained(Path(folder) / 'input', data['stored']) if data else None,
             report_name=report['name'] if report else None,
             data_name=data['name'] if data else None)
         from .platforms.viya4.web_sources import apply_web_sources

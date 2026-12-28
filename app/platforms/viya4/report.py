@@ -80,6 +80,79 @@ def freeze_word_fields(root, settings):
             parent.remove(node)
 
 
+def _embed_customer_logo(contents, root, logo_bytes):
+    """Place one normalized customer logo in the cover body only."""
+    from io import BytesIO
+    from PIL import Image
+    image = Image.open(BytesIO(logo_bytes)).convert('RGBA')
+    # Normalize raster pixels to the cover frame, then express the resulting
+    # size in EMU for DrawingML (96 dpi, 9,525 EMU per pixel).
+    max_px_w, max_px_h = 216, 75
+    scale = min(max_px_w / image.width, max_px_h / image.height, 1.0)
+    px_width = max(1, round(image.width * scale))
+    px_height = max(1, round(image.height * scale))
+    image = image.resize((px_width, px_height), Image.Resampling.LANCZOS)
+    width, height = px_width * 9525, px_height * 9525
+    out = BytesIO(); image.save(out, format='PNG', optimize=True)
+    normalized = out.getvalue()
+    # Match the final confidentiality raster projection so the package is
+    # byte-stable when validated after assembly.
+    from ...documents.confidentiality import _media
+    normalized = _media(normalized, 'word/media/customer-logo.png')
+    # Remove any previous customer-logo parts and relationships. Template SAS
+    # artwork remains untouched.
+    contents.pop('word/media/customer-logo.png', None)
+    rels = etree.fromstring(contents['word/_rels/document.xml.rels'])
+    for rel in list(rels):
+        target = rel.get('Target', '')
+        if 'customer-logo' in target:
+            rels.remove(rel)
+    rel_id = 'rIdCustomerLogo'
+    etree.SubElement(rels, '{http://schemas.openxmlformats.org/package/2006/relationships}Relationship',
+                     Id=rel_id, Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
+                     Target='media/customer-logo.png')
+    contents['word/_rels/document.xml.rels'] = etree.tostring(rels, xml_declaration=True, encoding='UTF-8', standalone=True)
+    contents['word/media/customer-logo.png'] = normalized
+    # Insert exactly one inline drawing in the cover paragraph containing the
+    # approved logo placeholder. No header, footer, background or extra shape.
+    paragraphs = root.xpath('.//w:p', namespaces=NS)
+    # The cover is a text box nested in the first body paragraph. Select the
+    # paragraph that directly owns the placeholder, rather than its outer
+    # container, so the image is rendered in the reserved cover area.
+    cover = next((p for p in paragraphs
+                  if '[INSERT CUSTOMER NAME OR LOGO]' in ''.join(p.xpath('./w:r/w:t/text()', namespaces=NS))), None)
+    if cover is None:
+        cover = paragraphs[0]
+    for drawing in root.xpath('.//w:drawing[@data-customer-logo="1"] | .//w:drawing[.//a:blip[@r:embed="rIdCustomerLogo"]]', namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'}):
+        drawing.getparent().remove(drawing)
+    run = etree.SubElement(cover, W+'r')
+    drawing = etree.SubElement(run, W+'drawing', {'data-customer-logo': '1'})
+    inline = etree.SubElement(drawing, '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}inline')
+    etree.SubElement(inline, '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent',
+                     cx=str(width), cy=str(height))
+    etree.SubElement(inline, '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}docPr',
+                     id='9001', name='Customer logo')
+    graphic = etree.SubElement(inline, '{http://schemas.openxmlformats.org/drawingml/2006/main}graphic')
+    data = etree.SubElement(graphic, '{http://schemas.openxmlformats.org/drawingml/2006/main}graphicData',
+                            uri='http://schemas.openxmlformats.org/drawingml/2006/picture')
+    pic = etree.SubElement(data, '{http://schemas.openxmlformats.org/drawingml/2006/picture}pic')
+    nv = etree.SubElement(pic, '{http://schemas.openxmlformats.org/drawingml/2006/picture}nvPicPr')
+    etree.SubElement(nv, '{http://schemas.openxmlformats.org/drawingml/2006/picture}cNvPr', id='9002', name='Customer logo')
+    etree.SubElement(nv, '{http://schemas.openxmlformats.org/drawingml/2006/picture}cNvPicPr')
+    blip_fill = etree.SubElement(pic, '{http://schemas.openxmlformats.org/drawingml/2006/picture}blipFill')
+    etree.SubElement(blip_fill, '{http://schemas.openxmlformats.org/drawingml/2006/main}blip',
+                     {'{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed': rel_id})
+    stretch = etree.SubElement(blip_fill, '{http://schemas.openxmlformats.org/drawingml/2006/main}stretch')
+    etree.SubElement(stretch, '{http://schemas.openxmlformats.org/drawingml/2006/main}fillRect')
+    shape = etree.SubElement(pic, '{http://schemas.openxmlformats.org/drawingml/2006/picture}spPr')
+    xfrm = etree.SubElement(shape, '{http://schemas.openxmlformats.org/drawingml/2006/main}xfrm')
+    etree.SubElement(xfrm, '{http://schemas.openxmlformats.org/drawingml/2006/main}off', x='0', y='0')
+    etree.SubElement(xfrm, '{http://schemas.openxmlformats.org/drawingml/2006/main}ext', cx=str(width), cy=str(height))
+    geom = etree.SubElement(shape, '{http://schemas.openxmlformats.org/drawingml/2006/main}prstGeom', prst='rect')
+    etree.SubElement(geom, '{http://schemas.openxmlformats.org/drawingml/2006/main}avLst')
+    return normalized
+
+
 def generate(extracted, answers, target, version=1, history=None, deployment_report=None, deployment_warnings=None, logo=None):
     """Fill only classified installation fields; retain the controlled template."""
     from .fields import CLUSTER_KEYS, LDAP_KEYS, URL_KEYS
@@ -104,18 +177,20 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 rec.update(status='missing', note_parts=[{'text': 'No concrete application access URL was supplied.', 'origin': REPORT_NOTE}])
     with ZipFile(TEMPLATE_PATH) as template:
         contents = {i.filename: template.read(i.filename) for i in template.infolist()}
+    logo_bytes = None
+    logo_meta = None
     if logo:
         logo_path = Path(logo).resolve(strict=True)
         logo_bytes = logo_path.read_bytes()
         if not logo_bytes.startswith(b'\x89PNG\r\n\x1a\n'):
             raise ValueError('O logótipo normalizado não é PNG.')
-        # The first-page header owns this artwork. Replacing the existing
-        # internal image keeps the approved placement and makes the uploaded
-        # customer logo part of the final DOCX, without external links.
-        contents['word/media/image2.png'] = logo_bytes
-        extracted['customer_logo'] = {'name': logo_path.name, 'sha256': hashlib.sha256(logo_bytes).hexdigest(),
-                                      'size': len(logo_bytes), 'source': 'portal_upload'}
+        logo_meta = {'name': logo_path.name, 'sha256': hashlib.sha256(logo_bytes).hexdigest(),
+                     'size': len(logo_bytes), 'source': 'portal_upload'}
     root = etree.fromstring(contents['word/document.xml'], PARSER)
+    if logo_bytes:
+        logo_meta['rendered_sha256'] = hashlib.sha256(_embed_customer_logo(contents, root, logo_bytes)).hexdigest()
+        logo_meta['rendered_size'] = len(contents['word/media/customer-logo.png'])
+        extracted['customer_logo'] = logo_meta
     body = root.find(W+'body')
     original = list(body)
     tables = body.findall(W+'tbl')
@@ -731,11 +806,16 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # preserving its visible content. Keep the source hash above and record
     # the exact bytes that are actually written to the report for the final
     # package validation.
-    if extracted.get('customer_logo') and 'word/media/image2.png' in contents:
-        rendered_logo = contents['word/media/image2.png']
+    if extracted.get('customer_logo') and 'word/media/customer-logo.png' in contents:
+        rendered_logo = contents['word/media/customer-logo.png']
         extracted['customer_logo']['rendered_sha256'] = hashlib.sha256(rendered_logo).hexdigest()
         extracted['customer_logo']['rendered_size'] = len(rendered_logo)
     safe_root = etree.fromstring(contents['word/document.xml'], PARSER)
+    # The confidentiality projection may remove opaque drawing metadata. Add
+    # the dedicated cover image back after that projection, using only the
+    # allowlisted internal relationship and raster part.
+    if logo_bytes:
+        _embed_customer_logo(contents, safe_root, logo_bytes)
     extracted['content_provenance'] = collect_provenance(safe_root)
     contents['word/document.xml'] = etree.tostring(safe_root, xml_declaration=True, encoding='UTF-8', standalone=True)
     validate_docx_confidentiality(contents)

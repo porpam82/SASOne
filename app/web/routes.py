@@ -409,7 +409,9 @@ async def _upload(request):
                     except ValueError as exc:
                         raise HTTPException(400, str(exc)) from exc
                     answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
-            for key, value in _tabular_answers(form).items():
+            if 'cluster.availability_zone_scope' not in answers:
+                answers['cluster.availability_zone_scope'] = {'value': '0', 'source': 'Portal default'}
+            for key, value in _tabular_answers(form).items() :
                 answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             answers, attachments = await supplementary(form, folder, answers, attachments)
             from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS

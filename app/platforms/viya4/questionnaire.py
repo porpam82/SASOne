@@ -1,5 +1,8 @@
 """Viya field policy and compatibility for the incremental Excel format."""
 from .fields import QUESTIONNAIRE_FIELDS, BY_KEY, ENGLISH, CHOICES, PORTAL_EXCLUDED_KEYS
+
+def _is_yes(value):
+    return str(value).strip().casefold() in {'yes', 'sim', 'true', '1'}
 from .template_fields import personnel_template
 from ...questionnaire import QuestionnaireSchema, WorkbookAnswers
 from ...questionnaire import merge_answers as _merge_answers
@@ -46,18 +49,28 @@ def needs_information(key, answers, resolved):
         dependency_answer = answers.get(dependency, {})
         dependency_value = dependency_answer.get('value', '') if isinstance(dependency_answer, dict) else dependency_answer
         dependency_value = dependency_value or dependency_record.get('value', '')
-        if str(dependency_value).strip().casefold() != expected.casefold():
+        matches = _is_yes(dependency_value) if expected.casefold() == 'yes' else str(dependency_value).strip().casefold() == expected.casefold()
+        if not matches:
             return False
     return xlsx.needs_information(key, answers, resolved, schema=SCHEMA)
 
 
 def visible_fields(answers, resolved):
-    return tuple(field for field in QUESTIONNAIRE_FIELDS
-                 if not field.depends_on or needs_information(field.key, answers, resolved)
-                 or (field.depends_on[0] in answers and
-                     str((answers[field.depends_on[0]].get('value', '') if isinstance(answers[field.depends_on[0]], dict)
-                          else answers[field.depends_on[0]])).strip().casefold() == field.depends_on[1].casefold()))
-
+    visible = []
+    for field in QUESTIONNAIRE_FIELDS:
+        if not field.depends_on:
+            visible.append(field)
+            continue
+        dependency, expected = field.depends_on
+        # A collected value controls dependent-question visibility. Manual
+        # answers are considered only when the dependency has no evidence.
+        record = resolved.get(dependency, {})
+        if not (isinstance(record, dict) and str(record.get('value', '')).strip()):
+            record = answers.get(dependency, {})
+        value = record.get('value', '') if isinstance(record, dict) else record
+        if expected.casefold() == 'yes' and _is_yes(value):
+            visible.append(field)
+    return tuple(visible)
 
 def export_workbook(answers=None, resolved=None):
     return xlsx.export_workbook(answers, resolved, schema=SCHEMA, personnel_template=personnel_template)

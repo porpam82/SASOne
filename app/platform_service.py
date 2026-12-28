@@ -540,10 +540,16 @@ def field_groups(job):
         if (job.get('platform') == 'viya4' and viya_gap_keys is not None
                 and field.key not in viya_gap_keys and field.key not in job.get('answers', {})):
             continue
+        # Availability zone has an explicit portal default of zero. Keep the
+        # control visible so the user can confirm or change that default.
+        portal_zero_default = (field.key == 'cluster.availability_zone_scope'
+                               and records[field.key].get('value') == '0'
+                               and records[field.key].get('source') == 'Portal default')
         if (job.get('platform') == 'viya4'
                 and records[field.key].get('value')
                 and records[field.key].get('status') not in {'review', 'conflict', 'missing', 'not_found', 'unresolved'}
-                and not records[field.key].get('alternatives')):
+                and not records[field.key].get('alternatives')
+                and not portal_zero_default):
             continue
         descriptor = asdict(field)
         if job.get('platform') == 'viya4':
@@ -566,9 +572,9 @@ def field_groups(job):
             if field.depends_on:
                 dependency, expected = field.depends_on
                 dep_answer = job.get('answers', {}).get(dependency, {})
-                dep_value = dep_answer.get('value', '') if isinstance(dep_answer, dict) else dep_answer
-                dep_value = dep_value or records.get(dependency, {}).get('value', '')
-                descriptor['depends_visible'] = str(dep_value).strip().casefold() == expected.casefold()
+                observed_dependency = records.get(dependency, {}).get('value', '')
+                dep_value = observed_dependency or (dep_answer.get('value', '') if isinstance(dep_answer, dict) else dep_answer)
+                descriptor['depends_visible'] = ((str(dep_value).strip().casefold() in {'yes','sim','true','1'}) if expected.casefold() == 'yes' else str(dep_value).strip().casefold() == expected.casefold())
             else:
                 descriptor['depends_visible'] = True
             if field.key == 'cluster.infrastructure_as_code':
@@ -587,7 +593,7 @@ def field_groups(job):
                                       and not str(answer.get('value') or '').strip())
         descriptor['readonly'] = ((job.get('platform') == 'viya4' and bool(records[field.key].get('value')) and
                                    records[field.key].get('status') not in {'review', 'conflict', 'missing', 'not_found', 'unresolved'} and
-                                   not records[field.key].get('alternatives'))
+                                   not records[field.key].get('alternatives') and not portal_zero_default)
                                   or source_controlled(job.get('platform','viya4'), field.key)
                                   or records[field.key].get('editable') is False
                                   or records[field.key].get('method') == 'template_standard')

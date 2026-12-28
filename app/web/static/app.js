@@ -179,7 +179,9 @@ $$('[data-depends-key]').forEach(control => {
   const current = () => dependency?.value ?? dependency?.dataset.fieldValue ?? '';
   const update = () => {
     if (!question) return;
-    const visible = current().trim().toLowerCase() === control.dataset.dependsValue.trim().toLowerCase();
+    const actual = current().trim().toLowerCase();
+    const expected = control.dataset.dependsValue.trim().toLowerCase();
+    const visible = expected === 'yes' ? ['yes', 'sim', 'true', '1'].includes(actual) : actual === expected;
     question.hidden = !visible;
     $$('input, select, textarea', question).forEach(item => { item.disabled = !visible; });
   };

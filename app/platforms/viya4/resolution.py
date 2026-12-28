@@ -22,12 +22,18 @@ def resolve(extracted, answers, *, fields=FIELDS):
             dependency_answer = answers.get(dependency, {})
             dependency_value = (dependency_answer.get('value', '') if isinstance(dependency_answer, dict)
                                 else dependency_answer) or dependency_record.get('value', '')
-            if str(dependency_value).strip().casefold() != expected.casefold():
+            normalized_dependency = str(dependency_value).strip().casefold()
+            matches = (normalized_dependency in {'yes', 'sim', 'true', '1'}
+                       if expected.casefold() == 'yes' else normalized_dependency == expected.casefold())
+            if not matches:
                 result[field.key] = {'value': '', 'source': '', 'status': 'optional',
                                      'note': '', 'note_parts': [], 'content_origin': SOURCE,
                                      'depends_on_unmet': True}
                 continue
         raw = redact(supplied.get('value', '')).strip()
+        if field.key == 'cluster.availability_zone_scope' and not observed and not raw:
+            raw = '0'
+            supplied = {'value': '0', 'source': 'Portal default'}
         historical = redact(supplied.get('original_response', raw))
         equivalent = translations.get(historical.strip().casefold(), historical).casefold() == raw.casefold()
         original = historical if equivalent else raw

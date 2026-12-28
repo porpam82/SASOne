@@ -36,7 +36,10 @@ def validate_report(path, extracted):
         expected_static = validate_documentation_links(result, before, after, extracted['documentation_links'])
         for name in source.namelist():
             if name.startswith(('word/header', 'word/footer', 'word/media/')):
-                if name == 'word/media/image2.png' and extracted.get('customer_logo'):
+                # The customer upload is a dedicated cover-only part. The
+                # template image2.png is approved SAS artwork in headers and
+                # footers and must remain byte-identical.
+                if name == 'word/media/customer-logo.png' and extracted.get('customer_logo'):
                     logo = extracted['customer_logo']
                     actual = result.read(name)
                     expected = logo.get('rendered_sha256') or logo.get('sha256')
@@ -45,6 +48,19 @@ def validate_report(path, extracted):
                         assert len(actual) == logo['rendered_size'], 'Customer logo size mismatch.'
                     continue
                 assert source.read(name) == result.read(name), f'Changed static package part: {name}'
+        if extracted.get('customer_logo'):
+            assert 'word/media/customer-logo.png' in result.namelist(), 'Missing dedicated customer logo part.'
+            logo = extracted['customer_logo']
+            actual = result.read('word/media/customer-logo.png')
+            expected = logo.get('rendered_sha256') or logo.get('sha256')
+            assert hashlib.sha256(actual).hexdigest() == expected, 'Customer logo hash mismatch.'
+            document = etree.fromstring(result.read('word/document.xml'))
+            assert len(document.xpath('.//w:drawing[.//a:blip[@r:embed="rIdCustomerLogo"]]', namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'})) == 1, 'Customer logo must occur once in the document body.'
+            for name in result.namelist():
+                if name.startswith(('word/header', 'word/footer')) and name.endswith('.xml'):
+                    assert b'customer-logo' not in result.read(name), 'Customer logo leaked into header or footer.'
+                if name.startswith('word/_rels/') and name.endswith('.rels'):
+                    assert result.read(name).count(b'customer-logo.png') == (1 if name == 'word/_rels/document.xml.rels' else 0), 'Unexpected customer logo relationship.'
         a, b = template_tables(before), template_tables(after)
         dynamic_urls_removed = len(b) == 14
         assert len(a) == 15 and len(b) >= 14, 'Changed table structure.'

@@ -51,6 +51,19 @@ The following remain outside Git and publication outputs.
 The approved report template may contain generic documentary references to
 file extensions. These references do not represent retained files or secrets.
 
+## Official documentation catalogue confirmation
+
+On 2026-12-28, the official SAS collection APIs confirmed that Viya `2026.09`
+is LTS for both documentation collections. The official identifier is `v_080`
+for both collections.
+
+- `sasadmincdc` uses `https://go.documentation.sas.com/doc/en/sasadmincdc/v_080/`.
+- `itopscdc` uses `https://go.documentation.sas.com/doc/en/itopscdc/v_080/`.
+
+The catalogue records `lts: true` for both entries. The API response hashes are
+stored in the catalogue `source_sha256` fields. The identifier was read from
+the official API and was not derived from a date.
+
 ## Operating boundaries
 
 The deployment package cannot replace ARK runtime namespace evidence. Declared

@@ -1,14 +1,14 @@
 {
-  "retrieved_at": "2026-09-18T11:46:56.763547+00:00",
+  "retrieved_at": "2026-12-28T00:19:29.972Z",
   "collections": {
     "sasadmincdc": {
       "source": "https://go.documentation.sas.com/api/collections/sasadmincdc/versions?locale=en",
-      "source_sha256": "59761ef6a61410671b9450cf523509bff5f2cb10cd5cdff9cda56e8a51d7bf8b",
+      "source_sha256": "0278c9119a63762661d535af87ca5b0fbfc95d9d61879080e8dfb1d06855458f",
       "versions": [
         {
           "version": "v_080",
           "softwareVersion": "2026.09",
-          "lts": false,
+          "lts": true,
           "versionGroup": "Viya4"
         },
         {
@@ -453,12 +453,12 @@
     },
     "itopscdc": {
       "source": "https://go.documentation.sas.com/api/collections/itopscdc/versions?locale=en",
-      "source_sha256": "b8d463d06c723ebdd4f3285b34db1a0832145688c40c1c2582d92350b3d6cc65",
+      "source_sha256": "39e26943c8d922bf73eb1d59c93703c7858b353290cdd42b1fd9fb83c4ec8222",
       "versions": [
         {
           "version": "v_080",
           "softwareVersion": "2026.09",
-          "lts": false,
+          "lts": true,
           "versionGroup": "Viya4"
         },
         {

@@ -35,6 +35,23 @@ def test_viy4_report_generation_accepts_uploaded_logo(package, tmp_path):
     assert output.is_file()
 
 
+def test_viy4_report_generation_accepts_confidentiality_reencoded_logo(package, tmp_path):
+    """The final-media hash must be checked after confidentiality processing."""
+    from PIL import Image, PngImagePlugin
+
+    logo = tmp_path / 'uploaded-logo.png'
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text('source-note', 'synthetic upload metadata')
+    Image.new('RGBA', (23, 17), (31, 97, 173, 255)).save(logo, format='PNG', pnginfo=metadata)
+    extracted = extract(package())
+    extracted['deployment'] = compile_deployment(extracted)
+    output = tmp_path / 'report-reencoded-logo.docx'
+    generate(extracted, {}, output, logo=logo)
+    assert output.is_file()
+    assert extracted['customer_logo']['rendered_sha256']
+    assert extracted['customer_logo']['rendered_size'] > 0
+
+
 def runtime_bundle(package, *, order='ORDER1', namespace='viya-runtime', extra=None):
     from app.platforms.viya4.collector import extract
     result = extract(package(namespace=namespace, extra=extra))

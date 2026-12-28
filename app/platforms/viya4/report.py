@@ -715,6 +715,14 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     contents['word/document.xml'] = etree.tostring(root, xml_declaration=True, encoding='UTF-8', standalone=True)
     contents['word/settings.xml'] = etree.tostring(settings, xml_declaration=True, encoding='UTF-8', standalone=True)
     extracted['confidentiality'] = sanitize_docx(contents, source_records=[*extracted.get('source_records', []), *artifacts])
+    # Confidentiality validation may re-encode uploaded raster artwork while
+    # preserving its visible content. Keep the source hash above and record
+    # the exact bytes that are actually written to the report for the final
+    # package validation.
+    if extracted.get('customer_logo') and 'word/media/image2.png' in contents:
+        rendered_logo = contents['word/media/image2.png']
+        extracted['customer_logo']['rendered_sha256'] = hashlib.sha256(rendered_logo).hexdigest()
+        extracted['customer_logo']['rendered_size'] = len(rendered_logo)
     safe_root = etree.fromstring(contents['word/document.xml'], PARSER)
     extracted['content_provenance'] = collect_provenance(safe_root)
     contents['word/document.xml'] = etree.tostring(safe_root, xml_declaration=True, encoding='UTF-8', standalone=True)

@@ -39,7 +39,10 @@ def validate_report(path, extracted):
                 if name == 'word/media/image2.png' and extracted.get('customer_logo'):
                     logo = extracted['customer_logo']
                     actual = result.read(name)
-                    assert hashlib.sha256(actual).hexdigest() == logo.get('sha256'), 'Customer logo hash mismatch.'
+                    expected = logo.get('rendered_sha256') or logo.get('sha256')
+                    assert hashlib.sha256(actual).hexdigest() == expected, 'Customer logo hash mismatch.'
+                    if logo.get('rendered_size') is not None:
+                        assert len(actual) == logo['rendered_size'], 'Customer logo size mismatch.'
                     continue
                 assert source.read(name) == result.read(name), f'Changed static package part: {name}'
         a, b = template_tables(before), template_tables(after)

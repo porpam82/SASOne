@@ -1,5 +1,6 @@
 """Validate the controlled template contract and delivered artifact references."""
 import re
+import hashlib
 from collections import defaultdict
 from zipfile import ZipFile
 
@@ -35,6 +36,11 @@ def validate_report(path, extracted):
         expected_static = validate_documentation_links(result, before, after, extracted['documentation_links'])
         for name in source.namelist():
             if name.startswith(('word/header', 'word/footer', 'word/media/')):
+                if name == 'word/media/image2.png' and extracted.get('customer_logo'):
+                    logo = extracted['customer_logo']
+                    actual = result.read(name)
+                    assert hashlib.sha256(actual).hexdigest() == logo.get('sha256'), 'Customer logo hash mismatch.'
+                    continue
                 assert source.read(name) == result.read(name), f'Changed static package part: {name}'
         a, b = template_tables(before), template_tables(after)
         dynamic_urls_removed = len(b) == 14

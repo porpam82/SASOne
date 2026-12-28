@@ -18,7 +18,7 @@ from openpyxl import load_workbook
 
 from .platforms.viya4.collector import extract, resolve
 from .platforms.viya4.deployment import compile_deployment
-from .platforms.viya4.fields import FIELDS, CHOICES
+from .platforms.viya4.fields import FIELDS, CHOICES, PORTAL_EXCLUDED_KEYS
 from .platforms.viya4.report import generate
 from .platforms.viya4.source_facts import (license_facts, inspect_projects, audit_all_url_sources,
     inspect_deployment_package)
@@ -91,6 +91,8 @@ def read_answers(path, extracted):
         answers = import_workbook(raw)
         for record in answers.values():
             record['source'] = path.name + ' / technician response'
+        for key in list(answers):
+            if key in PORTAL_EXCLUDED_KEYS: del answers[key]
         return answers, source, raw
     if path.suffix.lower() != '.json':
         raise WorkflowUsageError('Answers must use JSON or an existing XLSX questionnaire.')
@@ -127,6 +129,8 @@ def read_answers(path, extracted):
         answers[key] = dict(record)
         if 'value' in record:
             answers[key].setdefault('source', path.name + ' / technician response')
+    for key in list(answers):
+        if key in PORTAL_EXCLUDED_KEYS: del answers[key]
     return answers, source, raw
 
 

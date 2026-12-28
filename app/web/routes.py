@@ -25,10 +25,8 @@ BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
 NEW_VIYA_REQUIRED_KEYS = (
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
-    'deployment.application_exposure', 'deployment.sas_util', 'identity.provider',
-    'identity.authentication_methods', 'deployment.kubernetes_deployment_account',
-    'deployment.server', 'deployment.sas_work', 'deployment.cas_disk_cache',
-    'security.ingress_tls_certificate', 'urls.opensearch_dashboards', 'urls.grafana',
+    'deployment.application_exposure', 'deployment.sas_util',
+    'deployment.kubernetes_deployment_account', 'deployment.server',
 )
 NEW_VIYA_OPTIONAL_KEYS = (
     'document.author', 'document.distribution', 'engagement.customer_personnel',
@@ -310,6 +308,7 @@ def new_installation(request: Request):
         if key == 'cluster.availability_zone_scope': item['input_type'] = 'number'
         if key in {'engagement.start_date', 'engagement.end_date'}: item['input_type'] = 'date'
         if key.startswith('urls.'): item['input_type'] = 'url'
+        if key == 'cluster.availability_zone_scope': item['value'] = '0'
         viya_questions.append(item)
     return render(request, 'new.html', max_upload=config.MAX_UPLOAD_BYTES//1024//1024,
                   viya_questions=viya_questions)
@@ -413,6 +412,9 @@ async def _upload(request):
             for key, value in _tabular_answers(form).items():
                 answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             answers, attachments = await supplementary(form, folder, answers, attachments)
+            from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+            for key in PORTAL_EXCLUDED_KEYS:
+                answers.pop(key, None)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
             raise HTTPException(400, 'SAS94 utiliza o editor web; não existe importação Excel nesta interface.')
@@ -495,8 +497,17 @@ async def _edit_locked(request, ident, generate, append_schema=None):
     if revision != job['revision'] or job['state'] in BUSY:
         return _detail(request, job, submitted=submitted, conflict=True)
     answers = deepcopy(job['answers'])
+    if job['platform'] == 'viya4':
+        from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+        for key in PORTAL_EXCLUDED_KEYS:
+            answers.pop(key, None)
     fields, records = fields_and_records(job)
     tabular = _tabular_answers(form) if job['platform'] == 'viya4' else {}
+    if job['platform'] == 'viya4':
+        from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+        submitted_excluded = {key for key in PORTAL_EXCLUDED_KEYS if key in form or 'note:' + key in form or 'clear:' + key in form}
+        if submitted_excluded:
+            return _detail(request, job, submitted=submitted, validation_error='Este campo é preenchido exclusivamente pela recolha e não aceita resposta manual.')
     for field in fields:
         key = field.key
         if key not in form and key not in tabular and 'note:'+key not in form and 'clear:'+key not in form:
@@ -571,6 +582,9 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         attachments = deepcopy(job['attachments'])
         if job['platform'] == 'viya4':
             answers, attachments = await supplementary(form, folder, answers, attachments)
+            from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+            for key in PORTAL_EXCLUDED_KEYS:
+                answers.pop(key, None)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
             await optional_logo(form, folder, attachments)
         else:

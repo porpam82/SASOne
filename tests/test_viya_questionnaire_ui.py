@@ -15,10 +15,8 @@ from .support import authenticate, csrf, package_bytes, wait_ready
 NEW_REQUIRED = {
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
-    'deployment.application_exposure', 'deployment.sas_util', 'identity.provider',
-    'identity.authentication_methods', 'deployment.kubernetes_deployment_account',
-    'deployment.server', 'deployment.sas_work', 'deployment.cas_disk_cache',
-    'security.ingress_tls_certificate', 'urls.opensearch_dashboards', 'urls.grafana',
+    'deployment.application_exposure', 'deployment.sas_util',
+    'deployment.kubernetes_deployment_account', 'deployment.server',
 }
 NEW_OPTIONAL = {
     'document.author', 'document.distribution', 'engagement.customer_personnel',
@@ -39,7 +37,7 @@ def test_new_installation_shows_viya_questions_before_upload(isolated_data):
         assert not upload_form.xpath('.//button[@type="submit" and not(@disabled)]')
         assert upload_form.xpath('.//button[@type="submit" and @disabled]')
         assert section.xpath('.//input[@type="date"]')
-        assert section.xpath('.//input[@type="url"]')
+        assert not section.xpath('.//input[@type="url"]')
         assert section.xpath('.//select')
         assert section.xpath('.//input[@type="number"]')
         assert document.xpath('//input[@name="customer_logo" and @type="file"]')
@@ -147,10 +145,8 @@ def test_review_value_remains_an_editable_portal_question():
     groups, _, _ = field_groups(_job(facts={
         'identity.provider': {'value': 'LDAP', 'status': 'review', 'source': 'runtime and package'},
     }))
-    item = next(item for items in groups.values() for item in items
-                if item['field']['key'] == 'identity.provider')
-    assert item['field']['readonly'] is False
-    assert item['record']['status'] == 'review'
+    assert not any(item['field']['key'] == 'identity.provider'
+                   for items in groups.values() for item in items)
 
 
 def test_persisted_processing_gap_list_is_the_portal_question_set():
@@ -163,7 +159,7 @@ def test_persisted_processing_gap_list_is_the_portal_question_set():
     ]
     groups, _, _ = field_groups(job)
     keys = {item['field']['key'] for items in groups.values() for item in items}
-    assert keys == {'identity.provider'}
+    assert keys == set()
 
 
 def test_iac_owner_is_hidden_until_iac_is_yes():
@@ -247,3 +243,19 @@ def test_detail_shows_persisted_gap_questions_as_visible_list(isolated_data):
         document = html.fromstring(client.get(f'/installations/{ident}').text)
         assert document.xpath('//h2[@id="viya-questions-title"]')
         assert document.xpath('//details[@data-field-group][@open]')
+
+def test_source_only_viya_fields_are_absent_and_rejected():
+    from app.platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+    groups, _, _ = field_groups(_job())
+    keys = {item['field']['key'] for items in groups.values() for item in items}
+    assert not (keys & PORTAL_EXCLUDED_KEYS)
+    for key in PORTAL_EXCLUDED_KEYS:
+        with pytest.raises(ValueError):
+            validate_web_answer('viya4', key, 'manual value', '')
+
+
+def test_source_only_answers_are_ignored_by_resolver():
+    from app.platforms.viya4.collector import resolve
+    facts = {'identity.provider': {'value': 'LDAP', 'status': 'observed', 'source': 'collection'}}
+    resolved = resolve({'facts': facts}, {'identity.provider': {'value': 'SCIM'}})
+    assert resolved['identity.provider']['value'] == 'LDAP'

@@ -34,8 +34,9 @@ def test_requested_suggestions_accept_custom_answers_and_numeric_zones(package):
     wb = load_workbook(BytesIO(export_workbook()))
     sheet = wb['Configuration']
     rows = {r[3].value: r for r in sheet.iter_rows(min_row=2)}
+    excluded = {'identity.provider', 'identity.authentication_methods', 'security.ingress_tls_certificate'}
     for key, options in expected.items():
-        if key == 'cluster.infrastructure_as_code_owner':
+        if key == 'cluster.infrastructure_as_code_owner' or key in excluded:
             assert key not in rows
             continue
         cell = rows[key][1]
@@ -52,6 +53,9 @@ def test_requested_suggestions_accept_custom_answers_and_numeric_zones(package):
     answers = import_workbook(saved(wb))
     resolved = resolve(extract(package()), answers)
     for key in expected:
+        if key in excluded:
+            assert key not in answers
+            continue
         if key in answers:
             assert answers[key]['value'] == 'Custom ' + key
             assert not any('controlled-choice' in n['text'] for n in resolved[key]['note_parts'])

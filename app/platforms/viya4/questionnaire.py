@@ -1,5 +1,5 @@
 """Viya field policy and compatibility for the incremental Excel format."""
-from .fields import FIELDS, BY_KEY, ENGLISH, CHOICES
+from .fields import QUESTIONNAIRE_FIELDS, BY_KEY, ENGLISH, CHOICES, PORTAL_EXCLUDED_KEYS
 from .template_fields import personnel_template
 from ...questionnaire import QuestionnaireSchema, WorkbookAnswers
 from ...questionnaire import merge_answers as _merge_answers
@@ -17,7 +17,7 @@ TABLE_FIELDS = {'engagement.customer_personnel','engagement.sas_personnel','enga
 MISSING_FORMAT = 'viya-missing-fields-v1'
 
 SCHEMA = QuestionnaireSchema(
-    fields=FIELDS,
+    fields=QUESTIONNAIRE_FIELDS,
     labels=ENGLISH,
     choices=CHOICES,
     sheets=SHEETS,
@@ -52,7 +52,7 @@ def needs_information(key, answers, resolved):
 
 
 def visible_fields(answers, resolved):
-    return tuple(field for field in FIELDS
+    return tuple(field for field in QUESTIONNAIRE_FIELDS
                  if not field.depends_on or needs_information(field.key, answers, resolved)
                  or (field.depends_on[0] in answers and
                      str((answers[field.depends_on[0]].get('value', '') if isinstance(answers[field.depends_on[0]], dict)
@@ -68,4 +68,8 @@ def import_workbook(data):
 
 
 def merge_answers(existing, incoming):
-    return _merge_answers(existing, incoming, table_fields=SCHEMA.table_fields)
+    merged = _merge_answers(existing, incoming, table_fields=SCHEMA.table_fields)
+    for key in list(merged):
+        if key in PORTAL_EXCLUDED_KEYS:
+            del merged[key]
+    return merged

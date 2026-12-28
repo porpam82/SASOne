@@ -1,5 +1,5 @@
 """Resolve Viya source fields and technician answers using existing field rules."""
-from .fields import FIELDS
+from .fields import FIELDS, PORTAL_EXCLUDED_KEYS
 from ...redaction import redact
 from ...provenance import SOURCE, TECHNICIAN, VALIDATION, GENERATED, origin
 
@@ -13,7 +13,7 @@ def resolve(extracted, answers, *, fields=FIELDS):
         observed = (extracted or {}).get('facts', {}).get(field.key)
         if observed:
             observed = {**observed, 'content_origin': origin(observed.get('content_origin'))}
-        supplied = answers.get(field.key, {})
+        supplied = {} if field.key in PORTAL_EXCLUDED_KEYS else answers.get(field.key, {})
         if isinstance(supplied, str):
             supplied = {'value': supplied}
         if field.depends_on:

@@ -453,6 +453,9 @@ def fields_and_records(job):
 def validate_web_answer(platform, key, value, note, bundle=None):
     import re
     if platform == 'viya4':
+        from .platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
+        if key in PORTAL_EXCLUDED_KEYS:
+            raise ValueError('Este campo é preenchido exclusivamente pela recolha e não aceita resposta manual.')
         from urllib.parse import urlparse
         from datetime import date, datetime
         from .platforms.viya4.fields import BY_KEY, CHOICES
@@ -523,7 +526,10 @@ def field_groups(job):
         persisted = (job.get('extracted') or {}).get('questionnaire_gaps')
         if isinstance(persisted, list):
             viya_gap_keys = {str(item.get('key', item)) for item in persisted}
+    from .platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
     for field in fields:
+        if job.get('platform') == 'viya4' and field.key in PORTAL_EXCLUDED_KEYS:
+            continue
         answer = job.get('answers', {}).get(field.key, {})
         if not isinstance(answer, dict):
             answer = {'value': answer}

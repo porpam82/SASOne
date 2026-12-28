@@ -30,7 +30,7 @@ const platform = $('[data-platform]');
 if (platform) {
   const update = () => {
     const sas94 = platform.value === 'sas94';
-    [['[data-sas94]', sas94], ['[data-viya]', !sas94]].forEach(([selector, visible]) => $$(selector).forEach(group => {
+    [['[data-sas94]', sas94], ['[data-viya]', !sas94], ['[data-viya-questionnaire]', !sas94]].forEach(([selector, visible]) => $$(selector).forEach(group => {
       group.hidden = !visible;
       $$('input, select, textarea', group).forEach(control => { control.disabled = !visible; });
     }));
@@ -100,9 +100,13 @@ $$('[data-dirty-form]').forEach(form => {
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 
 const upload = $('[data-upload-form]');
-if (upload) upload.addEventListener('submit', event => {
+if (upload) {
+  const uploadButton = $('button[type=submit]', upload), archiveInput = upload.querySelector('input[name="archive"]');
+  const updateUploadButton = () => { if (uploadButton && archiveInput) uploadButton.disabled = archiveInput.files.length === 0; };
+  archiveInput?.addEventListener('change', updateUploadButton); archiveInput?.addEventListener('input', updateUploadButton); updateUploadButton();
+  upload.addEventListener('submit', event => {
   event.preventDefault();
-  const button = $('button[type=submit]', upload), error = $('[data-form-error]', upload), progress = $('[data-upload-progress]', upload);
+  const button = uploadButton, error = $('[data-form-error]', upload), progress = $('[data-upload-progress]', upload);
   error.hidden = true; progress.hidden = false; button.disabled = true;
   const request = new XMLHttpRequest(); request.open('POST', upload.action);
   request.upload.addEventListener('progress', event => {
@@ -119,7 +123,8 @@ if (upload) upload.addEventListener('submit', event => {
   };
   request.onerror = () => fail('A ligação foi interrompida. Consulte as instalações para confirmar se o envio foi recebido antes de repetir.');
   request.send(new FormData(upload));
-});
+  });
+}
 
 // ARIA tabs with the complete keyboard contract, and readable no-JS panels.
 $$('[role=tablist]').forEach(list => {

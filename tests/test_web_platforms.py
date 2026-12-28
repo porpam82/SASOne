@@ -197,7 +197,7 @@ def test_collector_download_is_complete_authenticated_and_matches_checksum(isola
         assert {'collect_sas94.sh','collect_sas94.py','Collect-SAS94.ps1','sas94_json.awk','README.md'}<=names
 
 
-def test_new_form_only_asks_for_name_platform_and_archives(isolated_data, tmp_path, monkeypatch):
+def test_new_form_shows_initial_viya_questions_and_keeps_sas94_upload(isolated_data, tmp_path, monkeypatch):
     from app.jobs import Worker
     from app.platform_service import extract_installation
     from lxml import html
@@ -205,7 +205,9 @@ def test_new_form_only_asks_for_name_platform_and_archives(isolated_data, tmp_pa
     with TestClient(app) as client:
         authenticate(client)
         form = html.fromstring(client.get('/installations/new').content).xpath('//form[@data-upload-form]')[0]
-        assert set(form.xpath('.//*[@name]/@name')) == {'csrf', 'name', 'platform', 'archive'}
+        names = set(form.xpath('.//*[@name]/@name'))
+        assert {'csrf', 'name', 'platform', 'archive', 'customer.name',
+                'document.solution_name', 'deployment.server'} <= names
         assert form.xpath('.//input[@name="archive" and @multiple]')
         assert set(form.xpath('.//select[@name="platform"]/option/@value')) == {'sas94', 'viya4'}
         packages = sas_packages(tmp_path, 2)

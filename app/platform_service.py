@@ -532,7 +532,7 @@ def field_groups(job):
         # back as an editable portal question.  Conflicts remain visible for
         # explicit review, and unanswered fields continue into the form.
         if (job.get('platform') == 'viya4' and viya_gap_keys is not None
-                and field.key not in viya_gap_keys):
+                and field.key not in viya_gap_keys and field.key not in job.get('answers', {})):
             continue
         if (job.get('platform') == 'viya4'
                 and records[field.key].get('value')

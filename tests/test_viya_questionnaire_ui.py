@@ -1,5 +1,6 @@
 """Questionnaire control metadata and validation for the Viya portal."""
 
+import io
 import pytest
 from lxml import html
 from fastapi.testclient import TestClient
@@ -9,6 +10,94 @@ from app.platforms.viya4.fields import BY_KEY
 from app.platforms.viya4.questionnaire import merge_answers
 from app.main import app
 from .support import authenticate, csrf, package_bytes, wait_ready
+
+
+NEW_REQUIRED = {
+    'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
+    'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
+    'deployment.application_exposure', 'deployment.sas_util', 'identity.provider',
+    'identity.authentication_methods', 'deployment.kubernetes_deployment_account',
+    'deployment.server', 'deployment.sas_work', 'deployment.cas_disk_cache',
+    'security.ingress_tls_certificate', 'urls.opensearch_dashboards', 'urls.grafana',
+}
+NEW_OPTIONAL = {
+    'document.author', 'document.distribution', 'engagement.customer_personnel',
+    'engagement.sas_personnel', 'engagement.issues_encountered', 'engagement.resolved_issues',
+    'engagement.outstanding_issues', 'engagement.support_cases', 'deployment.custom_configurations',
+}
+
+
+def test_new_installation_shows_viya_questions_before_upload(isolated_data):
+    with TestClient(app) as client:
+        authenticate(client)
+        document = html.fromstring(client.get('/installations/new').text)
+        section = document.xpath('//section[@data-viya-questionnaire]')[0]
+        names = {node.attrib['name'] for node in section.xpath('.//*[@name]')}
+        assert names == NEW_REQUIRED | NEW_OPTIONAL
+        upload_form = document.xpath('//form[@data-upload-form]')[0]
+        assert not upload_form.xpath('.//button[@type="submit" and not(@disabled)]')
+        assert upload_form.xpath('.//button[@type="submit" and @disabled]')
+        assert section.xpath('.//input[@type="date"]')
+        assert section.xpath('.//input[@type="url"]')
+        assert section.xpath('.//select')
+        assert section.xpath('.//input[@type="number"]')
+        assert document.xpath('//input[@name="customer_logo" and @type="file"]')
+
+
+def test_new_installation_posts_answers_with_both_viya_archives(isolated_data):
+    from app import db
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', follow_redirects=False, data={
+            'csrf': token, 'platform': 'viya4', 'name': 'Initial questionnaire',
+            'customer.name': 'Portal customer', 'document.solution_name': 'Portal solution',
+            'engagement.start_date': '2026-12-27', 'engagement.end_date': '2026-12-28',
+            'cluster.tenancy': 'Dedicated', 'cluster.infrastructure_as_code': 'No',
+            'cluster.availability_zone_scope': '2', 'deployment.application_exposure': 'Private',
+            'deployment.sas_util': '/opt/sas-util', 'identity.provider': 'LDAP',
+            'identity.authentication_methods': 'LDAP',
+            'deployment.kubernetes_deployment_account': 'sas-deployer',
+            'deployment.server': 'deploy.example.test', 'deployment.sas_work': '/saswork',
+            'deployment.cas_disk_cache': '/cas-cache', 'security.ingress_tls_certificate': 'None',
+            'urls.opensearch_dashboards': 'https://os.example.test', 'urls.grafana': 'https://grafana.example.test',
+        }, files=[
+            ('archive', ('dac-disco-066254.zip', package_bytes(), 'application/zip')),
+            ('archive', ('project.zip', package_bytes(), 'application/zip')),
+        ])
+        assert response.status_code == 303, response.text
+        ident = str(response.headers['location']).rsplit('/', 1)[-1]
+        job = db.get(ident)
+        assert job['answers']['customer.name']['value'] == 'Portal customer'
+        assert job['answers']['document.solution_name']['value'] == 'Portal solution'
+        assert job['attachments']['project_zip']['name'] == 'project.zip'
+        assert [row['name'] for row in job['collections']] == ['dac-disco-066254.zip']
+
+
+def test_new_installation_answers_reach_generated_docx_and_pdf(isolated_data):
+    from zipfile import ZipFile
+    from app import db
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', follow_redirects=False, data={
+            'csrf': token, 'platform': 'viya4', 'name': 'Initial report',
+            'customer.name': 'Portal-only customer',
+        }, files={'archive': ('fixture.tgz', package_bytes())})
+        assert response.status_code == 303, response.text
+        ident = str(response.headers['location']).rsplit('/', 1)[-1]
+        wait_ready(client, ident)
+        job = db.get(ident)
+        assert job['answers']['customer.name']['value'] == 'Portal-only customer'
+        version = job['versions'][0]['number']
+        docx = client.get(f'/installations/{ident}/reports/{version}')
+        assert docx.status_code == 200
+        with ZipFile(io.BytesIO(docx.content)) as archive:
+            text = archive.read('word/document.xml').decode('utf-8')
+        assert 'Portal-only customer' in text
+        pdf = client.get(f'/installations/{ident}/reports/{version}.pdf')
+        assert pdf.status_code == 200
+        assert pdf.content.startswith(b'%PDF-')
 
 
 def _job(*, answers=None, facts=None):

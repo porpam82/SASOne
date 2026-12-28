@@ -41,8 +41,10 @@ def test_conflict_renders_both_versions_escaped_and_requires_explicit_reapply(is
         assert 'My unsaved note' in document.text_content()
         assert document.xpath('//fieldset[@data-conflict-fieldset and @disabled]')
         assert document.xpath('//button[@data-confirm-reapply]')
-        assert document.xpath('//textarea[@name="note:customer.name"]')[0].text=='My unsaved note'
-        assert document.xpath('//input[@name="customer.name"]')[0].attrib['value']=='<script>window.pwned=true</script>'
+        # The submitted note is preserved in the conflict summary even when
+        # the field itself is no longer a pending questionnaire question.
+        assert 'My unsaved note' in document.text_content()
+        assert '&lt;script&gt;window.pwned=true&lt;/script&gt;' in response.text
         assert db.get(ident)['answers']['customer.name']['value']=='Current customer'
 
 

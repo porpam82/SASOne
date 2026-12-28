@@ -22,6 +22,19 @@ from .security import form_data
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent/'templates')
 BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
+NEW_VIYA_REQUIRED_KEYS = (
+    'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
+    'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
+    'deployment.application_exposure', 'deployment.sas_util', 'identity.provider',
+    'identity.authentication_methods', 'deployment.kubernetes_deployment_account',
+    'deployment.server', 'deployment.sas_work', 'deployment.cas_disk_cache',
+    'security.ingress_tls_certificate', 'urls.opensearch_dashboards', 'urls.grafana',
+)
+NEW_VIYA_OPTIONAL_KEYS = (
+    'document.author', 'document.distribution', 'engagement.customer_personnel',
+    'engagement.sas_personnel', 'engagement.issues_encountered', 'engagement.resolved_issues',
+    'engagement.outstanding_issues', 'engagement.support_cases', 'deployment.custom_configurations',
+)
 
 
 def render(request, name, **values):
@@ -260,7 +273,26 @@ def installation_catalog(request: Request):
 
 @router.get('/installations/new', response_class=HTMLResponse)
 def new_installation(request: Request):
-    return render(request, 'new.html', max_upload=config.MAX_UPLOAD_BYTES//1024//1024)
+    from dataclasses import asdict
+    from ..platforms.viya4.fields import BY_KEY, CHOICES, ENGLISH
+    viya_questions = []
+    for key in (*NEW_VIYA_REQUIRED_KEYS, *NEW_VIYA_OPTIONAL_KEYS):
+        field = BY_KEY[key]
+        item = asdict(field)
+        item['label'] = ENGLISH.get(key, (field.label, ''))[0]
+        item['hint'] = ENGLISH.get(key, (field.label, field.hint or ''))[1] or field.hint or ''
+        item['choices'] = list(CHOICES.get(key, ()))
+        if item['choices'] and item.get('input_type', 'text') == 'text':
+            item['input_type'] = 'select'
+        if key == 'software.products':
+            item['input_type'] = 'multiselect'
+        item['required'] = key in NEW_VIYA_REQUIRED_KEYS
+        if key == 'cluster.availability_zone_scope': item['input_type'] = 'number'
+        if key in {'engagement.start_date', 'engagement.end_date'}: item['input_type'] = 'date'
+        if key.startswith('urls.'): item['input_type'] = 'url'
+        viya_questions.append(item)
+    return render(request, 'new.html', max_upload=config.MAX_UPLOAD_BYTES//1024//1024,
+                  viya_questions=viya_questions)
 
 
 @router.get('/reports', response_class=HTMLResponse)
@@ -348,6 +380,16 @@ async def _upload(request):
         collections, _ = await collection_uploads(form, folder, platform)
         answers, attachments = {}, {}
         if platform == 'viya4':
+            from ..platform_service import validate_web_answer
+            for key in (*NEW_VIYA_REQUIRED_KEYS, *NEW_VIYA_OPTIONAL_KEYS):
+                values = form.getlist(key) if hasattr(form, 'getlist') else [form.get(key)]
+                value = '\n'.join(str(item).strip() for item in values if item is not None and str(item).strip())
+                if value:
+                    try:
+                        validate_web_answer('viya4', key, value, '')
+                    except ValueError as exc:
+                        raise HTTPException(400, str(exc)) from exc
+                    answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             answers, attachments = await supplementary(form, folder, answers, attachments)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:

@@ -197,6 +197,26 @@ async def collection_uploads(form, folder, platform, existing=()):
     return result, bool(uploads or excluded)
 
 
+def _promote_project_zip(collections, folder, attachments):
+    """Move a project.zip selected in the recollection picker to its supplement slot.
+
+    Users commonly select both real Viya collection ZIPs and project.zip in one
+    file dialog. The project is supplemental evidence and must never be handed
+    to the collection extractor as if it were an ARK/TGZ collection.
+    """
+    for row in list(collections):
+        stem = Path(row.get('name', '')).stem.casefold()
+        if stem != 'project':
+            continue
+        collections.remove(row)
+        attachments['project_zip'] = {
+            'stored': row['stored'], 'name': row['name'], 'size': row['size'],
+            'sha256': row['sha256'], 'uploaded_at': row['uploaded_at'],
+        }
+        break
+    return collections, attachments
+
+
 def _catalog(request):
     try:
         page = max(1, int(request.query_params.get('page', '1')))
@@ -312,6 +332,7 @@ async def _upload(request):
         answers, attachments = {}, {}
         if platform == 'viya4':
             answers, attachments = await supplementary(form, folder, answers, attachments)
+            collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
             raise HTTPException(400, 'SAS94 utiliza o editor web; não existe importação Excel nesta interface.')
         if platform == 'sas94':
@@ -464,6 +485,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         attachments = deepcopy(job['attachments'])
         if job['platform'] == 'viya4':
             answers, attachments = await supplementary(form, folder, answers, attachments)
+            collections, attachments = _promote_project_zip(collections, folder, attachments)
         else:
             await optional_logo(form, folder, attachments)
     except HTTPException as exc:

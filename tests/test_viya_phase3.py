@@ -176,3 +176,26 @@ def test_web_upload_accepts_project_zip_without_ark_runtime(isolated_data, tmp_p
         assert not job['collections']
         assert job['extracted']['summary']['runtime_status'] == 'missing'
         assert job['extracted']['facts']['software.order_number']['value'] == 'ORDER9'
+
+
+def test_web_upload_promotes_project_zip_selected_with_recollection(isolated_data, tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from .support import authenticate, csrf, package_bytes, wait_ready
+    project = project_with_asset(tmp_path / 'project.zip').read_bytes()
+    primary = package_bytes()
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/'))
+        response = client.post('/installations', data={'csrf': token, 'platform': 'viya4'}, files=[
+            ('archive', ('primary.tgz', primary, 'application/gzip')),
+            ('archive', ('project.zip', project, 'application/zip')),
+        ])
+        assert response.status_code == 200, response.text
+        ident = str(response.url).split('/')[-1]
+        wait_ready(client, ident)
+        from app import db
+        job = db.get(ident)
+        assert job['state'] == 'ready', job.get('error')
+        assert [row['name'] for row in job['collections']] == ['primary.tgz']
+        assert job['attachments']['project_zip']['name'] == 'project.zip'

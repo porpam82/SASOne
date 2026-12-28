@@ -614,7 +614,6 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                       if a.get('kind') == 'html' and a.get('attachment_sha256')]
     if html_artifacts:
         artifact, evidence = html_artifacts[0]
-        from pathlib import Path
         source_path = Path(artifact['location'])
         if hashlib.sha256(source_path.read_bytes()).hexdigest() != artifact.get('sha256'):
             raise ValueError('O ficheiro original mudou após a recolha de evidência.')
@@ -631,7 +630,6 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     elif artifacts:
         for index, (artifact, evidence) in enumerate(zip(artifacts, extracted['report_evidence'])):
             # Verify the source identity without copying its payload into DOCX.
-            from pathlib import Path
             source_path = Path(artifact['location'])
             if hashlib.sha256(source_path.read_bytes()).hexdigest() != artifact.get('sha256'):
                 raise ValueError('O ficheiro original mudou após a recolha de evidência.')

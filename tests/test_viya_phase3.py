@@ -1,6 +1,7 @@
 """Synthetic Phase 3 integration checks for deployment-package supplementation."""
 import json
 from zipfile import ZipFile, ZIP_DEFLATED
+from app.config import TEMPLATE_PATH
 
 from app.platform_service import extract_installation
 from app.workflows import (_merge_deployment_facts, _supplement_with_project,
@@ -10,6 +11,9 @@ from .test_viya_deployment_assets import ASSET_NAME, asset_bytes
 from .test_viya_web_sources import attachment
 from app.platforms.viya4.documentation_links import (normalize_software_version,
     equivalent_software_versions, documentation_context)
+from app.platforms.viya4.collector import extract
+from app.platforms.viya4.deployment import compile_deployment
+from app.platforms.viya4.report import generate
 
 
 def project_with_asset(path, *, cadence='lts', version='2026.09', release='20261224.1798150949175'):
@@ -17,6 +21,18 @@ def project_with_asset(path, *, cadence='lts', version='2026.09', release='20261
         archive.writestr('project/deploy/dac/' + ASSET_NAME,
                          asset_bytes(cadence=cadence, version=version, release=release))
     return path
+
+
+def test_viy4_report_generation_accepts_uploaded_logo(package, tmp_path):
+    """A customer logo must not make the deterministic Word render fail."""
+    with ZipFile(TEMPLATE_PATH) as template:
+        logo = tmp_path / 'logo.png'
+        logo.write_bytes(template.read('word/media/image2.png'))
+    extracted = extract(package())
+    extracted['deployment'] = compile_deployment(extracted)
+    output = tmp_path / 'report.docx'
+    generate(extracted, {}, output, logo=logo)
+    assert output.is_file()
 
 
 def runtime_bundle(package, *, order='ORDER1', namespace='viya-runtime', extra=None):

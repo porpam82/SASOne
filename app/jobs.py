@@ -221,6 +221,11 @@ def process(ident, token=None):
                 raise ValueError('PDF source does not match the validated DOCX')
         else:
             integrity = validate_docx_integrity(staging / 'report.docx')
+            from .documents.pdf import convert_viya_docx_to_pdf
+            rendered['validation']['pdf_conversion'] = convert_viya_docx_to_pdf(
+                staging / 'report.docx', staging / 'report.pdf')
+            if rendered['validation']['pdf_conversion'].get('source_sha256') != integrity['document_sha256']:
+                raise ValueError('PDF source does not match the validated DOCX')
         if not _stage(ident, token, 'evidence'):
             return
         provenance = {'schema': 'viyadocsas-version-v1', 'platform': job['platform'],
@@ -312,7 +317,7 @@ def recover_publications():
                     continue
                 root = path.parent
                 if (len([row for row in manifest['files'] if row.get('path') == 'report.docx']) != 1
-                        or (job['platform'] == 'sas94' and len([row for row in manifest['files'] if row.get('path') == 'report.pdf']) != 1)):
+                        or len([row for row in manifest['files'] if row.get('path') == 'report.pdf']) != 1):
                     continue
                 if any(not (root / row['path']).resolve().is_relative_to(root.resolve())
                        or (root / row['path']).stat().st_size != row['size']
@@ -322,9 +327,8 @@ def recover_publications():
                 from .documents.integrity import validate_docx_integrity
                 validate_docx_integrity(root / 'report.docx', require_core_timestamps=job['platform'] == 'sas94')
                 validate_docx_confidentiality(root / 'report.docx')
-                if job['platform'] == 'sas94':
-                    from .documents.pdf import validate_pdf
-                    validate_pdf(root / 'report.pdf')
+                from .documents.pdf import validate_pdf
+                validate_pdf(root / 'report.pdf')
                 _publish(job['id'], job['job_token'], root, manifest)
             except (OSError, ValueError, KeyError, TypeError):
                 log.error('Publication recovery validation failed for %s', job['id'])

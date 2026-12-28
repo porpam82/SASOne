@@ -62,3 +62,29 @@ def validate_pdf(path: Path) -> dict:
         raise ValueError("The published PDF has no pages")
     return {"status": "passed", "pages": pages,
             "pdf_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def convert_viya_docx_to_pdf(source: Path, target: Path) -> dict:
+    """Export a Viya DOCX through isolated headless LibreOffice."""
+    source = Path(source).resolve(strict=True)
+    target = Path(target).resolve()
+    if source == target or target.exists():
+        raise ValueError("PDF target must be new and distinct from the DOCX")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="viya-pdf-home-") as home:
+        profile = Path(home) / "lo-profile"
+        profile.mkdir()
+        completed = subprocess.run(
+            ["libreoffice", "--headless", f"-env:UserInstallation=file://{profile}",
+             "--convert-to", "pdf", "--outdir", str(target.parent), str(source)],
+            env={**os.environ, "HOME": home},
+            check=False, capture_output=True, text=True, timeout=180,
+        )
+        generated = target.parent / (source.stem + ".pdf")
+        if completed.returncode != 0 or not generated.is_file():
+            raise RuntimeError("LibreOffice could not export the Viya PDF")
+        if generated != target:
+            generated.replace(target)
+    checked = validate_pdf(target)
+    return {"status": "passed", "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            **checked, "tool": "libreoffice-headless"}

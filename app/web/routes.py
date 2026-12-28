@@ -554,8 +554,6 @@ def download_pdf_report(request: Request, ident: str, version: str):
     except ValueError:
         raise HTTPException(404, 'Esta versão não está disponível.') from None
     found = _version(job, version_number)
-    if job['platform'] != 'sas94':
-        raise HTTPException(404, 'O PDF desta plataforma não está disponível.')
     report = contained(config.DATA_DIR/ident/'reports', found['filename'])
     path = report.with_name('report.pdf')
     if not path.is_file():

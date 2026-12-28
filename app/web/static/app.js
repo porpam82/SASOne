@@ -248,3 +248,27 @@ if (rowTable && rowHost) {
   const updateRowScope = () => { const global = rowTable.selectedOptions[0]?.dataset.scope === 'global'; rowHost.disabled = global; if (global) rowHost.value = ''; };
   rowTable.addEventListener('change', updateRowScope); updateRowScope();
 }
+
+// Repeated Viya questionnaire tables keep the exact document column order.
+$$('[data-repeatable]').forEach(table => {
+  const add = $('[data-add-repeatable]', table);
+  const body = $('tbody', table);
+  if (!add || !body) return;
+  add.addEventListener('click', () => {
+    const columns = (table.dataset.columns || '').split('|').filter(Boolean);
+    const key = table.dataset.repeatable;
+    const index = body.rows.length;
+    const row = document.createElement('tr');
+    columns.forEach((_, column) => {
+      const cell = document.createElement('td');
+      const input = document.createElement('input');
+      input.name = `${key}__${column}`;
+      if (table.querySelector(`datalist#${CSS.escape(key.replaceAll('.', '-'))}-roles`) && column === 1) {
+        input.setAttribute('list', `${key.replaceAll('.', '-')}-roles`);
+      }
+      cell.appendChild(input); row.appendChild(cell);
+    });
+    body.appendChild(row);
+    row.querySelector('input')?.focus();
+  });
+});

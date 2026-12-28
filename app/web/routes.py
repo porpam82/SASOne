@@ -36,6 +36,23 @@ NEW_VIYA_OPTIONAL_KEYS = (
     'engagement.outstanding_issues', 'engagement.support_cases', 'deployment.custom_configurations',
 )
 
+def _tabular_answers(form):
+    """Convert repeated portal table controls to the existing line format."""
+    from ..platforms.viya4.fields import TABLE_SCHEMAS
+    result = {}
+    for key, schema in TABLE_SCHEMAS.items():
+        columns = schema['columns']
+        values = [form.getlist(key + '__' + str(index)) for index in range(len(columns))]
+        count = max((len(items) for items in values), default=0)
+        rows = []
+        for index in range(count):
+            row = [items[index].strip() if index < len(items) else '' for items in values]
+            if any(row):
+                rows.append(' | '.join(row))
+        if rows:
+            result[key] = '\n'.join(rows)
+    return result
+
 
 def render(request, name, **values):
     return templates.TemplateResponse(request=request, name=name, context={
@@ -274,7 +291,7 @@ def installation_catalog(request: Request):
 @router.get('/installations/new', response_class=HTMLResponse)
 def new_installation(request: Request):
     from dataclasses import asdict
-    from ..platforms.viya4.fields import BY_KEY, CHOICES, ENGLISH
+    from ..platforms.viya4.fields import BY_KEY, CHOICES, ENGLISH, ROLE_CHOICES, TABLE_SCHEMAS
     viya_questions = []
     for key in (*NEW_VIYA_REQUIRED_KEYS, *NEW_VIYA_OPTIONAL_KEYS):
         field = BY_KEY[key]
@@ -282,6 +299,9 @@ def new_installation(request: Request):
         item['label'] = ENGLISH.get(key, (field.label, ''))[0]
         item['hint'] = ENGLISH.get(key, (field.label, field.hint or ''))[1] or field.hint or ''
         item['choices'] = list(CHOICES.get(key, ()))
+        if key in TABLE_SCHEMAS:
+            item['table_schema'] = TABLE_SCHEMAS[key]
+            item['role_choices'] = list(ROLE_CHOICES) if TABLE_SCHEMAS[key]['kind'] == 'personnel' else []
         if item['choices'] and item.get('input_type', 'text') == 'text':
             item['input_type'] = 'select'
         if key == 'software.products':
@@ -390,6 +410,8 @@ async def _upload(request):
                     except ValueError as exc:
                         raise HTTPException(400, str(exc)) from exc
                     answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
+            for key, value in _tabular_answers(form).items():
+                answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             answers, attachments = await supplementary(form, folder, answers, attachments)
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
@@ -474,15 +496,21 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         return _detail(request, job, submitted=submitted, conflict=True)
     answers = deepcopy(job['answers'])
     fields, records = fields_and_records(job)
+    tabular = _tabular_answers(form) if job['platform'] == 'viya4' else {}
     for field in fields:
         key = field.key
-        if key not in form and 'note:'+key not in form and 'clear:'+key not in form:
+        if key not in form and key not in tabular and 'note:'+key not in form and 'clear:'+key not in form:
             continue
         previous = answers.get(key, {})
         previous = deepcopy(previous) if isinstance(previous,dict) else {'value': previous}
         submitted_values = form.getlist(key) if hasattr(form, 'getlist') else []
-        value = ('\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
-                 if len(submitted_values) > 1 else str(form.get(key, previous.get('value',''))).strip())
+        if key in tabular:
+            submitted_values = [tabular[key]]
+        if key in tabular:
+            value = tabular[key]
+        else:
+            value = ('\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
+                     if len(submitted_values) > 1 else str(form.get(key, previous.get('value',''))).strip())
         if getattr(field, 'input_type', '') == 'multiselect':
             value = '\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
         note = str(form.get('note:'+key, previous.get('note',''))).strip()

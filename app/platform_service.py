@@ -541,7 +541,7 @@ def field_groups(job):
             continue
         descriptor = asdict(field)
         if job.get('platform') == 'viya4':
-            from .platforms.viya4.fields import CHOICES
+            from .platforms.viya4.fields import CHOICES, ROLE_CHOICES, TABLE_SCHEMAS
             record = records[field.key]
             choices = list(CHOICES.get(field.key, ()))
             # Source-derived choices are allowed only when the collector
@@ -554,6 +554,9 @@ def field_groups(job):
                 elif field.key == 'software.products' and record.get('value'):
                     choices = [line.strip() for line in str(record['value']).splitlines() if line.strip()]
             descriptor['choices'] = choices
+            if field.key in TABLE_SCHEMAS:
+                descriptor['table_schema'] = TABLE_SCHEMAS[field.key]
+                descriptor['role_choices'] = list(ROLE_CHOICES) if TABLE_SCHEMAS[field.key]['kind'] == 'personnel' else []
             if field.depends_on:
                 dependency, expected = field.depends_on
                 dep_answer = job.get('answers', {}).get(dependency, {})

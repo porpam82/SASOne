@@ -78,6 +78,15 @@ CHOICES = {
     'identity.ldap.protocol': ('LDAP', 'LDAPS', 'LDAP + StartTLS'),
     'identity.ldap.type': ('Active Directory', 'OpenLDAP', '389 Directory Server'),
 }
+ROLE_CHOICES = ('SAS Architect', 'SAS Administrator', 'Platform Administrator',
+                'Kubernetes Administrator', 'DevOps Engineer', 'Project Manager',
+                'Technical Lead', 'Security Engineer', 'Support Engineer', 'Other')
+TABLE_SCHEMAS = {
+    'document.distribution': {'columns': ('Customer', 'SAS', 'Partner'), 'kind': 'distribution'},
+    'engagement.customer_personnel': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
+    'engagement.sas_personnel': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
+    'engagement.support_cases': {'columns': ('Date', 'Case', 'Description', 'Status'), 'kind': 'support_cases'},
+}
 ENGLISH = {
     'document.distribution': ('Document distribution', 'Customer | SAS | Partner'),
     'engagement.customer_personnel': ('Customer personnel', 'Name | Role'),

@@ -32,7 +32,8 @@ def test_new_installation_shows_viya_questions_before_upload(isolated_data):
         authenticate(client)
         document = html.fromstring(client.get('/installations/new').text)
         section = document.xpath('//section[@data-viya-questionnaire]')[0]
-        names = {node.attrib['name'] for node in section.xpath('.//*[@name]')}
+        names = {node.attrib['name'].rsplit('__', 1)[0] if '__' in node.attrib['name'] else node.attrib['name']
+                 for node in section.xpath('.//*[@name]')}
         assert names == NEW_REQUIRED | NEW_OPTIONAL
         upload_form = document.xpath('//form[@data-upload-form]')[0]
         assert not upload_form.xpath('.//button[@type="submit" and not(@disabled)]')
@@ -61,6 +62,12 @@ def test_new_installation_posts_answers_with_both_viya_archives(isolated_data):
             'deployment.server': 'deploy.example.test', 'deployment.sas_work': '/saswork',
             'deployment.cas_disk_cache': '/cas-cache', 'security.ingress_tls_certificate': 'None',
             'urls.opensearch_dashboards': 'https://os.example.test', 'urls.grafana': 'https://grafana.example.test',
+            'document.distribution__0': 'Portal customer', 'document.distribution__1': 'SAS Institute',
+            'document.distribution__2': 'Partner Co',
+            'engagement.customer_personnel__0': 'Ana Silva', 'engagement.customer_personnel__1': 'SAS Architect',
+            'engagement.sas_personnel__0': 'Bob Jones', 'engagement.sas_personnel__1': 'Technical Lead',
+            'engagement.support_cases__0': '2026-12-27', 'engagement.support_cases__1': 'CASE-1',
+            'engagement.support_cases__2': 'Example issue', 'engagement.support_cases__3': 'Open',
         }, files=[
             ('archive', ('dac-disco-066254.zip', package_bytes(), 'application/zip')),
             ('archive', ('project.zip', package_bytes(), 'application/zip')),
@@ -72,6 +79,10 @@ def test_new_installation_posts_answers_with_both_viya_archives(isolated_data):
         assert job['answers']['document.solution_name']['value'] == 'Portal solution'
         assert job['attachments']['project_zip']['name'] == 'project.zip'
         assert [row['name'] for row in job['collections']] == ['dac-disco-066254.zip']
+        assert job['answers']['document.distribution']['value'] == 'Portal customer | SAS Institute | Partner Co'
+        assert job['answers']['engagement.customer_personnel']['value'] == 'Ana Silva | SAS Architect'
+        assert job['answers']['engagement.sas_personnel']['value'] == 'Bob Jones | Technical Lead'
+        assert job['answers']['engagement.support_cases']['value'] == '2026-12-27 | CASE-1 | Example issue | Open'
 
 
 def test_new_installation_answers_reach_generated_docx_and_pdf(isolated_data):

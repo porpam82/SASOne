@@ -127,12 +127,26 @@ def empty_viya_extraction():
 
 def _merge_deployment_facts(extracted, deployment_package):
     """Add safe package metadata while retaining ARK values and conflicts."""
+    def with_origin(record):
+        """Ensure every persisted candidate has a valid provenance category."""
+        if not isinstance(record, dict):
+            return record
+        value = {**record, 'content_origin': record.get('content_origin') or SOURCE}
+        if value.get('alternatives'):
+            value['alternatives'] = [with_origin(item) for item in value['alternatives']]
+        if value.get('supporting_sources'):
+            value['supporting_sources'] = [with_origin(item) for item in value['supporting_sources']]
+        return value
+
     for key, candidate in (deployment_package or {}).get('facts', {}).items():
         if key not in {'software.order_number', 'software.version'}:
             continue
-        candidate = {**candidate, 'content_origin': SOURCE,
+        candidate = {**with_origin(candidate), 'content_origin': SOURCE,
                      'status': candidate.get('status', 'observed_from_deployment_package')}
         current = extracted.setdefault('facts', {}).get(key)
+        if current:
+            current = with_origin(current)
+            extracted['facts'][key] = current
         if not current or not str(current.get('value', '')).strip():
             extracted['facts'][key] = candidate
             continue

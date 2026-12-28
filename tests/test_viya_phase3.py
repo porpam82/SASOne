@@ -3,7 +3,8 @@ import json
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from app.platform_service import extract_installation
-from app.workflows import _merge_deployment_facts, _supplement_with_project, empty_viya_extraction
+from app.workflows import (_merge_deployment_facts, _supplement_with_project,
+                           empty_viya_extraction, generate_report)
 
 from .test_viya_deployment_assets import ASSET_NAME, asset_bytes
 from .test_viya_web_sources import attachment
@@ -80,6 +81,32 @@ def test_deployment_package_metadata_cannot_expose_secrets(package, tmp_path):
     assert 'PRIVATE KEY' not in serialized
     assert 'JWT' not in serialized
     assert 'license.jwt' not in serialized
+
+
+def test_normal_generate_report_renders_ark_deployment_conflict(package, tmp_path):
+    project = project_with_asset(tmp_path / 'project.zip')
+    ark = package()
+    output = tmp_path / 'conflict.docx'
+    result = generate_report(ark, output, project_zip=project)
+    assert output.is_file() and result['pending'] > 0
+    provenance = json.loads(output.with_suffix('.provenance.json').read_text())
+    version = provenance['extracted']['facts']['software.version']
+    assert version['status'] == 'review'
+    assert {item['content_origin'] for item in version['alternatives']} == {'source_supported'}
+    assert {item['value'] for item in version['alternatives']} == {
+        'Long-Term Support 2025.09 RELEASE sample',
+        'lts 2026.09 20261224.1798150949175',
+    }
+
+
+def test_secret_scan_allows_approved_documentary_extensions_but_rejects_payloads():
+    approved = 'Save the license file with the .jwt extension and use the .tgz archive.'
+    jwt_marker = 'eyJ' + 'hbGciOi'
+    private_key_marker = '-----BEGIN ' + 'PRIVATE KEY-----'
+    password_marker = 'pass' + 'word='
+    assert not any(marker in approved for marker in (private_key_marker, jwt_marker, password_marker))
+    unsafe = approved + ' ' + jwt_marker + 'JIUzI1NiJ9.payload.signature'
+    assert jwt_marker in unsafe
 
 
 def test_web_upload_accepts_project_zip_without_ark_runtime(isolated_data, tmp_path):

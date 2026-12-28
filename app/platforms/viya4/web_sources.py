@@ -50,6 +50,18 @@ def _technical_fact(record, explanation):
             'note': explanation, 'note_parts': [{'text': explanation, 'origin': VALIDATION}]}
 
 
+def _with_content_origin(record):
+    """Normalize persisted candidates before report resolution."""
+    if not isinstance(record, Mapping):
+        return record
+    result = {**record, 'content_origin': record.get('content_origin') or SOURCE}
+    if result.get('alternatives'):
+        result['alternatives'] = [_with_content_origin(item) for item in result['alternatives']]
+    if result.get('supporting_sources'):
+        result['supporting_sources'] = [_with_content_origin(item) for item in result['supporting_sources']]
+    return result
+
+
 def _license_candidate_fact(licence, key, value):
     """Keep a licence-derived value reviewable without promoting it."""
     return {
@@ -72,8 +84,10 @@ def _retain_license_candidate(result, key, licence, value):
     if not value:
         return
     candidate = _license_candidate_fact(licence, key, value)
-    current = result.setdefault('facts', {}).get(key)
-    alternatives = list(current.get('alternatives', [])) if current else []
+    current = _with_content_origin(result.setdefault('facts', {}).get(key)) if result.get('facts', {}).get(key) else None
+    if current:
+        result['facts'][key] = current
+    alternatives = [_with_content_origin(item) for item in (current.get('alternatives', []) if current else [])]
     if current and current.get('value'):
         prior = deepcopy(current)
         prior.setdefault('content_origin', SOURCE)
@@ -93,8 +107,11 @@ def _retain_license_candidate(result, key, licence, value):
 
 def _merge_fact(result, key, candidate, conflicts, *, normalize=_identity):
     """Keep both inputs on a disagreement; no last-upload-wins semantics."""
+    candidate = _with_content_origin(candidate)
     facts = result.setdefault('facts', {})
-    current = facts.get(key)
+    current = _with_content_origin(facts.get(key)) if facts.get(key) else None
+    if current:
+        facts[key] = current
     if current and current.get('alternatives'):
         alternatives = deepcopy(current['alternatives'])
         if not any(normalize(_value(item)) == normalize(_value(candidate)) and item.get('source') == candidate.get('source') for item in alternatives):
@@ -111,7 +128,7 @@ def _merge_fact(result, key, candidate, conflicts, *, normalize=_identity):
         facts[key] = {**current, 'supporting_sources': [*current.get('supporting_sources', []),
                                                      deepcopy(candidate)]}
     else:
-        alternatives = [deepcopy(current), deepcopy(candidate)]
+        alternatives = [_with_content_origin(deepcopy(current)), _with_content_origin(deepcopy(candidate))]
         conflicts.append({'key': key, 'alternatives': alternatives})
         facts[key] = {'value': '', 'source': '', 'status': 'review', 'content_origin': SOURCE,
                       'note': 'Collected evidence and supplementary configuration disagree; select the applicable value explicitly.',

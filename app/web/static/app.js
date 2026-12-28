@@ -36,7 +36,7 @@ if (platform) {
     }));
     const archive = $('#archive');
     if (archive) {
-      archive.accept = sas94 ? '.7z,.tar,.tar.gz,.tgz,.zip,.json' : '.tgz,.tar.gz';
+      archive.accept = sas94 ? '.7z,.tar,.tar.gz,.tgz,.zip,.json' : '.tgz,.tar.gz,.zip';
       archive.dispatchEvent(new Event('collectionmodechange'));
     }
   };

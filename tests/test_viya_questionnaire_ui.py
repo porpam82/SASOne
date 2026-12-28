@@ -43,6 +43,16 @@ def test_products_use_source_derived_multiselect_options_only():
                    for items in groups.values() for item in items)
 
 
+def test_review_value_remains_an_editable_portal_question():
+    groups, _, _ = field_groups(_job(facts={
+        'identity.provider': {'value': 'LDAP', 'status': 'review', 'source': 'runtime and package'},
+    }))
+    item = next(item for items in groups.values() for item in items
+                if item['field']['key'] == 'identity.provider')
+    assert item['field']['readonly'] is False
+    assert item['record']['status'] == 'review'
+
+
 def test_iac_owner_is_hidden_until_iac_is_yes():
     groups, _, _ = field_groups(_job(answers={'cluster.infrastructure_as_code': {'value': 'No'}}))
     owner = next(item['field'] for items in groups.values() for item in items

@@ -511,6 +511,7 @@ def field_groups(job):
         # explicit review, and unanswered fields continue into the form.
         if (job.get('platform') == 'viya4'
                 and records[field.key].get('value')
+                and records[field.key].get('status') not in {'review', 'conflict', 'missing', 'not_found', 'unresolved'}
                 and not records[field.key].get('alternatives')):
             continue
         descriptor = asdict(field)
@@ -551,6 +552,7 @@ def field_groups(job):
         descriptor['required'] = bool(not field.optional and not records[field.key].get('value')
                                       and not str(answer.get('value') or '').strip())
         descriptor['readonly'] = ((job.get('platform') == 'viya4' and bool(records[field.key].get('value')) and
+                                   records[field.key].get('status') not in {'review', 'conflict', 'missing', 'not_found', 'unresolved'} and
                                    not records[field.key].get('alternatives'))
                                   or source_controlled(job.get('platform','viya4'), field.key)
                                   or records[field.key].get('editable') is False

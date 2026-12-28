@@ -24,8 +24,8 @@ templates = Jinja2Templates(directory=Path(__file__).resolve().parent/'templates
 BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
 NEW_VIYA_REQUIRED_KEYS = (
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
-    'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
-    'cluster.infrastructure_as_code_owner',
+    'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.infrastructure_as_code_owner',
+    'cluster.availability_zone_scope',
     'deployment.application_exposure', 'deployment.sas_util',
     'deployment.kubernetes_deployment_account', 'deployment.server',
 )

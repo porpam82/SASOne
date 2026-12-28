@@ -46,16 +46,22 @@ def render_report(extracted, answers, target, version=1, history=None, logo=None
     result = generate(extracted, answers, target, version, history,
                     deployment_report=deployment['text'], deployment_warnings=deployment['warnings'], logo=logo)
     resolved = resolve(extracted, answers, fields=FIELDS)
-    if not isinstance(extracted.get('questionnaire_gaps'), list):
-        extracted['questionnaire_gaps'] = [
-            {'key': field.key, 'status': resolved[field.key].get('status', 'missing'),
-             'value': resolved[field.key].get('value', ''),
-             'reason': resolved[field.key].get('note', '')}
-            for field in FIELDS
-            if not resolved[field.key].get('depends_on_unmet')
-            and (resolved[field.key].get('status') in {'missing', 'review', 'conflict', 'not_found', 'unresolved'}
-                 or not resolved[field.key].get('value'))
-        ]
+    # Rebuild the gap inventory after every resolution.  Persisted gaps can
+    # predate newly mapped evidence and must never create stale portal
+    # questions.  A review value is still a usable observed value, while an
+    # unresolved empty field remains a real gap.  Application URLs without an
+    # explicit endpoint are intentionally omitted from the questionnaire.
+    url_gap_keys = {'urls.opensearch_dashboards', 'urls.grafana'}
+    extracted['questionnaire_gaps'] = [
+        {'key': field.key, 'status': resolved[field.key].get('status', 'missing'),
+         'value': resolved[field.key].get('value', ''),
+         'reason': resolved[field.key].get('note', '')}
+        for field in FIELDS
+        if not resolved[field.key].get('depends_on_unmet')
+        and field.key not in url_gap_keys
+        and not str(resolved[field.key].get('value') or '').strip()
+        and resolved[field.key].get('status') in {'missing', 'optional', 'not_found', 'unresolved', 'review', 'conflict'}
+    ]
     return result
 
 

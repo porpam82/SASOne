@@ -256,6 +256,10 @@ def _extract(a):
             fact(field, '\n'.join(unique), values[0][1], 'Consul exports disagree.' if len(unique)>1 else '', 'review' if len(unique)>1 else 'observed')
     if collected.get('identity.ldap.host') and not facts.get('identity.ldap.type'):
         fact('identity.ldap.type', 'LDAP', collected['identity.ldap.host'][0][1])
+    if collected.get('identity.ldap.host'):
+        ldap_source = collected['identity.ldap.host'][0][1]
+        fact('identity.provider', 'LDAP', ldap_source)
+        fact('identity.authentication_methods', 'LDAP', ldap_source)
     urls = {v.split(':',1)[0].lower() for v,_ in collected.get('_url',[]) if ':' in v}
     modes = {v.lower() for v,_ in collected.get('_startTLS.mode',[])}
     if urls:

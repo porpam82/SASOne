@@ -209,7 +209,7 @@ def test_conflicting_unsigned_licence_and_procsetinit_never_change_primary(packa
     result = apply_web_sources(data, [attachment('license', licence), attachment('procsetinit', proc)])
     assert result['facts']['software.order_number']['value'] == ''
     assert {item['value'] for item in result['facts']['software.order_number']['alternatives']} == {'ORDER1', 'OTHER_ORDER'}
-    assert result['facts']['customer.name']['status'] == 'review'
+    assert 'customer.name' not in result['facts']
     assert result['facts']['software.products']['status'] == 'review'
     assert not result['web_sources']['licenses'][0]['eligible']
     assert not result['web_sources']['procsetinit'][0]['matched']

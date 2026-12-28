@@ -29,6 +29,7 @@ ROUTINE_URL_NOTES = {
     'Configured route; admission or availability was not confirmed.',
     'Multiple URLs were found. Confirm the applicable URL; no candidate was silently discarded.',
 }
+REPORTABLE_STATUSES = {'provided', 'observed', 'observed_from_deployment_package'}
 
 
 def _cover_review_status(paragraph):
@@ -210,8 +211,10 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 anchor = supported(anchor, rec['value'], rec['content_origin'], rec.get('source'))
         if rec.get('alternatives'):
             for alternative in rec['alternatives']:
-                label = {SOURCE: 'Extracted value: ', TECHNICIAN: 'Technician-provided: '}.get(alternative['content_origin'], '')
-                anchor = supported(anchor, label + alternative['value'], alternative['content_origin'], alternative['source'])
+                # Alternatives retain their source attribution in the internal
+                # provenance graph.  The client-facing report contains only
+                # the values and the normal review treatment.
+                anchor = supported(anchor, alternative['value'], alternative['content_origin'], alternative['source'])
         return annotations(anchor, key, rec)
 
     def cell_value(cell, key, preserve=False, requested=None, remove_empty_anchor=False):
@@ -269,7 +272,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     extracted['customer_substitutions'] = []
     customer = resolved['customer.name']
     for index, placeholder in [(45, '[CUSTOMER NAME]'), (51, '[CUSTOMER]')]:
-        if customer['value'] and customer['content_origin'] not in GENERATED and customer['status'] in {'provided', 'observed'}:
+        if customer['value'] and customer['content_origin'] not in GENERATED and customer['status'] in REPORTABLE_STATUSES:
             p = original[index]
             txt = text_of(p)
             prefix, suffix = txt.split(placeholder, 1)
@@ -316,7 +319,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 node.text = node.text.replace('Service Summary for ', 'Service Summary')
     # Replace the example range in its original paragraph, retaining its layout.
     date_keys = ('engagement.start_date', 'engagement.end_date')
-    if all(resolved[key]['value'] and resolved[key]['status'] in {'provided', 'observed'}
+    if all(resolved[key]['value'] and resolved[key]['status'] in REPORTABLE_STATUSES
            and resolved[key]['content_origin'] not in GENERATED
            and not resolved[key].get('alternatives') for key in date_keys):
         parts = []
@@ -340,6 +343,14 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     summary_fields = {'[CUSTOMER]': 'customer.name', '[SAS ORDER NUMBER]': 'software.order_number',
                       '[CADENCE AND VERSION]': 'software.version'}
     txt = text_of(original[53])
+    # Keep the approved summary paragraph while making the order field
+    # unambiguous in the client-facing document.
+    rewritten = txt.replace('in accordance with order [SAS ORDER NUMBER]',
+                            'SAS Order Number: [SAS ORDER NUMBER]')
+    if rewritten != txt:
+        set_p(original[53], rewritten, TEMPLATE,
+              TEMPLATE_PATH.name + '!word/document.xml#service-summary-order-field')
+        txt = rewritten
     if not customer['value']:
         # The sentence starts with a customer-dependent claim. Preserve the
         # objective and order text while removing that incomplete claim.
@@ -355,13 +366,16 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             parts.append(Content(txt[offset:match.start()], TEMPLATE, reference))
         key = summary_fields[match.group()]
         rec = resolved[key]
-        if rec['value'] and rec['content_origin'] not in GENERATED and rec['status'] in {'provided', 'observed'}:
+        if rec['value'] and rec['content_origin'] not in GENERATED and rec['status'] in REPORTABLE_STATUSES:
             parts.append(Content(rec['value'], rec['content_origin'], rec['source']))
             extracted['field_substitutions'].append({'index': 53, 'key': key, 'placeholder': match.group(), **rec})
             mapped.add(key)
             record(key, match.group())
         else:
-            parts.append(Content(match.group(), TEMPLATE, reference))
+            # Unresolved template markers are internal collection prompts, not
+            # client-facing report content.  The missing field remains in the
+            # persisted gap inventory for the portal.
+            parts.append(Content('', TEMPLATE, reference))
         offset = match.end()
     if offset < len(txt):
         parts.append(Content(txt[offset:], TEMPLATE, reference))
@@ -371,13 +385,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     for placeholder, key in summary_fields.items():
         anchor = annotations(anchor, key, resolved[key]) if key in mapped else present(anchor, key, placeholder)
     products = resolved['software.products']
-    if products['value'] and products['content_origin'] not in GENERATED and products['status'] in {'provided', 'observed'}:
-        placeholder = text_of(original[54])
-        set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
-        extracted['field_substitutions'].append({'index': 54, 'key': 'software.products', 'placeholder': placeholder, 'value': ''})
+    # The template marker is an input prompt, never report content.  The real
+    # product table is inserted by ``present`` when evidence is available.  A
+    # missing list is retained only in the internal gap inventory.
     present(original[54], 'software.products')
-    if products['value']:
-        set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
+    set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):

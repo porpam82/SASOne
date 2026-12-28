@@ -418,8 +418,10 @@ def license_facts(raw, source):
     result['entitlement_verified'] = False
     result['verification'] = 'Decoded supplied payload only; signature and entitlement were not verified.'
     result['facts'] = {}
-    for key, value, detail in [('customer.name', result['holder'], 'license_payload.setinit / SITEINFO NAME'),
-                                ('software.order_number', result['order'], 'license_payload.orderNumber'),
+    # The licence holder is retained as licence metadata.  It is not an
+    # independently validated engagement customer and must not populate the
+    # report's customer field.
+    for key, value, detail in [('software.order_number', result['order'], 'license_payload.orderNumber'),
                                 ('software.products', '\n'.join(result['products']), 'license_payload.setinit / PRODNUM entries')]:
         if value:
             result['facts'][key] = {'value': redact(value), 'source': source + ' / ' + detail,
@@ -542,6 +544,12 @@ def inspect_projects(path):
                             record.update(status='source_redacted', source_redacted=True,
                                           note='The authorised source already redacted this value.')
                         item['facts'][key] = record
+                if selected.get('identity.ldap.host'):
+                    ldap_source = source + ' / ' + resource.get('metadata', {}).get('name', '') + ' / SITEDEFAULT_CONF'
+                    item['facts']['identity.provider'] = {'value': 'LDAP', 'source': ldap_source,
+                                                         'status': 'observed', 'note': ''}
+                    item['facts']['identity.authentication_methods'] = {'value': 'LDAP', 'source': ldap_source,
+                                                                         'status': 'observed', 'note': ''}
             cadence_name = root + 'sas-bases/.orchestration/cadence.yaml'
             if cadence_name in names:
                 cadence = _yaml_mapping(_project_read(archive, cadence_name)).get('spec', {})

@@ -31,15 +31,16 @@ def test_service_summary_values_replace_their_placeholders(package, tmp_path, av
     assert version in summary and version not in paragraphs
     assert '[CADENCE AND VERSION]' not in summary
     if available:
-        assert 'order ORDER1' in summary and 'ORDER1' not in paragraphs
+        assert 'SAS Order Number: ORDER1' in summary and 'ORDER1' not in paragraphs
         assert '[SAS ORDER NUMBER]' not in summary
         label = 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER'
-        assert label in paragraphs and '[' + label + ']' not in paragraphs
-        assert any(e['text'] == label and e['origin'] == TEMPLATE for e in data['content_provenance']['entries'])
+        assert label not in '\n'.join(paragraphs)
+        assert 'SAS Visual Analytics' in '\n'.join(paragraphs)
+        assert 'SAS Order Number: ORDER1' in summary
         assert any(e['text'] == 'ORDER1' and e['origin'] == SOURCE for e in data['content_provenance']['entries'])
     else:
-        assert '[SAS ORDER NUMBER]' in summary
-        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' in paragraphs
+        assert '[SAS ORDER NUMBER]' not in summary
+        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' not in '\n'.join(paragraphs)
 
 
 def test_collected_deploypath_wins_and_is_never_requested_in_excel(package, tmp_path):

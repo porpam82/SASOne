@@ -32,7 +32,7 @@ def test_valid_jwt_is_structurally_read_without_payload_or_signature_exposure(pa
     assert licence['source_path'] == path.name
     assert licence['source_size'] == len(raw)
     assert licence['source_sha256'] == hashlib.sha256(raw).hexdigest()
-    assert result['facts']['customer.name']['value'] == ''
+    assert 'customer.name' not in result['facts']
     assert result['facts']['software.products']['value'] == 'SAS Visual Analytics (PRODNUM001)'
     assert result['facts']['software.products']['entitlement_verified'] is False
     serialized = json.dumps(result)
@@ -46,7 +46,7 @@ def test_license_order_matching_deployment_asset_remains_supplementary(package, 
     result = apply_web_sources(prepared_data(package), [attachment('license', path)],
                                deployment_package=deployment_package('9D3W6Q'))
     assert result['web_sources']['licenses'][0]['eligible']
-    assert result['facts']['customer.name']['status'] == 'review'
+    assert 'customer.name' not in result['facts']
     assert result['facts']['software.products']['status'] == 'observed'
     assert 'Entitlement independently verified: No.' in result['facts']['software.products']['note']
     assert result['web_sources']['deployment_package']['asset']['order_number'] == '9D3W6Q'
@@ -72,7 +72,7 @@ def test_license_order_conflict_keeps_order_alternatives_and_review_candidates(p
     assert result['facts']['software.order_number']['value'] == ''
     assert {item['value'] for item in result['facts']['software.order_number']['alternatives']} == {
         '9D3W6Q', 'OTHER_ORDER'}
-    assert result['facts']['customer.name']['status'] == 'review'
+    assert 'customer.name' not in result['facts']
     assert result['facts']['software.products']['status'] == 'review'
 
 
@@ -102,9 +102,7 @@ def test_license_customer_remains_review_while_products_are_declared(package, tm
     path.write_bytes(jwt(order='9D3W6Q', holder='Unvalidated Customer', product='Unvalidated Product'))
     result = apply_web_sources(prepared_data(package), [attachment('license', path)],
                                deployment_package=deployment_package())
-    customer = result['facts']['customer.name']
-    assert customer['value'] == '' and customer['status'] == 'review'
-    assert customer['alternatives']
+    assert 'customer.name' not in result['facts']
     products = result['facts']['software.products']
     assert products['value'] == 'Unvalidated Product (PRODNUM001)'
     assert products['status'] == 'observed'

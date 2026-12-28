@@ -161,7 +161,7 @@ def validate_report(path, extracted):
                 assert not text_of(paras[answer_index]), 'Redundant cover value/validation notice.'
             replaced_cover_placeholders.add(placeholder)
         for placeholder in placeholders:
-            if placeholder in {'[INSERT CUSTOMER NAME OR LOGO]', '[ Insert SAS Solution name ]', '[CUSTOMER]', '[CUSTOMER NAME]', '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]'}:
+            if placeholder in {'[INSERT CUSTOMER NAME OR LOGO]', '[ Insert SAS Solution name ]', '[CUSTOMER]', '[CUSTOMER NAME]', '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', '[SAS ORDER NUMBER]', '[CADENCE AND VERSION]'}:
                 continue
             replaced = len(before_boxes) if placeholder in replaced_cover_placeholders else 0
             replaced += sum(s['placeholder'] == placeholder for s in substitutions)

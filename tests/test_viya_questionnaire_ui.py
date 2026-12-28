@@ -15,6 +15,7 @@ from .support import authenticate, csrf, package_bytes, wait_ready
 NEW_REQUIRED = {
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
+    'cluster.infrastructure_as_code_owner',
     'deployment.application_exposure', 'deployment.sas_util',
     'deployment.kubernetes_deployment_account', 'deployment.server',
 }
@@ -81,6 +82,32 @@ def test_new_installation_posts_answers_with_both_viya_archives(isolated_data):
         assert job['answers']['engagement.customer_personnel']['value'] == 'Ana Silva | SAS Architect'
         assert job['answers']['engagement.sas_personnel']['value'] == 'Bob Jones | Technical Lead'
         assert job['answers']['engagement.support_cases']['value'] == '2026-12-27 | CASE-1 | Example issue | Open'
+
+
+def test_iac_owner_is_submitted_only_for_yes(isolated_data):
+    from app import db
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        common = {
+            'csrf': token, 'platform': 'viya4', 'name': 'IaC owner yes',
+            'cluster.infrastructure_as_code': 'Yes',
+            'cluster.infrastructure_as_code_owner': 'Platform Team',
+        }
+        response = client.post('/installations', follow_redirects=False, data=common,
+                               files={'archive': ('fixture.tgz', package_bytes())})
+        assert response.status_code == 303
+        yes_id = str(response.headers['location']).rsplit('/', 1)[-1]
+        assert db.get(yes_id)['answers']['cluster.infrastructure_as_code_owner']['value'] == 'Platform Team'
+
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', follow_redirects=False,
+                               data={**common, 'csrf': token, 'name': 'IaC owner no',
+                                     'cluster.infrastructure_as_code': 'No'},
+                               files={'archive': ('fixture.tgz', package_bytes())})
+        assert response.status_code == 303
+        no_id = str(response.headers['location']).rsplit('/', 1)[-1]
+        assert 'cluster.infrastructure_as_code_owner' not in db.get(no_id)['answers']
 
 
 def test_new_installation_answers_reach_generated_docx_and_pdf(isolated_data):
@@ -162,7 +189,7 @@ def test_persisted_processing_gap_list_is_the_portal_question_set():
     assert keys == set()
 
 
-def test_iac_owner_is_hidden_until_iac_is_yes():
+def test_iac_owner_is_visible_but_disabled_until_iac_is_yes():
     groups, _, _ = field_groups(_job(answers={'cluster.infrastructure_as_code': {'value': 'No'}}))
     owner = next(item['field'] for items in groups.values() for item in items
                  if item['field']['key'] == 'cluster.infrastructure_as_code_owner')

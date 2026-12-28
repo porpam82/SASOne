@@ -175,14 +175,15 @@ $$('[data-depends-key]').forEach(control => {
   const dependency = document.querySelector(`[name="${CSS.escape(key)}"]`)
     || dependencyQuestion?.querySelector('input, select, textarea')
     || dependencyQuestion;
-  const question = control.closest('[data-question]');
+  const question = control.closest('[data-question], [data-viya-question]');
   const current = () => dependency?.value ?? dependency?.dataset.fieldValue ?? '';
   const update = () => {
     if (!question) return;
     const actual = current().trim().toLowerCase();
     const expected = control.dataset.dependsValue.trim().toLowerCase();
     const visible = expected === 'yes' ? ['yes', 'sim', 'true', '1'].includes(actual) : actual === expected;
-    question.hidden = !visible;
+    question.hidden = false;
+    question.classList.toggle('portal-dependent-disabled', !visible);
     $$('input, select, textarea', question).forEach(item => { item.disabled = !visible; });
   };
   dependency?.addEventListener('change', update); dependency?.addEventListener('input', update); update();

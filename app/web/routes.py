@@ -25,6 +25,7 @@ BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
 NEW_VIYA_REQUIRED_KEYS = (
     'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
+    'cluster.infrastructure_as_code_owner',
     'deployment.application_exposure', 'deployment.sas_util',
     'deployment.kubernetes_deployment_account', 'deployment.server',
 )
@@ -411,6 +412,9 @@ async def _upload(request):
                     answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             if 'cluster.availability_zone_scope' not in answers:
                 answers['cluster.availability_zone_scope'] = {'value': '0', 'source': 'Portal default'}
+            ia_value = str(answers.get('cluster.infrastructure_as_code', {}).get('value', '')).strip().casefold()
+            if ia_value not in {'yes', 'sim', 'true', '1'}:
+                answers.pop('cluster.infrastructure_as_code_owner', None)
             for key, value in _tabular_answers(form).items() :
                 answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
             answers, attachments = await supplementary(form, folder, answers, attachments)

@@ -16,3 +16,4 @@ label{display:block;font-size:.875rem;font-weight:550;margin-bottom:.4rem}input,
 /* Keep native option text readable at the narrowest supported viewport. */
 input,select,textarea{font-weight:400}
 @media(max-width:700px){.theme-control select{max-width:112px;min-width:108px}}
+.portal-dependent-disabled input,.portal-dependent-disabled select,.portal-dependent-disabled textarea{background:var(--canvas);color:var(--secondary);opacity:.7}

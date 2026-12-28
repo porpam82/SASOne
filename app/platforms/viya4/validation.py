@@ -55,7 +55,10 @@ def validate_report(path, extracted):
             expected = logo.get('rendered_sha256') or logo.get('sha256')
             assert hashlib.sha256(actual).hexdigest() == expected, 'Customer logo hash mismatch.'
             document = etree.fromstring(result.read('word/document.xml'))
-            assert len(document.xpath('.//w:drawing[.//a:blip[@r:embed="rIdCustomerLogo"]]', namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'})) == 1, 'Customer logo must occur once in the document body.'
+            # The approved cover is itself a DrawingML text box, so the
+            # customer inline drawing is nested below that outer drawing. Count
+            # the embedded image relationship rather than ancestor drawings.
+            assert len(document.xpath('.//a:blip[@r:embed="rIdCustomerLogo"]', namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'})) == 1, 'Customer logo must occur once in the document body.'
             for name in result.namelist():
                 if name.startswith(('word/header', 'word/footer')) and name.endswith('.xml'):
                     assert b'customer-logo' not in result.read(name), 'Customer logo leaked into header or footer.'

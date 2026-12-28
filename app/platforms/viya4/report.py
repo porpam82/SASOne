@@ -119,11 +119,51 @@ def _embed_customer_logo(contents, root, logo_bytes):
     # The cover is a text box nested in the first body paragraph. Select the
     # paragraph that directly owns the placeholder, rather than its outer
     # container, so the image is rendered in the reserved cover area.
+    # Restrict cleanup to the customer drawing itself.  The cover text box is
+    # nested in a template drawing, which must remain intact for Word layout.
+    logo_drawings = root.xpath(
+        './/w:drawing[@data-customer-logo="1"] | '
+        './/w:txbxContent//w:drawing[.//a:blip[@r:embed="rIdCustomerLogo"]]',
+        namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
+                    'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'})
+    # The supplied cover has a duplicated DrawingML/VML representation.  The
+    # placeholder paragraph inside the DrawingML text box is the only stable
+    # customer-logo slot.  Select it before removing prior drawings so a
+    # second assembly pass cannot fall back to the outer body paragraph.
+    # Prefer the DrawingML text box (``wps:wsp``) over the duplicated VML
+    # fallback.  Inserting into the fallback makes Word render the image once
+    # in each alternate representation, which is why the logo appeared twice.
+    wps_ns = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape'
     cover = next((p for p in paragraphs
-                  if '[INSERT CUSTOMER NAME OR LOGO]' in ''.join(p.xpath('./w:r/w:t/text()', namespaces=NS))), None)
+                  if '[INSERT CUSTOMER NAME OR LOGO]' in
+                  ''.join(p.xpath('./w:r/w:t/text()', namespaces=NS))
+                  and p.xpath('ancestor::w:txbxContent[ancestor::wps:wsp]',
+                              namespaces={**NS, 'wps': wps_ns})), None)
     if cover is None:
-        cover = paragraphs[0]
-    for drawing in root.xpath('.//w:drawing[@data-customer-logo="1"] | .//w:drawing[.//a:blip[@r:embed="rIdCustomerLogo"]]', namespaces={**NS, 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'}):
+        # After the first pass the placeholder is gone. Reuse an existing
+        # customer drawing only when it is inside the cover text box.
+        cover = next((drawing.getparent().getparent() for drawing in logo_drawings
+                      if drawing.getparent() is not None
+                      and drawing.getparent().getparent() is not None
+                      and drawing.xpath('ancestor::w:txbxContent[ancestor::wps:wsp]',
+                                        namespaces={**NS, 'wps': wps_ns})), None)
+    if cover is None:
+        # A template variant without the placeholder still has a deterministic
+        # blank line immediately below Prepared for inside the text box.
+        prepared = next((p for p in paragraphs
+                         if ''.join(p.xpath('./w:r/w:t/text()', namespaces=NS)).strip() == 'Prepared for: '
+                         or ''.join(p.xpath('./w:r/w:t/text()', namespaces=NS)).strip() == 'Prepared for:'), None)
+        if prepared is not None and prepared.xpath('ancestor::w:txbxContent[ancestor::wps:wsp]',
+                                                   namespaces={**NS, 'wps': wps_ns}):
+            container = prepared.getparent()
+            siblings = list(container)
+            index = siblings.index(prepared)
+            cover = next((node for node in siblings[index + 1:]
+                          if node.tag == W + 'p'
+                          and not ''.join(node.xpath('./w:r/w:t/text()', namespaces=NS)).strip()), None)
+    if cover is None:
+        raise ValueError('Customer logo cover placeholder is missing.')
+    for drawing in logo_drawings:
         drawing.getparent().remove(drawing)
     run = etree.SubElement(cover, W+'r')
     drawing = etree.SubElement(run, W+'drawing', {'data-customer-logo': '1'})

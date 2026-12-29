@@ -505,6 +505,9 @@ while [ "$#" -gt 0 ]; do
   shift 2
 done
 apply_single_machine_selection
+# Additional technical files are always retained. The legacy option remains
+# accepted for automation compatibility, but cannot narrow the evidence scope.
+INCLUDE_ADDITIONAL=yes
 for dep in awk sed grep cat wc mkdir chmod rm rmdir cp mv date uname tr sort dirname dd ls sleep find env; do has "$dep" || fail "Required command is unavailable: $dep"; done
 for resource in "$SCRIPT_DIR/protect_sas94_source.awk" "$JSON_AWK" "$SYSTEM_AWK" "$FILES_AWK" "$METAPARMS_AWK" "$RESULTS_AWK" "$HUMAN_AWK" "$CATALOG" "$COMPONENTS_AWK" "$DISCOVERY_LIB" "$ENVIRONMENT_LIB" "$TIERS_LIB" "$SCRIPT_DIR/Collect-SAS94-Runtime.sas" "$SCRIPT_DIR/Collect-SAS94-Metadata.sas"; do readable_file "$resource" || fail 'Incomplete package. Keep distributed files together.'; done
 . "$ENVIRONMENT_LIB" || fail 'Environment menu unavailable. Package is incomplete.'

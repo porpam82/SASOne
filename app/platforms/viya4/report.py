@@ -789,7 +789,15 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             anchor = after(anchor, redact(deployment['text']), SOURCE, 'Allowlisted viya4-ark evidence summary')
     else:
         anchor = review(anchor, 'NEEDS REVIEW: the HTML Deployment Report was not provided for this installation. Supply the HTML report to complete this reference.')
-    extracted['collection_evidence'] = [evidence_record(item, i) for i, item in enumerate(extracted.get('source_records', []))]
+    # Keep an allowlisted archive identity in the generated report even when
+    # no deployment artifact summary exists. The digest is safe provenance and
+    # never embeds the original archive or its contents.
+    source_evidence = [evidence_record(item, i) for i, item in enumerate(extracted.get('source_records', []))]
+    for evidence in source_evidence:
+        label = ('Evidence reference: ' + evidence['source_id'] + '\nSHA-256: ' + (evidence['sha256'] or 'not available')
+                 + '\nConfidentiality policy: ' + POLICY_VERSION + '.')
+        anchor = after(anchor, label, SOURCE, evidence['source_id'])
+    extracted['collection_evidence'] = source_evidence
     if not any(key == 'deployment.server' for key, _ in todos) and not resolved['deployment.server']['value']:
         todos.append(('deployment.server', 'deployment.server'))
     extracted['report_todos'] = [*extracted.get('report_todos', []),

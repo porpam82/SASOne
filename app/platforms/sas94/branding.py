@@ -48,9 +48,11 @@ def prepare_branding(bundle, *, website=None, logo_manifest=None, answers=None):
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if not isinstance(manifest, dict) or manifest.get('schema') != 'sas94-customer-logo-v1':
         raise ValueError('Unsupported customer logo manifest.')
-    site = website_url(manifest.get('website'))
+    manifest_site = manifest.get('website')
+    site = website_url(manifest_site) if manifest_site else None
     expected = customer_website(result, answers)
-    if expected.get('status') == 'conflict' or not expected.get('value') or urlsplit(website_url(expected['value'])).hostname != urlsplit(site).hostname:
+    if (site and (expected.get('status') == 'conflict' or not expected.get('value')
+                  or urlsplit(website_url(expected['value'])).hostname != urlsplit(site).hostname)):
         raise ValueError('The logo website must match the attributed customer website; resolve absent or conflicting identities first.')
     name = manifest.get('image')
     if not isinstance(name, str) or Path(name).name != name or not name.endswith('.png'):
@@ -70,7 +72,11 @@ def prepare_branding(bundle, *, website=None, logo_manifest=None, answers=None):
     for field in ('source_url', 'locator', 'retrieved_at', 'name', 'original_asset_sha256', 'transformation'):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             raise ValueError('Logo provenance is missing: ' + field)
-    website_url(manifest['source_url'])
+    if manifest.get('origin') == 'operator_assertion':
+        if manifest['source_url'] != 'operator-uploaded customer logo':
+            raise ValueError('Operator-uploaded logo provenance is invalid.')
+    else:
+        website_url(manifest['source_url'])
     source = {'id': _identifier('customer-logo', digest, manifest), 'path': str(image_path),
               'relative_path': name, 'source_group': 'customer-logo', 'sha256': digest,
               'hash_basis': 'rendered_png', 'parser': 'customer_logo_manifest', 'status': 'parsed',

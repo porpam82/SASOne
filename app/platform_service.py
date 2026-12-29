@@ -676,7 +676,7 @@ def render_installation(job, extracted, target, number, *, source_folder=None, c
                     if source_folder else [])
     from .platforms.sas94.logo_acquisition import LogoUnavailable, publication_branding
     fallback = job.get('attachments', {}).get('customer_logo')
-    fallback_path = contained(source_folder, fallback['stored']) if fallback else None
+    fallback_path = contained(source_folder, fallback['stored']) if fallback and source_folder else None
     logo_warning = None
     try:
         extracted, logo = publication_branding(extracted, (source_folder or target.parent) / 'branding',

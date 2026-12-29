@@ -88,7 +88,7 @@ def test_sasone_browser_workflow(pytestconfig):
                 expect(page.locator('[name="customer.name"][data-sas94-control]')).to_be_visible()
                 expect(page.locator('[name="deployment.environment"][data-sas94-control]')).to_be_visible()
                 expect(page.locator('[name="document.author"][data-sas94-control]')).to_be_visible()
-                expect(page.locator('[name="identity.customer_website"][data-sas94-control]')).to_be_visible()
+                assert page.locator('[name="identity.customer_website"][data-sas94-control]').count() == 0
                 assert page.locator('[name="engagement.customer_contacts__0"]').count() == 1
                 assert page.locator('[name="engagement.sas_contacts__0"]').count() == 1
                 assert page.locator('[data-sas94] [name="document.distribution__0"]').count() == 1

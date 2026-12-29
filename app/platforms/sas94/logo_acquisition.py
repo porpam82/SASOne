@@ -122,11 +122,45 @@ def publication_branding(bundle, directory, fallback=None, *, answers=None):
     """Reuse a validated site-specific snapshot; fetch only on a cache miss."""
     record = customer_website(bundle, answers)
     site = record.get('value')
+    directory = Path(directory)
+
+    # An uploaded logo is an explicit operator assertion and takes precedence
+    # over website discovery. It also works when no website was collected.
+    if fallback:
+        try:
+            raw = Path(fallback).read_bytes()
+            png = _png(raw)
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            key = 'operator-' + hashlib.sha256(raw).hexdigest()
+            cache = directory / key
+            manifest = cache / 'manifest.json'
+            if manifest.is_file():
+                return prepare_branding(bundle, logo_manifest=manifest, answers=answers)
+            with TemporaryDirectory(dir=directory) as tmp:
+                stage = Path(tmp) / 'asset'
+                stage.mkdir(mode=0o700)
+                digest = hashlib.sha256(png).hexdigest()
+                (stage/'logo.png').write_bytes(png)
+                (stage/'manifest.json').write_text(json.dumps({'schema':'sas94-customer-logo-v1',
+                    'website':site or None, 'source_url':'operator-uploaded customer logo',
+                    'name':'Customer logo', 'locator':'operator-uploaded customer logo',
+                    'image':'logo.png', 'sha256':digest, 'original_asset_sha256':hashlib.sha256(raw).hexdigest(),
+                    'retrieved_at':datetime.now(timezone.utc).isoformat(), 'origin':'operator_assertion',
+                    'transformation':'Bounded rasterization and PNG encoding'}))
+                try:
+                    stage.rename(cache)
+                except OSError:
+                    if not manifest.is_file():
+                        raise
+            return prepare_branding(bundle, logo_manifest=manifest, answers=answers)
+        except _LOGO_ERRORS as exc:
+            _raise_if_resource_failure(exc)
+            raise LogoUnavailable('Customer logo acquisition or validation failed. Check the uploaded image.') from exc
+
     if not site or record.get('status') in {'conflict', 'not_applicable'}:
         return bundle, None
     try:
         website_url(site)
-        directory = Path(directory)
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         cache = directory / hashlib.sha256(site.encode()).hexdigest()
         manifest = cache / 'manifest.json'

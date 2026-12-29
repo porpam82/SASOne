@@ -41,7 +41,7 @@ NEW_VIYA_OPTIONAL_KEYS = (
 )
 
 SAS94_PORTAL_KEYS = ('customer.name', 'deployment.environment', 'document.author',
-                     'identity.customer_website', 'engagement.dates',
+                     'engagement.dates',
                      'engagement.customer_contacts', 'engagement.sas_contacts',
                      'document.distribution')
 ENVIRONMENT_CHOICES = ('Production', 'Pre-Production', 'UAT / Quality', 'Test',
@@ -630,11 +630,11 @@ def _simplified_editor(job, lang='pt'):
     from ..questionnaire import Field
     answers = job.get('answers') or {}
     labels = ({'customer.name':'Customer name','deployment.environment':'Environment','document.author':'Report author',
-              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates',
+              'engagement.dates':'Engagement dates',
               'engagement.customer_contacts':'Customer personnel','engagement.sas_contacts':'SAS personnel',
               'document.distribution':'Document distribution'} if lang == 'en' else
               {'customer.name':'Nome do cliente','deployment.environment':'Ambiente','document.author':'Autor do relatório',
-              'identity.customer_website':'Site do cliente','engagement.dates':'Datas do engagement',
+              'engagement.dates':'Datas do engagement',
               'engagement.customer_contacts':'Intervenientes do cliente','engagement.sas_contacts':'Intervenientes SAS',
               'document.distribution':'Distribuição do documento'})
     fields, records = [], {}
@@ -643,7 +643,7 @@ def _simplified_editor(job, lang='pt'):
     for key in keys:
         answer = answers.get(key, {})
         value = answer.get('value','') if isinstance(answer, dict) else answer
-        field = Field(key, labels[key], 'SAS 9.4 report details' if key in {'customer.name','deployment.environment','document.author','identity.customer_website'} else 'Optional details', optional=key not in {'customer.name','deployment.environment'})
+        field = Field(key, labels[key], 'SAS 9.4 report details' if key in {'customer.name','deployment.environment','document.author'} else 'Optional details', optional=key not in {'customer.name','deployment.environment'})
         if key in {'engagement.customer_contacts','engagement.sas_contacts'}:
             from ..platforms.viya4.fields import TABLE_SCHEMAS, ROLE_CHOICES
             schema_key = key

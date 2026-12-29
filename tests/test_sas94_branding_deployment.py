@@ -225,3 +225,29 @@ def test_rejected_site_image_still_allows_validated_manual_fallback(tmp_path, mo
     _, logo = logo_acquisition.publication_branding(bundle, tmp_path/'branding', ASSETS/'customer-logo-missing-en.png')
     assert logo['manifest']['origin'] == 'operator_assertion'
     assert hashlib.sha256(logo['bytes']).hexdigest() == logo['manifest']['sha256']
+
+
+def test_uploaded_logo_without_customer_website_renders_on_cover_and_pdf(tmp_path):
+    from app.documents.confidentiality import validate_docx_confidentiality
+    from app.documents.integrity import validate_docx_integrity
+    from app.documents.pdf import convert_docx_to_pdf
+    from app.platforms.sas94.logo_acquisition import publication_branding
+
+    bundle, _ = model(tmp_path / 'inputs')
+    uploaded = tmp_path / 'uploaded-logo.png'
+    uploaded.write_bytes((ASSETS / 'customer-logo-missing-en.png').read_bytes())
+    enriched, logo = publication_branding(bundle, tmp_path / 'branding', uploaded)
+    assert logo['manifest']['origin'] == 'operator_assertion'
+    assert logo['manifest']['locator'] == 'operator-uploaded customer logo'
+    assert not any(f['key'] == 'identity.customer_website' for f in enriched['facts'])
+
+    docx = tmp_path / 'report.docx'
+    result = generate_report(enriched, docx, logo=logo)
+    assert result.get('coverage', {}).get('fields')
+    assert any(f['field'] == 'customer.logo' and f['status'] in {'provided', 'confirmed'}
+               for f in result['coverage']['fields'])
+    validate_docx_integrity(docx, require_core_timestamps=True)
+    validate_docx_confidentiality(docx)
+    pdf = tmp_path / 'report.pdf'
+    exported = convert_docx_to_pdf(docx, pdf)
+    assert exported['status'] == 'passed' and exported['pages'] >= 1

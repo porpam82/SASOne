@@ -195,8 +195,9 @@ def _embed_customer_logo(contents, root, logo_bytes):
 
 def generate(extracted, answers, target, version=1, history=None, deployment_report=None, deployment_warnings=None, logo=None):
     """Fill only classified installation fields; retain the controlled template."""
-    from .fields import CLUSTER_KEYS, LDAP_KEYS, URL_KEYS
+    from .fields import CLUSTER_KEYS, LDAP_KEYS, URL_KEYS, WEB_CONTEXT_FIELDS
     resolved = sanitize_value(resolve(extracted, answers))
+    resolved['deployment.environment'] = sanitize_value(resolve(extracted, answers, fields=[WEB_CONTEXT_FIELDS[-1]])['deployment.environment'])
     extracted['report_url_exclusions'] = [c for c in extracted.get('url_candidates', []) if c.get('exclusion_reason')]
     # Apply the same rule to older saved extractions lacking route metadata.
     for key in URL_KEYS:
@@ -381,6 +382,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 set_p(paras[field_index], '')
                 set_p(paras[answer_index], '')
                 extracted.setdefault('report_todos', []).append({'key': key, 'text': 'Value required from the portal.'})
+        environment = record('deployment.environment', 'Environment')
+        if environment.get('value') and environment.get('content_origin') not in GENERATED:
+            set_p(paras[14], 'Environment: ' + environment['value'], environment['content_origin'], environment.get('source'))
+            set_p(paras[15], '')
+            extracted['cover_fields']['deployment.environment'] = {k: environment[k] for k in ('value', 'source', 'content_origin')}
         set_p(paras[17], f'Version {version}.0')
         _cover_review_status(paras[18])
         set_p(paras[19], 'Date: ' + datetime.now(timezone.utc).strftime('%B %d, %Y'))

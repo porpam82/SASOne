@@ -28,7 +28,7 @@ from .i18n import translate as _translate
 templates.env.globals['t'] = lambda key: _translate(key, 'en')
 BUSY = {'receiving','editing','queued','regenerate','extracting','generating'}
 NEW_VIYA_REQUIRED_KEYS = (
-    'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
+    'customer.name', 'document.solution_name', 'deployment.environment', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.infrastructure_as_code_owner',
     'cluster.availability_zone_scope',
     'deployment.application_exposure', 'deployment.sas_util',
@@ -39,6 +39,19 @@ NEW_VIYA_OPTIONAL_KEYS = (
     'engagement.sas_personnel', 'engagement.issues_encountered', 'engagement.resolved_issues',
     'engagement.outstanding_issues', 'engagement.support_cases', 'deployment.custom_configurations',
 )
+
+SAS94_PORTAL_KEYS = ('customer.name', 'deployment.environment', 'document.author',
+                     'identity.customer_website', 'engagement.dates',
+                     'engagement.customer_personnel', 'engagement.sas_personnel',
+                     'document.distribution')
+ENVIRONMENT_CHOICES = ('Production', 'Pre-Production', 'UAT / Quality', 'Test',
+                       'Development', 'Sandbox')
+
+def _other_answer(form, key):
+    value = str(form.get(key, '') or '').strip()
+    if value == '__other__':
+        value = str(form.get(key + '__custom', '') or '').strip()
+    return value
 
 def _tabular_answers(form):
     """Convert repeated portal table controls to the existing line format."""
@@ -314,6 +327,9 @@ def new_installation(request: Request):
             item['label'] = field.label
             item['hint'] = field.hint or ''
         item['choices'] = list(CHOICES.get(key, ()))
+        if key == 'deployment.environment':
+            item['choices'] = list(ENVIRONMENT_CHOICES) + ['__other__']
+            item['input_type'] = 'select'
         if key in TABLE_SCHEMAS:
             item['hint'] = ''
             item['table_schema'] = TABLE_SCHEMAS[key]
@@ -329,7 +345,8 @@ def new_installation(request: Request):
         if key == 'cluster.availability_zone_scope': item['value'] = '0'
         viya_questions.append(item)
     return render(request, 'new.html', max_upload=config.MAX_UPLOAD_BYTES//1024//1024,
-                  viya_questions=viya_questions)
+                  viya_questions=viya_questions, environment_choices=ENVIRONMENT_CHOICES,
+                  sas94_portal_keys=SAS94_PORTAL_KEYS)
 
 
 @router.get('/reports', response_class=HTMLResponse)
@@ -533,9 +550,23 @@ async def _upload(request):
             collections, attachments = _promote_project_zip(collections, folder, attachments)
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
             raise HTTPException(400, 'SAS 9.4 uses the web editor. Excel import is not available here.')
+        elif platform == 'sas94':
+            if any(str(form.get(key, '') or '').strip() for key in SAS94_PORTAL_KEYS):
+                for key in SAS94_PORTAL_KEYS:
+                    value = _other_answer(form, key) if key == 'deployment.environment' else str(form.get(key, '') or '').strip()
+                    if key in {'engagement.customer_personnel','engagement.sas_personnel'}:
+                        value = _tabular_answers(form).get(key, '')
+                    if value:
+                        answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
         await optional_logo(form, folder, attachments)
+        catalogue_values = {}
+        if platform == 'sas94':
+            catalogue_values = {
+                'customer': str(answers.get('customer.name', {}).get('value', '')).strip(),
+                'environment': str(answers.get('deployment.environment', {}).get('value', '')).strip(),
+            }
         db.update_revision(ident, 0, owner_id=request.state.user['id'], answers=answers, attachments=attachments,
-                           collections=collections, state='queued', stage='queued')
+                           collections=collections, state='queued', stage='queued', **catalogue_values)
     except Exception:
         db.update(ident, state='error', error='The upload did not complete. Correct the sources and try again.')
         raise
@@ -581,18 +612,37 @@ def _simplified_editor(job, lang='pt'):
     from dataclasses import asdict
     from ..questionnaire import Field
     answers = job.get('answers') or {}
-    labels = ({'customer.name':'Customer name','document.author':'Report author',
-              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates'} if lang == 'en' else
-              {'customer.name':'Nome do cliente','document.author':'Autor do relatório',
-              'identity.customer_website':'Site do cliente','engagement.dates':'Datas do engagement'})
+    labels = ({'customer.name':'Customer name','deployment.environment':'Environment','document.author':'Report author',
+              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates',
+              'engagement.customer_personnel':'Customer personnel','engagement.sas_personnel':'SAS personnel',
+              'document.distribution':'Document distribution'} if lang == 'en' else
+              {'customer.name':'Nome do cliente','deployment.environment':'Ambiente','document.author':'Autor do relatório',
+              'identity.customer_website':'Site do cliente','engagement.dates':'Datas do engagement',
+              'engagement.customer_personnel':'Intervenientes do cliente','engagement.sas_personnel':'Intervenientes SAS',
+              'document.distribution':'Distribuição do documento'})
     fields, records = [], {}
-    keys = ('customer.name','document.author','identity.customer_website','engagement.dates')
+    keys = SAS94_PORTAL_KEYS
     for key in keys:
         answer = answers.get(key, {})
         value = answer.get('value','') if isinstance(answer, dict) else answer
-        field = Field(key, labels[key], 'Cover and engagement', optional=key not in {'customer.name'})
+        field = Field(key, labels[key], 'SAS 9.4 report details' if key in {'customer.name','deployment.environment','document.author','identity.customer_website'} else 'Optional details', optional=key not in {'customer.name','deployment.environment'})
+        if key in {'engagement.customer_personnel','engagement.sas_personnel'}:
+            from ..platforms.viya4.fields import TABLE_SCHEMAS, ROLE_CHOICES
+            schema_key = 'engagement.customer_personnel' if key.endswith('customer_personnel') else 'engagement.sas_personnel'
+            table_schema = TABLE_SCHEMAS.get(schema_key)
+            role_choices = list(ROLE_CHOICES)
+        else:
+            table_schema = None
+            role_choices = []
         fields.append(field); records[key] = {'value': value or '', 'status':'provided' if value else 'missing', 'source': answer.get('source','') if isinstance(answer,dict) else ''}
-    groups = {'Cover and engagement': [{'field': {**asdict(field), 'required': not field.optional, 'readonly': False, 'depends_visible': True, 'choices': []}, 'record': records[field.key], 'answer': answers.get(field.key,{}) if isinstance(answers.get(field.key,{}),dict) else {'value':answers.get(field.key,'')}} for field in fields]}
+    groups = {}
+    for field in fields:
+        group = field.group
+        descriptor = {**asdict(field), 'required': not field.optional, 'readonly': False, 'depends_visible': True, 'choices': []}
+        if table_schema:
+            descriptor['table_schema'] = table_schema
+            descriptor['role_choices'] = role_choices
+        groups.setdefault(group, []).append({'field': descriptor, 'record': records[field.key], 'answer': answers.get(field.key,{}) if isinstance(answers.get(field.key,{}),dict) else {'value':answers.get(field.key,'')}})
     return groups, records, [asdict(field) for field in fields]
 
 
@@ -600,7 +650,8 @@ def _detail(request, job, *, submitted=None, conflict=False, validation_error=No
     groups, records, fields = _simplified_editor(job, getattr(request.state, 'lang', 'en'))
     response = render(request, 'detail.html', job=job, progress=_processing_progress(job, getattr(request.state, 'lang', 'en')), groups=groups, records=records, fields=fields,
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
-        validation_error=validation_error, pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items))
+        validation_error=validation_error, environment_choices=ENVIRONMENT_CHOICES,
+        pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items))
     if conflict:
         response.status_code = 409
     elif validation_error:
@@ -640,6 +691,17 @@ async def _edit_locked(request, ident, generate, append_schema=None):
             answers.pop(key, None)
     fields, records = fields_and_records(job)
     tabular = _tabular_answers(form) if job['platform'] == 'viya4' else {}
+    if job['platform'] == 'sas94':
+        tabular = _tabular_answers(form)
+        for key in SAS94_PORTAL_KEYS:
+            if key == 'deployment.environment':
+                value = _other_answer(form, key)
+            elif key in tabular:
+                value = tabular[key]
+            else:
+                value = str(form.get(key, '') or '').strip()
+            if value or key in form or key in tabular:
+                answers[key] = {'value': value, 'source': 'Web portal questionnaire'}
     if job['platform'] == 'viya4':
         from ..platforms.viya4.fields import PORTAL_EXCLUDED_KEYS
         submitted_excluded = {key for key in PORTAL_EXCLUDED_KEYS if key in form or 'note:' + key in form or 'clear:' + key in form}
@@ -652,6 +714,8 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         previous = answers.get(key, {})
         previous = deepcopy(previous) if isinstance(previous,dict) else {'value': previous}
         submitted_values = form.getlist(key) if hasattr(form, 'getlist') else []
+        if job['platform'] == 'sas94' and key == 'deployment.environment':
+            submitted_values = [_other_answer(form, key)]
         if key in tabular:
             submitted_values = [tabular[key]]
         if key in tabular:
@@ -734,6 +798,8 @@ async def _edit_locked(request, ident, generate, append_schema=None):
                 value['scope_review_required'] = True
     name = str(form.get('installation_name', job['name'])).strip()[:160] or job['name']
     values = dict(answers=answers, attachments=attachments, collections=collections, name=name,
+        customer=str(answers.get('customer.name', {}).get('value', job.get('customer', ''))).strip(),
+        environment=str(answers.get('deployment.environment', {}).get('value', job.get('environment', ''))).strip(),
         state='queued' if generate else ('ready' if job.get('extracted') else 'error'),
         stage='queued' if generate else 'saved', expires_at=db.expiry(), error=None)
     if not db.update_revision(ident, revision, owner_id=request.state.user['id'], **values):

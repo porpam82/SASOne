@@ -8,7 +8,7 @@ ulimit -c 0 2>/dev/null || :
 unset S94_PASSWORD S94_SECRET_FILE S94_CERT_REFERENCES S94_COMPONENT_OBSERVATIONS S94_SOURCE S94_SOURCE_SHA S94_SOURCE_KIND S94_HOST S94_COLLECTED_AT S94_PROCESS_LINKS S94_LINKS_FILE S94_CERT_INDEX S94_DISCOVERY_OUTCOMES S94_LOCAL_HOST S94_LOCAL_FQDN S94_CAPTURE_CWD S94_CAPTURE_PROBE S94_CAPTURE_STATUS S94_CAPTURE_EXIT_CODE S94_CAPTURE_OUTPUT_FILE ENV BASH_ENV CDPATH
 LC_ALL=C
 export LC_ALL
-VERSION=5.2.65
+VERSION=5.2.66
 SAS_HOME_HINT=${SAS_HOME:-}
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" 2>/dev/null && pwd -P) || exit 2
 JSON_AWK=$SCRIPT_DIR/sas94_json.awk
@@ -35,7 +35,7 @@ DOCUMENT_AUTHOR=
 REPORT_CUSTOM_CHANGES= REPORT_GROUP_PURPOSES= SUPPORT_ENTITLEMENT=
 OS_ACCOUNTS=sas,sasdemo,sassrv
 ENGAGEMENT_DATES= CUSTOMER_CONTACTS= SAS_CONTACTS= ENGAGEMENT_PREPARATION= ENGAGEMENT_COLLABORATION= ENGAGEMENT_SCOPE=
-DEPOT= PLAN= LOG_ROOTS= ADDITIONAL_ROOTS= GRID_ROOT= PM_ROOT= PM_BIN= PM_OBSERVED=no META_HOST= META_PORT=8561 META_REPOSITORY=Foundation META_USER= ACCOUNT_TYPE=technical TLS_CA=
+DEPOT= PLAN= LOG_ROOTS= ADDITIONAL_ROOTS= GRID_ROOT= PM_ROOT= PM_BIN= PSS_DIR= PM_OBSERVED=no META_HOST= META_PORT=8561 META_REPOSITORY=Foundation META_USER= ACCOUNT_TYPE=technical TLS_CA=
 META_PORT_SET=no META_REPOSITORY_SET=no
 OFFLINE=no NONINTERACTIVE=no YES=no SKIP_SAS=no
 FILE_CONTENT=original
@@ -183,16 +183,20 @@ path_prompt() {
     [ -n "$ANSWER" ] || ANSWER=$pp_default
     case $ANSWER in ''|-) P_RESULT=; return;; esac
     case $pp_kind in
-      sas_home|sas_config_root)
+      sas_home|sas_config_root|sas_config_level)
         if readable_dir "$ANSWER"; then
           if { [ "$pp_kind" = sas_home ] && sas_home_directory "$ANSWER"; } || \
-             { [ "$pp_kind" = sas_config_root ] && sas_config_directory "$ANSWER"; }; then
+             { [ "$pp_kind" = sas_config_root ] && sas_config_directory "$ANSWER"; } || \
+             { [ "$pp_kind" = sas_config_level ] && sas_level_directory "$ANSWER"; }; then
             P_RESULT=${ANSWER%/}; return
           fi
           if [ "$pp_kind" = sas_home ]; then
             say 'Pasta não reconhecida como SASHome. Indique a pasta dos produtos SAS, não a SASConfig.' >&2
           else
-            say 'Pasta de configuração inválida: deve conter Lev1, Lev2, etc., ou ser o próprio nível LevN.' >&2
+            say 'Invalid SASConfig path. Specify the exact LevN directory, such as /opt/sas/config/Lev1, not its parent.' >&2
+            for pp_level in "$ANSWER"/Lev[0-9]*; do
+              sas_level_directory "$pp_level" && say "Detected level: $pp_level" >&2
+            done
           fi
           continue
         fi;;
@@ -333,6 +337,33 @@ grid_prompt_applicable() {
     [ -z "$grid_hint" ] || { readable_dir "$grid_hint" && return 0; }
   done
   has lsid || has bhosts || has jadmin
+}
+lsf_auto_detected() {
+  for grid_hint in "${LSF_ENVDIR:-}" "${LSF_CONFDIR:-}"; do
+    [ -n "$grid_hint" ] || continue
+    readable_file "$grid_hint/lsf.conf" && return 0
+    readable_file "$grid_hint/../conf/lsf.conf" && return 0
+  done
+  return 1
+}
+resolve_grid_paths() {
+  # A single PSS root is enough for both LSF and Process Manager. Existing
+  # explicit --grid-config/--pm-config values remain authoritative.
+  [ -n "$GRID_ROOT" ] || for gp in "${LSF_ENVDIR:-}" "${LSF_CONFDIR:-}"; do
+    [ -n "$gp" ] || continue
+    if readable_file "$gp/lsf.conf"; then GRID_ROOT=$gp; break; fi
+    if readable_file "$gp/../conf/lsf.conf"; then GRID_ROOT=$gp/../conf; break; fi
+  done
+  if [ -n "$GRID_ROOT" ] && [ -z "$PM_ROOT" ]; then
+    for pp in "$GRID_ROOT/../pm/conf" "$(dirname "$(dirname "$GRID_ROOT")")/pm/conf"; do
+      if readable_file "$pp/js.conf"; then PM_ROOT=$pp; break; fi
+    done
+  fi
+  if [ -n "$PM_ROOT" ] && [ -z "$PM_BIN" ]; then
+    for pp in "$PM_ROOT/../bin" "$PM_ROOT/../../pm/bin"; do
+      if readable_executable "$pp/jadmin"; then PM_BIN=$pp; break; fi
+    done
+  fi
 }
 role_applies() {
   case ,$ROLES, in *,auto,*|*,all,*) return 0;; esac
@@ -488,73 +519,48 @@ clean_text "$OBSERVED_HOST" || OBSERVED_HOST=unknown
 STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 SERVER_LABEL=${SERVER_LABEL:-$OBSERVED_HOST}
 if [ "$NONINTERACTIVE" = no ]; then
-  say "SAS 9.4 — recolha técnica | Collector v$VERSION"
-  section 'Servidor a analisar'
-  say "Servidor detetado automaticamente: $OBSERVED_HOST"
+  say "SAS 9.4 — technical collection | Collector v$VERSION"
+  section 'Server to inspect'
+  say "Server detected automatically: $OBSERVED_HOST"
   if [ -z "$ROLES" ]; then select_tiers; apply_single_machine_selection; fi
   selection_policy
-  [ -n "$ENVIRONMENT" ] || select_environment
-  if [ "$REPORT_IDENTITY_APPLICABLE" = yes ]; then
-    section 'Identificação do cliente e do relatório'
-    [ -n "$CLIENT" ] || { prompt 'Cliente: '; CLIENT=$ANSWER; }
-    if [ -z "$CUSTOMER_WEBSITE" ]; then
-      while :; do
-        prompt 'Website oficial do cliente (para obter o logótipo; HTTPS; Enter para saltar): '
-        [ -n "$ANSWER" ] || break
-        if website_url "$ANSWER"; then CUSTOMER_WEBSITE=$ANSWER; break; fi
-        printf '\n%s\n' 'Endereço inválido. Exemplo: https://www.exemplo.pt/'
-        say 'Use HTTPS, sem utilizador/password, parâmetros (?) ou fragmento (#).'
-      done
-    fi
-    if [ -z "$DOCUMENT_AUTHOR" ]; then
-      while :; do
-        prompt 'Autor do documento (preenche o campo de autor no relatório; Enter para saltar): '
-        [ -n "$ANSWER" ] || break
-        if clean_text "$ANSWER"; then DOCUMENT_AUTHOR=$ANSWER; break; fi
-        say 'Indique um nome sem caracteres de controlo.'
-      done
-    fi
-  fi
   section 'Onde guardar os resultados'
   say 'Enter guarda na pasta indicada abaixo. Para mudar, escreva outro caminho.'
-  say 'A pasta será criada automaticamente se ainda não existir.'
-  prompt "Diretoria de resultados [$OUTPUT_ROOT]: "; OUTPUT_ROOT=${ANSWER:-$OUTPUT_ROOT}; OUTPUT_ROOT_SET=yes
-  section 'Caminhos SAS'
+  say 'The directory will be created automatically if it does not exist.'
+  prompt "Output directory [$OUTPUT_ROOT]: "; OUTPUT_ROOT=${ANSWER:-$OUTPUT_ROOT}; OUTPUT_ROOT_SET=yes
+  section 'SAS paths'
   if [ -z "$SAS_HOME" ]; then suggest "$SAS_HOME_HINT" "${SASHOME:-}" /opt/sas/SASHome /opt/sas/sashome /opt/sas/sasbin /app/sas/SASHome /app/sas/sashome /opt/SASHome; sas_home_directory "$SUGGESTION" || SUGGESTION=; path_prompt 'SASHome' "$SUGGESTION" sas_home; SAS_HOME=$P_RESULT; fi
-  if [ -z "$CONFIG_ROOT" ]; then suggest "${SAS_CONFIG_ROOT:-}" /opt/sas/config /opt/sas/sascfg /app/sas/config; sas_config_directory "$SUGGESTION" || SUGGESTION=; path_prompt 'SASConfig/SASCFG (ou Lev1/Lev2)' "$SUGGESTION" sas_config_root; CONFIG_ROOT=$P_RESULT; fi
-  if [ "$SAS_REQUIRED" = yes ] && [ -z "$SAS_EXE" ] && [ "$SKIP_SAS" = no ]; then
-    suggest_executable "${SAS_HOME:+$SAS_HOME/SASFoundation/9.4/sas}"
-    if [ -n "$SUGGESTION" ]; then SAS_EXE=$SUGGESTION
-    else
-      say 'Executável SAS não encontrado automaticamente.'
-      path_prompt 'Executável SAS' '' executable
-      SAS_EXE=$P_RESULT
-      [ -n "$SAS_EXE" ] || SAS_EXECUTABLE_SKIPPED=yes
-    fi
+  if [ -z "$CONFIG_ROOT" ]; then
+    suggest "${SAS_CONFIG_ROOT:-}" /opt/sas/config /opt/sas/sascfg /app/sas/config
+    # Interactive mode requires a specific LevN path. Do not silently turn a
+    # parent configuration folder into an arbitrary level.
+    if [ -n "$SUGGESTION" ] && sas_level_directory "$SUGGESTION"; then :; else SUGGESTION=; fi
+    path_prompt 'SASConfig level path (for example /opt/sas/config/Lev1)' "$SUGGESTION" sas_config_level
+    CONFIG_ROOT=$P_RESULT
   fi
-  if [ "$SAS_REQUIRED" = yes ] && [ "$SKIP_SAS" = no ] && [ -n "$SAS_EXE" ]; then
+  if [ "$SAS_REQUIRED" = yes ] && [ "$SKIP_SAS" = no ]; then
+    suggest_executable "${SAS_HOME:+$SAS_HOME/SASFoundation/9.4/sas}"
+    SAS_EXE=$SUGGESTION
+    [ -n "$SAS_EXE" ] || SAS_EXECUTABLE_SKIPPED=yes
     if [ "$SAS_CONFIG_SET" = no ]; then
       suggest_batch_config
-      if [ -n "$SUGGESTION" ]; then
-        SAS_CONFIG=$SUGGESTION
-        SAS_CONFIG_SELECTION=automatically-selected
-      else
-        if [ "$BATCH_COUNT" -gt 1 ]; then
-          say 'Várias configurações batch encontradas:'
-          say "$BATCH_CANDIDATES"
-        fi
-        path_prompt 'Configuração batch (sasv9.cfg)' '' file batch
-        SAS_CONFIG=$P_RESULT
-        [ -z "$P_RESULT" ] || SAS_CONFIG_SET=yes
-      fi
+      [ -z "$SUGGESTION" ] || { SAS_CONFIG=$SUGGESTION; SAS_CONFIG_SELECTION=automatically-selected; }
     fi
   fi
-  if [ -z "$GRID_ROOT" ] && grid_prompt_applicable; then
-    section 'Configuração Grid/LSF'
+  if [ -z "$GRID_ROOT" ] && grid_prompt_applicable && ! lsf_auto_detected; then
+    section 'Grid and Process Manager paths'
     suggest "${LSF_ENVDIR:-}" "${LSF_CONFDIR:-}"
-    path_prompt 'Configuração Grid/LSF' "$SUGGESTION" dir; GRID_ROOT=$P_RESULT
+    path_prompt 'PSS root directory (for example /opt/sas/pss)' "$SUGGESTION" dir; PSS_DIR=$P_RESULT
+    if [ -n "$PSS_DIR" ]; then
+      if readable_file "$PSS_DIR/lsf/conf/lsf.conf"; then GRID_ROOT=$PSS_DIR/lsf/conf
+      elif readable_file "$PSS_DIR/conf/lsf.conf"; then GRID_ROOT=$PSS_DIR/conf
+      else GRID_ROOT=$PSS_DIR; fi
+      [ -n "$PM_ROOT" ] || PM_ROOT=$PSS_DIR/pm/conf
+      [ -n "$PM_BIN" ] || PM_BIN=$PSS_DIR/pm/bin
+    fi
   fi
 fi
+resolve_grid_paths
 selection_policy
 if [ "$NONINTERACTIVE" = yes ] && [ "$SAS_REQUIRED" = yes ] && [ "$SKIP_SAS" = no ] && [ -z "$SAS_EXE" ] && [ -n "$SAS_HOME" ]; then
   # Only the selected installation in unattended mode; never another SAS on PATH.
@@ -567,7 +573,8 @@ if [ -n "$PLAN" ] && readable_dir "$PLAN"; then
   PLAN=${PLAN%/}/plan.xml
   readable_file "$PLAN" || fail 'Não foi encontrado um plan.xml legível na pasta indicada.'
 fi
-clean_text "$ENVIRONMENT" && clean_text "$SERVER_LABEL" && [ -n "$ROLES" ] || fail 'Indique ambiente, servidor e funções válidos.'
+[ -z "$ENVIRONMENT" ] || clean_text "$ENVIRONMENT" || fail 'Environment contains invalid characters.'
+clean_text "$SERVER_LABEL" && [ -n "$ROLES" ] || fail 'Server and tiers must be valid.'
 if [ "$REPORT_IDENTITY_APPLICABLE" = yes ] || [ -n "$CLIENT" ]; then clean_text "$CLIENT" || fail 'Indique um cliente válido.'; fi
 [ -n "$OUTPUT_ROOT" ] || fail 'Indique a diretoria de resultados.'
 OUTPUT_ROOT=${OUTPUT_ROOT%/}; [ -n "$OUTPUT_ROOT" ] || OUTPUT_ROOT=/
@@ -586,6 +593,17 @@ validate_extra_roots() {
   done
 }
 validate_extra_roots || fail 'Diretorias adicionais indisponíveis, demasiado amplas ou contendo a saída.'
+if [ "$NONINTERACTIVE" = no ] && [ "$YES" != yes ]; then
+  section 'Collection summary'
+  say "Server: $OBSERVED_HOST"
+  say "Tiers: $ROLES"
+  say "SASHome: ${SAS_HOME:-not supplied}"
+  say "SASConfig/LevX: ${CONFIG_ROOT:-not supplied}"
+  if grid_prompt_applicable; then say "PSS/LSF/PM: ${PSS_DIR:-${GRID_ROOT:-not supplied}} / ${PM_ROOT:-auto-detect}"; fi
+  say "Output: $OUTPUT_ROOT"
+  yes_no_prompt 'Start collection? [Y/n] ' yes
+  [ "$YES_NO_RESULT" = yes ] || { say 'Collection cancelled.'; exit 0; }
+fi
 metaparms_candidates() {
   while IFS= read -r mp_root; do
     [ -n "$mp_root" ] || continue
@@ -704,49 +722,14 @@ if [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no ] && [ "$METADATA_TIER" = yes
   fi
 fi
 if [ "$NONINTERACTIVE" = no ] && [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no ] && [ "$METADATA_TIER" = yes ] && [ -n "$SAS_EXE" ] && [ -z "$METAPARMS_FILE" ]; then
+  # Metadata connection is source-driven only. Missing metaparms.sas is
+  # recorded as unavailable and never opens a password or seven-field prompt.
   metadata_suggestions
-  if [ -n "$META_HOST" ]; then
-    section "Consulta Metadata: $META_HOST"
-  else
-    section 'Consulta Metadata (opcional)'
-    prompt 'Metadata Server (Enter para saltar): '
-    META_HOST=$ANSWER; [ "$META_HOST" != - ] || META_HOST=
-  fi
-  if [ -n "$META_HOST" ]; then
-    case $META_HOST in *[!A-Za-z0-9_.:-]*) fail 'Hostname/IP Metadata inválido.';; esac
-    prompt "Porta Metadata [$META_PORT]: "; META_PORT=${ANSWER:-$META_PORT}
-    case $META_PORT in ''|*[!0-9]*) fail 'Porta inválida.';; esac
-    [ "$META_PORT" -gt 0 ] && [ "$META_PORT" -le 65535 ] || fail 'Porta fora do intervalo.'
-    prompt "Repositório Metadata [$META_REPOSITORY]: "; META_REPOSITORY=${ANSWER:-$META_REPOSITORY}
-    prompt "Tipo de conta (administrativa/técnica/outra) [$ACCOUNT_TYPE]: "; ACCOUNT_TYPE=${ANSWER:-$ACCOUNT_TYPE}
-    if [ -n "$META_USER" ]; then
-      prompt "Utilizador Metadata [$META_USER] (Enter aceita; - salta): "
-    else
-      prompt 'Utilizador Metadata (Enter para saltar): '
-    fi
-    META_USER=${ANSWER:-$META_USER}; [ "$META_USER" != - ] || META_USER=
-    if [ -n "$META_USER" ]; then
-      clean_text "$META_REPOSITORY" && clean_text "$META_USER" && clean_text "$ACCOUNT_TYPE" || fail 'Ligação Metadata incompleta.'
-      if [ -z "$TLS_CA" ]; then path_prompt 'Ficheiro CA (TLS)' '' file; TLS_CA=$P_RESULT; fi
-      has stty && [ -t 0 ] || fail 'A password exige um terminal com stty; não foi lida.'
-      TTY_STATE=$(stty -g) || fail 'Não foi possível proteger a entrada.'
-      stty -echo || fail 'Não foi possível ocultar a password.'
-      printf 'Password Metadata (oculta): ' >&2
-      IFS= read -r S94_PASSWORD || fail 'Password não recebida.'
-      if stty "$TTY_STATE"; then TTY_STATE=; else fail 'Não foi possível restaurar o terminal.'; fi
-      printf '\n' >&2
-      clean_text "$S94_PASSWORD" || fail 'Password vazia, excessiva ou com caracteres de controlo.'
-    else
-      META_HOST= METADATA_CONNECTION_SKIPPED=yes
-      say 'Sem consulta Metadata.'
-    fi
-  else
-    METADATA_CONNECTION_SKIPPED=yes
-    say 'Sem consulta Metadata.'
-  fi
+  METADATA_CONNECTION_SKIPPED=yes
+  [ -n "$META_HOST" ] || say 'Metadata connection not available from metaparms.sas; skipped.'
 fi
 section 'A preparar a recolha'
-say 'A procurar ficheiros de configuração SAS. Aguarde...'
+  say 'Searching for SAS configuration files. Please wait...'
 [ -d "$OUTPUT_ROOT" ] || OUTPUT_ROOT_CREATED=yes
 mkdir -p "$OUTPUT_ROOT" || fail 'Não foi possível criar a diretoria de saída.'
 readable_dir "$OUTPUT_ROOT" && [ -w "$OUTPUT_ROOT" ] || fail 'Saída sem permissão de escrita.'

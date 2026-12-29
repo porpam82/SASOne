@@ -64,7 +64,7 @@ PORTAL_EXCLUDED_KEYS = frozenset({
     'urls.opensearch_dashboards', 'urls.grafana',
 })
 QUESTIONNAIRE_FIELDS = tuple(f for f in FIELDS if f.key not in PORTAL_EXCLUDED_KEYS)
-BY_KEY = {f.key: f for f in FIELDS}
+BY_KEY = {f.key: f for f in [*FIELDS, *WEB_CONTEXT_FIELDS]}
 # The template order differs from the form grouping.
 CLUSTER_KEYS = ['cluster.tenancy','cluster.infrastructure_as_code','cluster.infrastructure_as_code_owner',
  'deployment.operator_used','deployment.namespace','cluster.availability_zone_scope','deployment.application_exposure',
@@ -102,6 +102,7 @@ ENGLISH = {
     'engagement.sas_personnel': ('SAS personnel', ''),
     'engagement.support_cases': ('SAS technical support cases', ''),
     'customer.name': ('Customer name', ''),
+    'deployment.environment': ('Environment', 'Select the environment for this installation.'),
     'document.solution_name': ('SAS solution', 'Use the solution name explicitly supplied for this installation.'),
     'document.author': ('Report author', ''),
     'engagement.start_date': ('Installation start date', 'Collection dates are not installation dates.'),

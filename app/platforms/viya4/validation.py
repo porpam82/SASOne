@@ -179,6 +179,9 @@ def validate_report(path, extracted):
                 assert text_of(paras[field_index]) == selected['value'], 'Cover value did not replace its placeholder.'
                 assert not text_of(paras[answer_index]), 'Redundant cover value/validation notice.'
             replaced_cover_placeholders.add(placeholder)
+        if extracted.get('cover_fields', {}).get('deployment.environment'):
+            env = extracted['cover_fields']['deployment.environment']['value']
+            assert env in text_of(after_boxes[0]), 'Environment was not rendered on the cover.'
         for placeholder in placeholders:
             if placeholder in {'[INSERT CUSTOMER NAME OR LOGO]', '[ Insert SAS Solution name ]', '[CUSTOMER]', '[CUSTOMER NAME]', '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', '[SAS ORDER NUMBER]', '[CADENCE AND VERSION]'}:
                 continue

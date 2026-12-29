@@ -270,7 +270,7 @@ discovery_process_manager() {
   pm_executable=${1:-}
   pm_parent=
   [ -z "${GRID_ROOT:-}" ] || pm_parent=$(dirname "$(dirname "$GRID_ROOT")")
-  for pm_candidate in "${PM_ROOT:-}" "${JS_ENVDIR:-}" "${JS_TOP:+$JS_TOP/conf}" "${pm_parent:+$pm_parent/pm/conf}"; do
+  for pm_candidate in "${PM_ROOT:-}" "${JS_ENVDIR:-}" "${JS_TOP:+$JS_TOP/conf}" "${pm_parent:+$pm_parent/pm/conf}" "${GRID_ROOT:+$GRID_ROOT/../pm/conf}"; do
     [ -n "$pm_candidate" ] || continue
     if readable_file "$pm_candidate/js.conf"; then
       [ -n "${PM_ROOT:-}" ] || PM_ROOT=$pm_candidate

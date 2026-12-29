@@ -93,6 +93,7 @@ $$('[data-collection-picker]').forEach(picker => {
       });
       row.append(name, remove); list.append(row);
     });
+    $$('[data-sas94-control]').forEach(control => { control.disabled = !sas94; });
   };
   const select = incoming => {
     if (!incoming.length) return;
@@ -145,6 +146,11 @@ if (upload) {
   request.send(new FormData(upload));
   });
 }
+$$('[data-other-select]').forEach(select => {
+  const custom = select.parentElement?.querySelector('[data-other-custom]');
+  const updateOther = () => { if (!custom) return; const active = select.value === '__other__'; custom.hidden = !active; custom.disabled = !active; custom.required = active; };
+  select.addEventListener('change', updateOther); updateOther();
+});
 
 const search = $('[data-field-search]');
 if (search) search.addEventListener('input', () => {

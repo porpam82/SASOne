@@ -3,18 +3,18 @@
 
 tiers_menu_label() {
   case $1 in
-    1) TM_LABEL=Metadata;;
-    2) TM_LABEL=Compute;;
-    3) TM_LABEL='Middle Tier';;
-    4) TM_LABEL='Grid Control/Management';;
-    5) TM_LABEL='Grid Node';;
-    6) TM_LABEL='Visual Analytics/VAAR';;
-    7) TM_LABEL='Single Machine (All in One)';;
+    1) TM_LABEL='Metadata — (SAS Metadata Server)';;
+    2) TM_LABEL='Compute — (Workspace, Batch, Stored Process — non-Grid / standalone Compute)';;
+    3) TM_LABEL='Middle Tier — (SAS Web Application Server, Apache HTTP)';;
+    4) TM_LABEL='Grid Control / Management — (LSF Master, Process Manager / PSS)';;
+    5) TM_LABEL='Grid Node — (Grid Compute / LSF execution host — includes Compute)';;
+    6) TM_LABEL='Visual Analytics / LASR — (VA / VAAR / LASR server)';;
+    7) TM_LABEL='Single Machine (All-in-One) — (All tiers on this single host — exclusive)';;
   esac
 }
 
 tiers_number_menu() {
-  section 'Quais são os tiers deste servidor?'
+  section 'Which server tiers are present?'
   say ''
   for tm_index in 1 2 3 4 5 6 7; do
     tiers_menu_label "$tm_index"
@@ -35,6 +35,11 @@ tiers_menu_selected() {
 
 tiers_menu_toggle() {
   tm_toggled=$1 tm_updated=
+  if [ "$tm_toggled" = 7 ]; then
+    if tiers_menu_selected 7; then ENV_MENU_SELECTED=; else ENV_MENU_SELECTED=7; fi
+    return
+  fi
+  case ,$ENV_MENU_SELECTED, in *,7,*) ENV_MENU_SELECTED=;; esac
   # Canonical numeric order; every combination has the same parser as the
   # plain menu. Selecting several tiers never implies All in One by itself.
   for tm_choice in 1 2 3 4 5 6 7; do

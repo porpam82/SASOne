@@ -88,26 +88,26 @@ readable_file() { absolute_safe "$1" && [ -f "$1" ] && [ -r "$1" ]; }
 # Keep the original launcher path: resolving it can change $0/SASROOT behavior.
 readable_executable() { absolute_path "$1" && [ -f "$1" ] && [ -r "$1" ] && [ -x "$1" ]; }
 executable_error() {
-  if ! absolute_path "$1"; then say 'Indique o caminho absoluto do executável SAS, sem segmentos . ou .. nem caracteres de controlo.'
-  elif [ -L "$1" ] && [ ! -e "$1" ]; then say 'O link do executável não permite aceder ao destino: pode estar quebrado, ser circular ou faltar permissão de acesso.'
-  elif [ ! -e "$1" ]; then say 'Executável inexistente ou diretoria sem permissão de acesso.'
-  elif [ ! -f "$1" ]; then say 'Indique o ficheiro executável SAS; o caminho indicado não é um ficheiro regular.'
-  elif [ ! -r "$1" ]; then say 'Sem permissão de leitura do executável SAS para esta conta.'
-  elif [ ! -x "$1" ]; then say 'Sem permissão de execução do SAS para esta conta.'
-  else say 'Executável SAS indisponível; confirme o caminho e as permissões.'; fi
+  if ! absolute_path "$1"; then say 'Enter an absolute SAS executable path without . or .. segments or control characters.'
+  elif [ -L "$1" ] && [ ! -e "$1" ]; then say 'The executable link cannot reach its target. It may be broken, circular, or inaccessible.'
+  elif [ ! -e "$1" ]; then say 'The executable does not exist or its directory is inaccessible.'
+  elif [ ! -f "$1" ]; then say 'The SAS executable path must point to a regular file.'
+  elif [ ! -r "$1" ]; then say 'This account cannot read the SAS executable.'
+  elif [ ! -x "$1" ]; then say 'This account cannot execute SAS.'
+  else say 'The SAS executable is unavailable. Check the path and permissions.'; fi
 }
 protect_dir() {
-  chmod 700 "$1" 2>/dev/null || fail 'Não foi possível proteger a diretoria de recolha.'
+  chmod 700 "$1" 2>/dev/null || fail 'Unable to protect the collection directory.'
   pd_mode=$(ls -ldn "$1" 2>/dev/null | awk 'NR==1 {print substr($1,1,10)}')
-  [ "$pd_mode" = drwx------ ] || fail 'O filesystem não garante permissões privadas 0700; recolha interrompida.'
+  [ "$pd_mode" = drwx------ ] || fail 'The filesystem cannot guarantee private 0700 permissions. Collection stopped.'
 }
 protect_file() {
-  chmod 600 "$1" 2>/dev/null || fail 'Não foi possível proteger um ficheiro de recolha.'
+  chmod 600 "$1" 2>/dev/null || fail 'Unable to protect a collection file.'
   pf_mode=$(ls -ldn "$1" 2>/dev/null | awk 'NR==1 {print substr($1,1,10)}')
-  [ "$pf_mode" = -rw------- ] || fail 'O filesystem não garante permissões privadas 0600; recolha interrompida.'
+  [ "$pf_mode" = -rw------- ] || fail 'The filesystem cannot guarantee private 0600 permissions. Collection stopped.'
 }
 section() { printf '\n--- %s ---\n' "$*"; }
-prompt() { printf '\n%s' "$1" >&2; IFS= read -r ANSWER || fail 'Entrada terminada antes da confirmação.'; }
+prompt() { printf '\n%s' "$1" >&2; IFS= read -r ANSWER || fail 'Input ended before confirmation.'; }
 yes_no_prompt() {
   yn_label=$1 yn_default=$2
   while :; do
@@ -116,8 +116,8 @@ yes_no_prompt() {
     case $yn_answer in
       '') YES_NO_RESULT=$yn_default; return;;
       [sS]|[sS][iI][mM]|[yY]|[yY][eE][sS]) YES_NO_RESULT=yes; return;;
-      [nN]|[nN][aA][oO]|não|Não|NÃO|[nN][oO]) YES_NO_RESULT=no; return;;
-      *) say 'Resposta inválida. Escreva s (sim) ou n (não); Enter aceita a opção em maiúscula.';;
+      [nN]|[nN][aA][oO]|no|Não|NÃO|[nN][oO]) YES_NO_RESULT=no; return;;
+      *) say 'Invalid response. Enter y or n. Press Enter to accept the default.';;
     esac
   done
 }
@@ -125,26 +125,26 @@ path_error() {
   pe_path=$1 pe_kind=$2
   case $pe_kind in sas_home|sas_config_root) pe_kind=dir;; esac
   if ! absolute_path "$pe_path"; then
-    say 'Indique um caminho absoluto, sem segmentos . ou .. nem caracteres de controlo.'
+    say 'Enter an absolute path without . or .. segments or control characters.'
     return
   fi
   pe_parent=$pe_path
   while [ "$pe_parent" != / ]; do
     if [ -L "$pe_parent" ]; then
-      say "O caminho contém um link simbólico: $pe_parent. Indique o caminho real."
+      say "Path contains a symbolic link: $pe_parent. Enter the real path."
       return
     fi
     if [ -d "$pe_parent" ] && [ ! -x "$pe_parent" ]; then
-      say "Sem permissão para aceder à pasta: $pe_parent"
+      say "Permission denied for directory: $pe_parent"
       return
     fi
     pe_parent=${pe_parent%/*}; [ -n "$pe_parent" ] || pe_parent=/
   done
-  if [ ! -e "$pe_path" ]; then say "Caminho inexistente: $pe_path"
-  elif [ "$pe_kind" = dir ] && [ ! -d "$pe_path" ]; then say "Este caminho não é uma pasta: $pe_path"
-  elif [ "$pe_kind" != dir ] && [ ! -f "$pe_path" ]; then say "Este caminho não é um ficheiro: $pe_path"
-  elif [ ! -r "$pe_path" ]; then say "Sem permissão de leitura: $pe_path"
-  else say "Não foi possível aceder ao caminho: $pe_path"; fi
+  if [ ! -e "$pe_path" ]; then say "Path does not exist: $pe_path"
+  elif [ "$pe_kind" = dir ] && [ ! -d "$pe_path" ]; then say "This path is not a directory: $pe_path"
+  elif [ "$pe_kind" != dir ] && [ ! -f "$pe_path" ]; then say "This path is not a file: $pe_path"
+  elif [ ! -r "$pe_path" ]; then say "Read permission denied: $pe_path"
+  else say "Unable to access path: $pe_path"; fi
 }
 sas_home_directory() {
   readable_dir "$1" || return 1
@@ -176,9 +176,9 @@ path_prompt() {
     if [ -n "$pp_default" ]; then
       prompt "$pp_label [$pp_default] (Enter aceita; - salta): "
     elif [ "${4:-}" = batch ]; then
-      prompt "$pp_label (Enter para usar o padrão do SAS): "
+      prompt "$pp_label (Press Enter to use the SAS default): "
     else
-      prompt "$pp_label (Enter para saltar): "
+      prompt "$pp_label (press Enter to skip): "
     fi
     [ -n "$ANSWER" ] || ANSWER=$pp_default
     case $ANSWER in ''|-) P_RESULT=; return;; esac
@@ -191,7 +191,7 @@ path_prompt() {
             P_RESULT=${ANSWER%/}; return
           fi
           if [ "$pp_kind" = sas_home ]; then
-            say 'Pasta não reconhecida como SASHome. Indique a pasta dos produtos SAS, não a SASConfig.' >&2
+            say 'This is not a recognised SASHome. Enter the SAS product directory, not SASConfig.' >&2
           else
             say 'Invalid SASConfig path. Specify the exact LevN directory, such as /opt/sas/config/Lev1, not its parent.' >&2
             for pp_level in "$ANSWER"/Lev[0-9]*; do
@@ -292,7 +292,7 @@ tier_labels() {
     tl_seen=${tl_seen:+$tl_seen|}$tl_label
     TIER_LABELS=${TIER_LABELS:+$TIER_LABELS, }$tl_label
   done
-  TIER_LABELS=${TIER_LABELS:-Não identificado pelos dados disponíveis}
+  TIER_LABELS=${TIER_LABELS:-Not identified by available evidence}
 }
 apply_single_machine_selection() {
   [ "$ALL_IN_ONE_SELECTED" = yes ] || return 0
@@ -406,7 +406,7 @@ cleanup() {
   fi
 }
 trap cleanup 0
-trap 'printf "\nRecolha interrompida; resultados incompletos não são um pacote validado.\n" >&2; exit 130' 1 2 15
+trap 'printf "\nCollection interrupted. Incomplete results are not a validated package.\n" >&2; exit 130' 1 2 15
 
 deployment_type() {
   case $1 in
@@ -433,13 +433,13 @@ report_changes_valid() {
 }
 usage() {
   cat <<'EOF'
-SAS 9.4 — coletor POSIX Shell
+SAS 9.4 — POSIX shell collector
   sh collect_sas94.sh
-Saída por defeito: SAS94-RESULTADOS_<tiers> dentro da pasta do collector.
+Default output: SAS94-RESULTADOS_<tiers> inside the collector directory.
 Cliente, website e autor: perguntas apenas em Metadata/Single Machine.
-Nos restantes tiers, --client é opcional no modo não interativo.
+For other tiers, --client is optional in non-interactive mode.
 Para mudar a pasta: --output-root /caminho/absoluto/resultados
-Opções: --client --environment --server-label --roles --output-root
+Options: --client --environment --server-label --roles --output-root
         --deployment-type auto|single|multi (complete environment, not local roles)
         --customer-website https://www.example.com/ (stored only; no network request)
         --document-author 'Report author name' (manual report attribution)
@@ -452,20 +452,20 @@ Opções: --client --environment --server-label --roles --output-root
                              --engagement-collaboration --engagement-scope
         Report date reuses Document History; section 3.3 uses standard text.
         --sas-home --config-root --sas-executable --sas-config --depot --plan
-        --sas-config - (usar o padrão do SAS, sem seleção automática)
-        --logs (repetível) --additional (repetível) --grid-config --pm-config --tls-ca
+        --sas-config - (use the SAS default without automatic selection)
+        --logs (repeatable) --additional (repeatable) --grid-config --pm-config --tls-ca
         --metadata-server --metadata-port --metadata-repository --metadata-user
         --account-type --skip-sas --offline --non-interactive --yes
         --skip-metadata (recolher ficheiros e SAS local sem consulta Metadata)
         --include-additional yes|no
-        --file-content extracts|original (default: original; fontes privadas para análise na aplicação)
---sas-home e --config-root são repetíveis; --roles orienta, não limita a descoberta.
+        --file-content extracts|original (default: original; private sources for application analysis)
+--sas-home e --config-root are repeatable; --roles guides but does not limit discovery.
 Limites: --max-files --max-depth --max-file-bytes --max-total-bytes
          --sas-timeout --command-timeout --scan-seconds
-Legado: --logs procura configurações; logs operacionais ficam excluídos.
-        --max-log-bytes --max-log-total --log-days aceites, sem efeito neste âmbito.
-Metadata: ligação automática a partir de metaparms.sas no tier Metadata.
-Se indisponível, usa entrada interativa oculta. Não existe opção de password.
+Legado: --logs searches configuration files; operational logs are excluded.
+        --max-log-bytes --max-log-total --log-days accepted but have no effect here.
+Metadata: automatic connection a partir de metaparms.sas no tier Metadata.
+If unavailable, uses a hidden interactive input. No password option exists.
 EOF
 }
 while [ "$#" -gt 0 ]; do
@@ -475,9 +475,9 @@ while [ "$#" -gt 0 ]; do
     --skip-metadata) SKIP_METADATA=yes; shift; continue;;
     --non-interactive) NONINTERACTIVE=yes; shift; continue;; --yes) YES=yes; shift; continue;;
   esac
-  [ "$#" -ge 2 ] || fail 'Falta o valor de uma opção.'
+  [ "$#" -ge 2 ] || fail 'An option value is missing.'
   case $1 in
-    --client) CLIENT=$2;; --environment) ENVIRONMENT=$2;; --server-label) SERVER_LABEL=$2;; --roles) parse_roles "$2" || fail 'Funções inválidas.';;
+    --client) CLIENT=$2;; --environment) ENVIRONMENT=$2;; --server-label) SERVER_LABEL=$2;; --roles) parse_roles "$2" || fail 'Invalid roles.';;
     --deployment-type) deployment_type "$2" || fail 'Use --deployment-type single or multi.';;
     --customer-website) website_url "$2" || fail 'Use a public HTTPS website without credentials, query or fragment.'; CUSTOMER_WEBSITE=$2;;
     --document-author) clean_text "$2" || fail 'Invalid document author.'; DOCUMENT_AUTHOR=$2;;
@@ -500,20 +500,20 @@ while [ "$#" -gt 0 ]; do
     --max-files) MAX_FILES=$2;; --max-depth) MAX_DEPTH=$2;; --max-file-bytes) MAX_FILE_BYTES=$2;; --max-total-bytes) MAX_TOTAL_BYTES=$2;;
     --max-log-bytes) MAX_LOG_BYTES=$2;; --max-log-total) MAX_LOG_TOTAL=$2;; --log-days) LOG_DAYS=$2;;
     --sas-timeout) SAS_TIMEOUT=$2;; --command-timeout) COMMAND_TIMEOUT=$2; REGISTRY_TIMEOUT=$2;; --scan-seconds) SCAN_SECONDS=$2;;
-    *) fail 'Opção desconhecida; consultar --help.';;
+    *) fail 'Unknown option. See --help.';;
   esac
   shift 2
 done
 apply_single_machine_selection
-for dep in awk sed grep cat wc mkdir chmod rm rmdir cp mv date uname tr sort dirname dd ls sleep find env; do has "$dep" || fail "Comando básico necessário indisponível: $dep"; done
-for resource in "$SCRIPT_DIR/protect_sas94_source.awk" "$JSON_AWK" "$SYSTEM_AWK" "$FILES_AWK" "$METAPARMS_AWK" "$RESULTS_AWK" "$HUMAN_AWK" "$CATALOG" "$COMPONENTS_AWK" "$DISCOVERY_LIB" "$ENVIRONMENT_LIB" "$TIERS_LIB" "$SCRIPT_DIR/Collect-SAS94-Runtime.sas" "$SCRIPT_DIR/Collect-SAS94-Metadata.sas"; do readable_file "$resource" || fail 'Pacote incompleto; manter os ficheiros distribuídos juntos.'; done
-. "$ENVIRONMENT_LIB" || fail 'Menu de ambientes indisponível; pacote incompleto.'
-. "$TIERS_LIB" || fail 'Menu de tiers indisponível; pacote incompleto.'
+for dep in awk sed grep cat wc mkdir chmod rm rmdir cp mv date uname tr sort dirname dd ls sleep find env; do has "$dep" || fail "Required command is unavailable: $dep"; done
+for resource in "$SCRIPT_DIR/protect_sas94_source.awk" "$JSON_AWK" "$SYSTEM_AWK" "$FILES_AWK" "$METAPARMS_AWK" "$RESULTS_AWK" "$HUMAN_AWK" "$CATALOG" "$COMPONENTS_AWK" "$DISCOVERY_LIB" "$ENVIRONMENT_LIB" "$TIERS_LIB" "$SCRIPT_DIR/Collect-SAS94-Runtime.sas" "$SCRIPT_DIR/Collect-SAS94-Metadata.sas"; do readable_file "$resource" || fail 'Incomplete package. Keep distributed files together.'; done
+. "$ENVIRONMENT_LIB" || fail 'Environment menu unavailable. Package is incomplete.'
+. "$TIERS_LIB" || fail 'Tier menu unavailable. Package is incomplete.'
 for bound in "$MAX_FILES" "$MAX_DEPTH" "$MAX_FILE_BYTES" "$MAX_TOTAL_BYTES" "$MAX_LOG_BYTES" "$MAX_LOG_TOTAL" "$LOG_DAYS" "$SAS_TIMEOUT" "$COMMAND_TIMEOUT" "$SCAN_SECONDS"; do
-  case $bound in ''|*[!0-9]*) fail 'Os limites devem ser inteiros positivos.';; esac
-  [ "$bound" -gt 0 ] && [ "$bound" -le 1073741824 ] || fail 'Limite fora do intervalo permitido.'
+  case $bound in ''|*[!0-9]*) fail 'Limits must be positive integers.';; esac
+  [ "$bound" -gt 0 ] && [ "$bound" -le 1073741824 ] || fail 'Limit is outside the permitted range.'
 done
-[ "$MAX_DEPTH" -le 16 ] && [ "$MAX_FILES" -le 100000 ] && [ "$SAS_TIMEOUT" -le 86400 ] || fail 'Limites de profundidade, entradas ou sessão excessivos.'
+[ "$MAX_DEPTH" -le 16 ] && [ "$MAX_FILES" -le 100000 ] && [ "$SAS_TIMEOUT" -le 86400 ] || fail 'Depth, entry, or session limits are excessive.'
 OBSERVED_HOST=$(uname -n 2>/dev/null)
 clean_text "$OBSERVED_HOST" || OBSERVED_HOST=unknown
 STARTED=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
@@ -524,8 +524,8 @@ if [ "$NONINTERACTIVE" = no ]; then
   say "Server detected automatically: $OBSERVED_HOST"
   if [ -z "$ROLES" ]; then select_tiers; apply_single_machine_selection; fi
   selection_policy
-  section 'Onde guardar os resultados'
-  say 'Enter guarda na pasta indicada abaixo. Para mudar, escreva outro caminho.'
+  section 'Output directory'
+  say 'Press Enter to use the directory below. Enter another path to change it.'
   say 'The directory will be created automatically if it does not exist.'
   prompt "Output directory [$OUTPUT_ROOT]: "; OUTPUT_ROOT=${ANSWER:-$OUTPUT_ROOT}; OUTPUT_ROOT_SET=yes
   section 'SAS paths'
@@ -571,19 +571,19 @@ SAS_HOMES=${SAS_HOMES:-$SAS_HOME}
 CONFIG_ROOTS=${CONFIG_ROOTS:-$CONFIG_ROOT}
 if [ -n "$PLAN" ] && readable_dir "$PLAN"; then
   PLAN=${PLAN%/}/plan.xml
-  readable_file "$PLAN" || fail 'Não foi encontrado um plan.xml legível na pasta indicada.'
+  readable_file "$PLAN" || fail 'No readable plan.xml was found in the supplied directory.'
 fi
 [ -z "$ENVIRONMENT" ] || clean_text "$ENVIRONMENT" || fail 'Environment contains invalid characters.'
 clean_text "$SERVER_LABEL" && [ -n "$ROLES" ] || fail 'Server and tiers must be valid.'
-if [ "$REPORT_IDENTITY_APPLICABLE" = yes ] || [ -n "$CLIENT" ]; then clean_text "$CLIENT" || fail 'Indique um cliente válido.'; fi
-[ -n "$OUTPUT_ROOT" ] || fail 'Indique a diretoria de resultados.'
+if [ -n "$CLIENT" ]; then clean_text "$CLIENT" || fail 'Client contains invalid characters.'; fi
+[ -n "$OUTPUT_ROOT" ] || fail 'Enter an output directory.'
 OUTPUT_ROOT=${OUTPUT_ROOT%/}; [ -n "$OUTPUT_ROOT" ] || OUTPUT_ROOT=/
 absolute_safe "$OUTPUT_ROOT" || fail 'A saída deve ser um caminho absoluto sem links simbólicos ou segmentos relativos.'
 for vp in "$SAS_HOME" "$CONFIG_ROOT" "$DEPOT" "$GRID_ROOT" "$PM_ROOT"; do
-  [ -z "$vp" ] || absolute_safe "$vp" || fail 'Indique diretorias absolutas reais, sem links ou segmentos relativos.'
-  [ -z "$vp" ] || case "$OUTPUT_ROOT/" in "$vp/"*) fail 'A saída tem de ficar fora das diretorias de origem.';; esac
+  [ -z "$vp" ] || absolute_safe "$vp" || fail 'Enter real absolute directories without links or relative segments.'
+  [ -z "$vp" ] || case "$OUTPUT_ROOT/" in "$vp/"*) fail 'Output must be outside source directories.';; esac
 done
-for vp in "$PLAN" "$SAS_CONFIG" "$TLS_CA"; do [ -z "$vp" ] || absolute_safe "$vp" || fail 'Indique ficheiros com caminhos absolutos reais.'; done
+for vp in "$PLAN" "$SAS_CONFIG" "$TLS_CA"; do [ -z "$vp" ] || absolute_safe "$vp" || fail 'Enter files using real absolute paths.'; done
 validate_extra_roots() {
   printf '%s\n' "$LOG_ROOTS" "$ADDITIONAL_ROOTS" "$SAS_HOMES" "$CONFIG_ROOTS" | while IFS= read -r er; do
     [ -n "$er" ] || continue
@@ -592,7 +592,7 @@ validate_extra_roots() {
     case "$OUTPUT_ROOT/" in "$er/"*) exit 1;; esac
   done
 }
-validate_extra_roots || fail 'Diretorias adicionais indisponíveis, demasiado amplas ou contendo a saída.'
+validate_extra_roots || fail 'Additional directories are unavailable, too broad, or contain the output directory.'
 if [ "$NONINTERACTIVE" = no ] && [ "$YES" != yes ]; then
   section 'Collection summary'
   say "Server: $OBSERVED_HOST"
@@ -701,7 +701,7 @@ metadata_suggestions() {
       metaserver) META_HOST=$ms_value;;
       metaport) [ "$META_PORT_SET" = yes ] || META_PORT=$ms_value;;
       metarepository) [ "$META_REPOSITORY_SET" = yes ] || META_REPOSITORY=$ms_value;;
-      _status) say 'Ligação Metadata ambígua nos ficheiros; indique a ligação a usar.';;
+      _status) say 'Metadata connection details are ambiguous in the files. Enter an explicit connection.';;
     esac
   done <<EOF
 $ms_values
@@ -709,16 +709,16 @@ EOF
 }
 case ,$ROLES, in *,metadata,*) METADATA_TIER=yes;; esac
 if [ "$SKIP_METADATA" = yes ] || [ "$METADATA_TIER" = no ]; then META_HOST=; META_USER=; fi
-if [ "$NONINTERACTIVE" = yes ] && [ -n "$META_HOST" ]; then fail 'Credenciais Metadata exigem o diálogo interativo; não são aceites em ficheiros/argumentos.'; fi
+if [ "$NONINTERACTIVE" = yes ] && [ -n "$META_HOST" ]; then fail 'Metadata credentials require the interactive dialog and are not accepted in files or arguments.'; fi
 if [ "$NONINTERACTIVE" = no ] && [ -n "$SAS_EXE" ]; then
-  if ! readable_executable "$SAS_EXE"; then executable_error "$SAS_EXE"; say 'A recolha local será conservada e as consultas SAS ficarão por executar.'; SAS_EXE=; fi
+  if ! readable_executable "$SAS_EXE"; then executable_error "$SAS_EXE"; say 'Local collection will continue. SAS queries will be skipped.'; SAS_EXE=; fi
 fi
 if [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no ] && [ "$METADATA_TIER" = yes ] && readable_executable "$SAS_EXE"; then
   select_metaparms
   if [ -n "$METAPARMS_FILE" ]; then
-    say "Ligação Metadata obtida de metaparms.sas: $META_HOST"
+    say "Metadata connection loaded from metaparms.sas: $META_HOST"
   elif [ "$METAPARMS_STATUS" != not_found ]; then
-    say 'metaparms.sas indisponível, inválido ou ambíguo; indique a ligação Metadata.'
+    say 'metaparms.sas is unavailable, invalid, or ambiguous. Metadata collection will be skipped.'
   fi
 fi
 if [ "$NONINTERACTIVE" = no ] && [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no ] && [ "$METADATA_TIER" = yes ] && [ -n "$SAS_EXE" ] && [ -z "$METAPARMS_FILE" ]; then
@@ -731,11 +731,11 @@ fi
 section 'A preparar a recolha'
   say 'Searching for SAS configuration files. Please wait...'
 [ -d "$OUTPUT_ROOT" ] || OUTPUT_ROOT_CREATED=yes
-mkdir -p "$OUTPUT_ROOT" || fail 'Não foi possível criar a diretoria de saída.'
-readable_dir "$OUTPUT_ROOT" && [ -w "$OUTPUT_ROOT" ] || fail 'Saída sem permissão de escrita.'
+mkdir -p "$OUTPUT_ROOT" || fail 'Unable to create the output directory.'
+readable_dir "$OUTPUT_ROOT" && [ -w "$OUTPUT_ROOT" ] || fail 'Output directory is not writable.'
 seq=0
 while :; do
-  seq=$((seq+1)); [ "$seq" -le 100 ] || fail 'Não foi possível criar uma área privada.'
+  seq=$((seq+1)); [ "$seq" -le 100 ] || fail 'Unable to create a private workspace.'
   candidate=$OUTPUT_ROOT/.sas94-private-$$-$seq
   if mkdir -m 700 "$candidate" 2>/dev/null; then S94_PRIVATE=$candidate; protect_dir "$S94_PRIVATE"; break; fi
 done
@@ -757,7 +757,7 @@ if [ -n "$METAPARMS_FILE" ]; then
     METAPARMS_STATUS=loaded
   else
     META_HOST= META_USER= SECRET_FILE= METAPARMS_STATUS=changed_or_unreadable
-    say 'Ligação Metadata alterada ou indisponível; recolha local conservada.'
+    say 'Metadata connection changed or became unavailable. Local collection is preserved.'
     rm -f "$S94_PRIVATE/connection.secret"
   fi
   rm -f "$mp_snapshot"
@@ -770,7 +770,7 @@ export S94_CERT_REFERENCES
 : > "$S94_CERT_REFERENCES"
 COLLECTION_ID=sas94-$(printf '%s' "$OBSERVED_HOST" | tr -c 'A-Za-z0-9_.-' '_')-$TIER_ID-$(date -u '+%Y%m%dT%H%M%SZ')-$$-$seq
 OUT=$OUTPUT_ROOT/$COLLECTION_ID
-mkdir -m 700 "$OUT" || fail 'A pasta de resultados já existe ou não pode ser criada.'
+mkdir -m 700 "$OUT" || fail 'The results directory already exists or cannot be created.'
 protect_dir "$OUT"
 mkdir -m 700 "$OUT/collection"
 for domain in system hardware network services sas_installation sas_configuration sas_session metadata grid logs security; do mkdir -m 700 "$OUT/collection/$domain"; : > "$OUT/collection/$domain/facts.jsonl"; done
@@ -1003,7 +1003,7 @@ AWK
   elif has cmp && ! cmp -s "$eo_snapshot" "$eo_destination"; then
     rm -f "$eo_destination"; event original_content failed original_copy_mismatch "$eo_source"; return 1
   fi
-  cat "$S94_PRIVATE/original-entry.jsonl" >> "$OUT/evidence/original-files.jsonl" || fail 'Não foi possível registar os ficheiros originais; pacote não criado.'
+  cat "$S94_PRIVATE/original-entry.jsonl" >> "$OUT/evidence/original-files.jsonl" || fail 'Unable to record original files. Package was not created.'
   ORIGINAL_COUNT=$((${ORIGINAL_COUNT:-0}+1)); ORIGINAL_BYTES=$((${ORIGINAL_BYTES:-0}+eo_size))
   ORIGINAL_INDEX_BYTES=$((${ORIGINAL_INDEX_BYTES:-0}+eo_index_size))
   EXPORTED_ORIGINAL=$eo_relative
@@ -2298,11 +2298,11 @@ EOF
   for human_projection in "$OUT"/evidence/configuration/*.jsonl; do
     [ ! -f "$human_projection" ] || set -- "$@" "$human_projection"
   done
-  mkdir -p -m 700 "$OUT/ficheiros" || fail 'Não foi possível criar a pasta dos ficheiros recolhidos.'
+  mkdir -p -m 700 "$OUT/ficheiros" || fail 'Unable to create the collected-files directory.'
   if ! S94_REPORT_DIR="$OUT/reports" S94_COLLECTION_DIR="$OUT" awk -f "$HUMAN_AWK" "$@" > "$OUT/reports/RELATORIO_RECOLHA.txt"; then
-    fail 'Não foi possível criar o relatório legível; resultados conservados na pasta.'
+    fail 'Unable to create the readable report. Results remain in the directory.'
   fi
-  printf '%s\n' 'Abra RELATORIO_RECOLHA.txt nesta pasta. Inclui o resultado, as falhas e o índice da pasta ficheiros/.' > "$OUT/reports/collection-report.txt"
+  printf '%s\n' 'Open RELATORIO_RECOLHA.txt in this directory. It contains results, failures, and the collected-files index.' > "$OUT/reports/collection-report.txt"
   # Source-shaped paths are validated by the renderer before creation.
   (cd "$OUT" && { printf 'collection.json\n'; find collection evidence validation reports ficheiros -type f -print; if [ -d gerados ]; then find gerados -type f -print; fi; }) | sort > "$S94_PRIVATE/payloads"
   : > "$OUT/manifest/files.jsonl"
@@ -2325,9 +2325,9 @@ AWK
   fi
 }
 
-. "$DISCOVERY_LIB" || fail 'Biblioteca de descoberta inválida; recolha não iniciada.'
+. "$DISCOVERY_LIB" || fail 'Invalid discovery library. Collection did not start.'
 for operation in report_file_allowed discovery_add_root discovery_path_in_roots discovery_signal discovery_unlocated discovery_runtime discovery_lookup_file discovery_lifecycle discovery_scan_directory discovery_scan_roots discovery_classify discover_components selected_role_applies confirm_discovered_components collect_discovered_files export_discovered_components; do
-  command -v "$operation" >/dev/null 2>&1 || fail 'Biblioteca de descoberta incompleta; recolha não iniciada.'
+  command -v "$operation" >/dev/null 2>&1 || fail 'Incomplete discovery library. Collection did not start.'
 done
 SELECTED_ROLES=$ROLES
 # Preserve the operator's declaration separately from discovery additions.
@@ -2340,7 +2340,7 @@ for declared_role in $(printf '%s' "$SELECTED_ROLES" | tr ',' ' '); do
   esac
   DECLARED_ROLES=${DECLARED_ROLES:+$DECLARED_ROLES,}$declared_role
 done
-discover_components || fail 'Descoberta interrompida; recolha não iniciada.'
+discover_components || fail 'Discovery interrupted. Collection did not start.'
 case $METAPARMS_STATUS in
   loaded)
     event metadata_connection completed literal_metaparms_loaded "$METAPARMS_FILE"
@@ -2348,7 +2348,7 @@ case $METAPARMS_STATUS in
   ambiguous|invalid_or_unreadable|changed_or_unreadable)
     event metadata_connection partial "$METAPARMS_STATUS" "${METAPARMS_FILE:-metaparms.sas}";;
 esac
-confirm_discovered_components || fail 'Não foi possível confirmar o âmbito; recolha não iniciada.'
+confirm_discovered_components || fail 'Unable to confirm scope. Collection did not start.'
 scalar_fact system collection.server_label "$SERVER_LABEL" operator_prompt server_label confirmed manual_user
 scalar_fact system collection.roles "$DECLARED_ROLES" operator_prompt 'roles; operator selection before discovery' confirmed manual_user
 [ -z "$REPORT_CUSTOM_CHANGES" ] || scalar_fact system report.custom_changes "$REPORT_CUSTOM_CHANGES" operator_prompt 'custom_changes; scope=this_host; owner declaration' confirmed manual_user
@@ -2439,10 +2439,10 @@ say 'A recolher Linux e hardware...'
 collect_linux
 say 'A gerar o Deployment Registry...'
 collect_registry
-say 'A inventariar configurações e logs...'
+say 'Inventorying configuration files and logs...'
 collect_files
 collect_accounts
-say 'A executar as consultas SAS disponíveis...'
+say 'Running available SAS queries...'
 collect_sas
 collect_grid
 export_discovered_components
@@ -2485,9 +2485,9 @@ fi
 section 'Recolha terminada'
 awk -v mode=status_console -f "$HUMAN_AWK" "$OUT/validation/report.json"
 say ''
-say "Pacote: ${ARCHIVE:-não criado; utilizar a pasta de resultados}"
+say "Package: ${ARCHIVE:-not created. Use the output directory}"
 say ''
 say "Pasta de resultados: $OUT"
 say ''
-say "Relatório legível: $OUT/reports/RELATORIO_RECOLHA.txt"
+say "Readable report: $OUT/reports/RELATORIO_RECOLHA.txt"
 exit 0

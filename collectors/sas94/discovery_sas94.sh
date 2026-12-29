@@ -1428,9 +1428,9 @@ discovery_scan_roots() {
   DISCOVERY_CLOCK=proc DISCOVERY_CLOCK_SCALE=100
   if ! discovery_clock; then DISCOVERY_CLOCK=wall DISCOVERY_CLOCK_SCALE=1; fi
   DISCOVERY_CATALOG_DIRECTORY=$S94_PRIVATE/discovery-catalog
-  mkdir -m 700 "$DISCOVERY_CATALOG_DIRECTORY" || fail 'Não foi possível preparar o catálogo de descoberta.'
+  mkdir -m 700 "$DISCOVERY_CATALOG_DIRECTORY" || fail 'Unable to prepare the discovery catalogue.'
   for dc_kind in config sas_home depot grid logs additional; do
-    awk -F '\t' -v kind="$dc_kind" 'NR==1 || $3==kind' "$CATALOG" > "$DISCOVERY_CATALOG_DIRECTORY/$dc_kind" || fail 'Não foi possível selecionar o catálogo de descoberta.'
+    awk -F '\t' -v kind="$dc_kind" 'NR==1 || $3==kind' "$CATALOG" > "$DISCOVERY_CATALOG_DIRECTORY/$dc_kind" || fail 'Unable to select the discovery catalogue.'
   done
   discovery_native_prepare
   dscan_id=0 SCAN_EXHAUSTED=no
@@ -1794,16 +1794,16 @@ discover_components() {
   discovery_runtime
   if [ "${PM_OBSERVED:-no}" = yes ] && [ -z "${PM_ROOT:-}" ]; then
     if [ "$NONINTERACTIVE" = no ]; then
-      path_prompt 'Configuração Process Manager (pasta de js.conf)' '' dir
+      path_prompt 'Process Manager configuration directory (containing js.conf)' '' dir
       PM_ROOT=$P_RESULT
       discovery_process_manager
     fi
     [ -n "${PM_ROOT:-}" ] || event process_manager partial configuration_directory_not_located
   fi
   discovery_scan_roots
-  discovery_classify plan > "$S94_PRIVATE/discovery-plan" || fail 'Não foi possível classificar a descoberta.'
+  discovery_classify plan > "$S94_PRIVATE/discovery-plan" || fail 'Unable to classify discovery.'
   discover_installation_resources
-  discovery_classify preview > "$S94_PRIVATE/discovery-preview" || fail 'Não foi possível preparar a revisão dos componentes.'
+  discovery_classify preview > "$S94_PRIVATE/discovery-preview" || fail 'Unable to prepare the component review.'
 }
 
 selected_role_applies() {
@@ -1829,40 +1829,40 @@ collection_summary() {
   say "Ambiente: $ENVIRONMENT"
   say "Servidor: $OBSERVED_HOST"
   if [ "$ALL_IN_ONE_SELECTED" = yes ]; then
-    say 'Tiers: Single Machine (All in One)'
+    say 'Tiers: Single Machine (All-in-One)'
   else
     tier_labels "$SELECTED_ROLES" observed
     say "Tiers: $TIER_LABELS"
   fi
   if [ "$ALL_IN_ONE_SELECTED" != yes ] && [ "$DEPLOYMENT_TYPE" = 'Single Machine Deployment' ]; then
-    say 'Instalação: uma única máquina'
+    say 'Deployment: single machine'
   fi
-  [ "$DEPLOYMENT_TYPE" != 'Multi-Machine Deployment' ] || say 'Instalação: várias máquinas'
+  [ "$DEPLOYMENT_TYPE" != 'Multi-Machine Deployment' ] || say 'Deployment: multiple machines'
   say ''
-  summary_paths SASHome "${SAS_HOMES:-não indicada}"
-  summary_paths SASConfig "${CONFIG_ROOTS:-não indicada}"
+  summary_paths SASHome "${SAS_HOMES:-not supplied}"
+  summary_paths SASConfig "${CONFIG_ROOTS:-not supplied}"
   summary_paths Depot "${MEASURE_DEPOT:-$DEPOT}"
   summary_paths 'Deployment Plan' "${PLAN:-$AUTO_PLAN}"
   summary_paths 'Grid/LSF' "$GRID_ROOT"
   summary_paths 'Process Manager' "$PM_ROOT"
-  summary_paths 'Logs adicionais' "$LOG_ROOTS"
-  summary_paths 'Outras pastas' "$ADDITIONAL_ROOTS"
-  say "Resultados: $OUTPUT_ROOT"
+  summary_paths 'Additional logs' "$LOG_ROOTS"
+  summary_paths 'Other directories' "$ADDITIONAL_ROOTS"
+  say "Output: $OUTPUT_ROOT"
   if [ -n "$META_HOST" ]; then
     say "Servidor Metadata: $META_HOST"
   fi
   say ''
-  say 'Informação prevista para o relatório:'
-  say '  - Configurações SAS/Web (incluindo a configuração dos logs).'
+  say 'Information expected in the report:'
+  say '  - SAS/Web configuration, including log configuration.'
   say '    Exemplos: sasv9*.cfg, setenv.sh e logconfig*.xml.'
-  say '  - Produtos, licenças e plano de instalação, quando disponíveis.'
+  say '  - Products, licences, and installation plan when available.'
   [ "$OFFLINE" = yes ] || say '  - Sistema operativo e hardware deste servidor.'
-  [ -z "$META_HOST" ] || say '  - Servidores, bibliotecas e ligações do Metadata.'
+  [ -z "$META_HOST" ] || say '  - Metadata servers, libraries, and connections.'
   if [ "$INCLUDE_ADDITIONAL" = no ]; then
-    say 'Âmbito: tiers selecionados e ficheiros comuns.'
+    say 'Scope: selected tiers and common files.'
   fi
   say ''
-  say 'Não altera configurações nem serviços SAS. Não copia dados das tabelas.'
+  say 'No SAS configuration or services are changed. Table data is not copied.'
   say 'Lista dos ficheiros no pacote: reports/collected-files.txt'
 }
 
@@ -1874,12 +1874,7 @@ confirm_discovered_components() {
     if ! selected_role_applies "$dc_role"; then dc_extra=$((dc_extra+1)); fi
   done < "$S94_PRIVATE/discovery-preview"
   if [ "$dc_extra" -gt 0 ]; then
-    if [ "$NONINTERACTIVE" = no ] && [ "$INCLUDE_SET" = no ]; then
-      say ''
-      say 'Foram encontrados ficheiros técnicos além dos tiers selecionados.'
-      yes_no_prompt 'Incluir também esses ficheiros? [S/n]: ' yes
-      INCLUDE_ADDITIONAL=$YES_NO_RESULT
-    fi
+    INCLUDE_ADDITIONAL=yes
   fi
   ROLES=$SELECTED_ROLES
   while IFS="$TAB" read -r dc_id dc_type dc_role dc_root dc_state dc_count; do
@@ -1890,12 +1885,12 @@ confirm_discovered_components() {
   done < "$S94_PRIVATE/discovery-preview"
   collection_summary
   if [ "$FILE_CONTENT" = original ]; then
-    say 'O pacote inclui fontes de configuração e saídas de comandos. Pode conter dados sensíveis. Mantenha-o privado.'
+    say 'The package includes configuration sources and command output. It may contain sensitive data. Keep it private.'
   fi
   if [ "$YES" = no ]; then
-    [ "$NONINTERACTIVE" = no ] || fail 'Modo não interativo exige --yes para iniciar.'
-    yes_no_prompt 'Iniciar a recolha? [S/n]: ' yes
-    if [ "$YES_NO_RESULT" = no ]; then CANCELLED=yes; say 'Recolha cancelada. Nenhum pacote foi criado.'; exit 0; fi
+    [ "$NONINTERACTIVE" = no ] || fail 'Modo no interativo exige --yes para iniciar.'
+    yes_no_prompt 'Start collection? [Y/n] ' yes
+    if [ "$YES_NO_RESULT" = no ]; then CANCELLED=yes; say 'Collection cancelled. No package was created.'; exit 0; fi
   fi
 }
 

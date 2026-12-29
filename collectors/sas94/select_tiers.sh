@@ -20,12 +20,12 @@ tiers_number_menu() {
     tiers_menu_label "$tm_index"
     say "$tm_index $TM_LABEL"
   done
-  say '0 Sair'
+  say '0 Exit'
   while :; do
-    prompt 'Tiers deste servidor (1-7; ex.: 1,2): '
+    prompt 'Server tiers (1-7; for example 1,2): '
     case $ANSWER in q|Q) exit 0;; esac
     parse_menu_roles "$ANSWER" && return 0
-    say 'Seleção inválida. Escolha 1 a 7, separados por vírgulas; 0 para sair.'
+    say 'Invalid selection. Choose 1 to 7, separated by commas; 0 to exit.'
   done
 }
 
@@ -51,17 +51,17 @@ tiers_menu_toggle() {
     tm_updated=${tm_updated:+$tm_updated,}$tm_choice
   done
   ENV_MENU_SELECTED=$tm_updated
-  if [ -n "$ENV_MENU_SELECTED" ]; then ENV_MENU_MESSAGE='Prima Enter ou clique em Confirmar para continuar.'
-  else ENV_MENU_MESSAGE='Selecione um ou varios tiers; Enter confirma.'; fi
+  if [ -n "$ENV_MENU_SELECTED" ]; then ENV_MENU_MESSAGE='Press Enter or choose Confirm to continue.'
+  else ENV_MENU_MESSAGE='Select one or more tiers. Press Enter to confirm.'; fi
 }
 
 tiers_menu_draw() {
   if [ "$ENV_MENU_DRAWN" = yes ]; then printf '\033[16A\r' >&2; else printf '\r' >&2; fi
-  tm_help='Prima os numeros para marcar ou desmarcar [x].'
-  [ "$ENV_MENU_MOUSE" != yes ] || tm_help='Clique nas linhas ou prima os numeros para marcar/desmarcar [x].'
+  tm_help='Press numbers to select or clear [x].'
+  [ "$ENV_MENU_MOUSE" != yes ] || tm_help='Click rows or press numbers to select or clear [x].'
   printf '\033[2K%s\r\n\033[2K\r\n\033[2K%s\r\n\033[2K%s\r\n\033[2K\r\n' \
-    '--- Quais são os tiers deste servidor? ---' "$tm_help" \
-    'Setas: mover | Espaco ou x: marcar | Enter: confirmar' >&2
+    '--- Which server tiers are present? ---' "$tm_help" \
+    'Arrows: move | Space or x: select | Enter: confirm' >&2
   for tm_index in 1 2 3 4 5 6 7; do
     tiers_menu_label "$tm_index"
     tm_mark=' ' tm_cursor=' '
@@ -70,13 +70,13 @@ tiers_menu_draw() {
     printf '\033[2K%s %s [%s] %s\r\n' "$tm_cursor" "$tm_index" "$tm_mark" "$TM_LABEL" >&2
   done
   printf '\033[2K\r\n\033[2K%s\r\n\033[2K%s\r\n\033[2K\r\n\033[2K%s\r' \
-    '  [ Confirmar ]' '  0 Menu por numeros | q Sair' "$ENV_MENU_MESSAGE" >&2
+    '  [ Confirm ]' '  0 Number menu | q Exit' "$ENV_MENU_MESSAGE" >&2
   ENV_MENU_DRAWN=yes
 }
 
 tiers_mouse_menu() {
   TTY_STATE=$(stty -g) || return 1
-  stty -echo -icanon isig icrnl min 0 time 2 || { environment_menu_restore || fail 'Não foi possível restaurar o terminal.'; return 1; }
+  stty -echo -icanon isig icrnl min 0 time 2 || { environment_menu_restore || fail 'Unable to restore the terminal.'; return 1; }
   S94_MENU_ACTIVE=yes
   ENV_MENU_DRAWN=no ENV_MENU_PENDING=
   ENV_MENU_ESCAPE=$(printf '\033') ENV_MENU_EOT=$(printf '\004')
@@ -86,16 +86,16 @@ tiers_mouse_menu() {
   printf '\n' >&2
   environment_cursor_position
   [ "$ENV_MENU_MOUSE" != yes ] || printf '\033[?1000h\033[?1006h' >&2
-  ENV_MENU_MESSAGE='Selecione um ou varios tiers; Enter confirma.'
+  ENV_MENU_MESSAGE='Select one or more tiers. Press Enter to confirm.'
   while :; do
     if ! environment_menu_same_size; then
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
       return 1
     fi
     tiers_menu_draw
     environment_read_key
     if ! environment_menu_same_size; then
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
       return 1
     fi
     case $ENV_MENU_KEY in
@@ -107,19 +107,19 @@ tiers_mouse_menu() {
       ' '|x|X) tiers_menu_toggle "$ENV_MENU_FOCUS";;
       "$NL") ENV_MENU_KEY=confirm;;
       0|plain)
-        environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+        environment_menu_restore || fail 'Unable to restore the terminal.'
         return 1;;
       q|Q|"$ENV_MENU_EOT")
-        environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
-        say 'Recolha cancelada na escolha dos tiers.'; exit 0;;
+        environment_menu_restore || fail 'Unable to restore the terminal.'
+        say 'Collection cancelled during tier selection.'; exit 0;;
     esac
     if [ "$ENV_MENU_KEY" = confirm ]; then
       if [ -z "$ENV_MENU_SELECTED" ]; then
-        ENV_MENU_MESSAGE='Escolha pelo menos um tier.'
+        ENV_MENU_MESSAGE='Select at least one tier.'
         continue
       fi
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
-      parse_menu_roles "$ENV_MENU_SELECTED" || fail 'Seleção de tiers inválida.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
+      parse_menu_roles "$ENV_MENU_SELECTED" || fail 'Invalid tier selection.'
       return 0
     fi
   done

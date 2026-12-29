@@ -345,8 +345,10 @@ def _verify(payloads):
         raise ValueError('Unsupported shell collection schema')
     _safe_object(envelope, 'envelope')
     for field in ('environment', 'hostname', 'collection_id', 'collector_version', 'collected_utc'):
-        if (not isinstance(envelope.get(field), str) or not envelope[field].strip()
-                or re.search(r'[\x00-\x1f\x7f]', envelope[field])):
+        value = envelope.get(field)
+        allow_deferred_environment = field == 'environment' and envelope.get('report_identity_applicable') is False
+        if (not isinstance(value, str) or (not value.strip() and not allow_deferred_environment)
+                or re.search(r'[\x00-\x1f\x7f]', value or '')):
             raise ValueError('Shell collection has an invalid identity field')
     roles = envelope.get('roles')
     if not isinstance(roles, list) or not roles or any(not isinstance(r, str) or not r for r in roles):

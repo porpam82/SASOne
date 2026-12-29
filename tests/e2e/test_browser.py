@@ -56,6 +56,7 @@ def test_sasone_browser_workflow(pytestconfig):
                 page.locator('[name="cluster.infrastructure_as_code"]').select_option('Yes')
                 page.locator('[name="cluster.infrastructure_as_code_owner"]').select_option('Customer')
                 page.get_by_label('Customer name required', exact=True).fill('Browser Customer')
+                page.locator('[data-viya-questionnaire] select[name="deployment.environment"]').select_option('Production')
                 page.get_by_label('SAS solution required', exact=True).fill('SAS Viya')
                 page.get_by_label('Installation start date required', exact=True).fill('2026-12-01')
                 page.get_by_label('Installation end date required', exact=True).fill('2026-12-28')

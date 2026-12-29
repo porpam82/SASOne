@@ -93,7 +93,8 @@ $$('[data-collection-picker]').forEach(picker => {
       });
       row.append(name, remove); list.append(row);
     });
-    $$('[data-sas94-control]').forEach(control => { control.disabled = !sas94; });
+    const sas94Mode = platform?.value === 'sas94';
+    $$('[data-sas94-control]').forEach(control => { control.disabled = !sas94Mode; });
   };
   const select = incoming => {
     if (!incoming.length) return;

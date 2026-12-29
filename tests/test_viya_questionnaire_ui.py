@@ -13,7 +13,7 @@ from .support import authenticate, csrf, package_bytes, wait_ready
 
 
 NEW_REQUIRED = {
-    'customer.name', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
+    'customer.name', 'deployment.environment', 'document.solution_name', 'engagement.start_date', 'engagement.end_date',
     'cluster.tenancy', 'cluster.infrastructure_as_code', 'cluster.availability_zone_scope',
     'cluster.infrastructure_as_code_owner',
     'deployment.application_exposure', 'deployment.sas_util',
@@ -51,7 +51,7 @@ def test_new_installation_posts_answers_with_both_viya_archives(isolated_data):
         token = csrf(client.get('/installations/new'))
         response = client.post('/installations', follow_redirects=False, data={
             'csrf': token, 'platform': 'viya4', 'name': 'Initial questionnaire',
-            'customer.name': 'Portal customer', 'document.solution_name': 'Portal solution',
+            'customer.name': 'Portal customer', 'deployment.environment': 'Production', 'document.solution_name': 'Portal solution',
             'engagement.start_date': '2026-12-27', 'engagement.end_date': '2026-12-28',
             'cluster.tenancy': 'Dedicated', 'cluster.infrastructure_as_code': 'No',
             'cluster.availability_zone_scope': '2', 'deployment.application_exposure': 'Private',

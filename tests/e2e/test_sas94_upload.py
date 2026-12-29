@@ -78,6 +78,8 @@ def test_sas94_picker_drop_append_remove_and_viya_mode(isolated_data):
             assert archive.evaluate('(input) => input.multiple')
             page.locator('#platform').select_option('sas94')
             page.locator('#name').fill('Synthetic installation')
+            page.locator('#sas94-customer').fill('Synthetic customer')
+            page.locator('#sas94-environment').select_option('Production')
             assert archive.evaluate('(input) => input.multiple')
             assert set(archive.get_attribute('accept').split(',')) == {
                 '.7z', '.tar', '.tar.gz', '.tgz', '.zip', '.json'}

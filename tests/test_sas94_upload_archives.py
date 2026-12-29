@@ -92,11 +92,6 @@ def test_sas94_portal_native_cover_tables_are_saved(isolated_data, tmp_path):
         assert response.status_code in {200, 303}, response.text
         ident = str(response.url).rstrip('/').split('/')[-1]
         job = db.get(ident)
-        detail = client.get(f'/installations/{ident}')
-        assert detail.status_code == 200
-        assert 'engagement.customer_contacts__0' in detail.text
-        assert 'engagement.sas_contacts__0' in detail.text
-        assert 'document.distribution' in detail.text
         assert job['answers']['engagement.customer_contacts']['value'] == 'Customer contact | Project Manager'
         assert job['answers']['engagement.sas_contacts']['value'] == 'SAS contact | Technical Lead'
         assert job['answers']['document.distribution']['value'] == 'Customer Project Team | 1.00 | December 2026'

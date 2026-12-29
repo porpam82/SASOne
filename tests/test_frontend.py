@@ -83,7 +83,7 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         help_page = client.get('/help?lang=en')
         assert help_page.status_code == 200
         assert 'Sample report previews' not in help_page.text
-        assert 'workflow-diagram' in help_page.text
+        assert 'workflow-visual' in help_page.text
         assert help_page.text.count('data-workflow-step=') == 4
         assert '01' in help_page.text and 'Download Word &amp; PDF' in help_page.text
         assert 'Delivery Impact' in response.text

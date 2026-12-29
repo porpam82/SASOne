@@ -1,20 +1,34 @@
 {% macro workflow_visual() %}
 <section class="workflow-visual" data-workflow-visual data-active-stage="1" aria-label="{{ t('workflow_diagram_label') }}">
-  <svg class="workflow-diagram" viewBox="0 0 980 360" role="img" aria-labelledby="workflow-diagram-title workflow-diagram-desc">
-    <title id="workflow-diagram-title">{{ t('workflow_diagram_label') }}</title><desc id="workflow-diagram-desc">{{ t('workflow_diagram_desc') }}</desc>
-    <g class="workflow-zone workflow-zone-customer"><text x="24" y="28">{{ t('customer_environments') }}</text>
-      <rect x="24" y="52" width="270" height="86" rx="14"/><rect class="workflow-accent" x="24" y="52" width="270" height="5" rx="2"/>
-      <circle class="workflow-dot" cx="48" cy="82" r="7"/><text class="workflow-card-title" x="68" y="88">{{ t('sas94_linux') }}</text><text class="workflow-card-subtitle" x="48" y="116">{{ t('sas94_scope') }}</text>
-      <rect x="24" y="156" width="270" height="86" rx="14"/><rect class="workflow-accent" x="24" y="156" width="270" height="5" rx="2"/>
-      <circle class="workflow-dot workflow-dot-teal" cx="48" cy="186" r="7"/><text class="workflow-card-title" x="68" y="192">{{ t('viya4_platform') }}</text><text class="workflow-card-subtitle" x="48" y="220">{{ t('viya4_scope') }}</text>
-      <rect class="workflow-pill" x="24" y="270" width="270" height="40" rx="20"/><text class="workflow-pill-text" x="159" y="295" text-anchor="middle">{{ t('readonly_packages') }}</text>
-    </g>
-    <path class="workflow-connector workflow-connector-one" d="M294 95 C360 95 370 150 430 170"/><path class="workflow-connector workflow-connector-two" d="M294 198 C360 198 370 190 430 180"/>
-    <g class="workflow-zone workflow-zone-engine"><rect class="workflow-engine" x="430" y="128" width="210" height="104" rx="16"/><text class="workflow-engine-title" x="535" y="171" text-anchor="middle">sasOne</text><text class="workflow-engine-subtitle" x="535" y="197" text-anchor="middle">{{ t('engine_subtitle') }}</text></g>
-    <path class="workflow-connector workflow-connector-three" d="M640 180 C700 180 720 180 770 180"/>
-    <g class="workflow-zone workflow-zone-deliverables"><text x="770" y="28">{{ t('customer_deliverables') }}</text><rect class="workflow-document" x="770" y="52" width="186" height="220" rx="12"/><rect class="workflow-document-header" x="770" y="52" width="186" height="48" rx="12"/><rect class="workflow-document-header-fill" x="770" y="88" width="186" height="12"/><text class="workflow-document-title" x="863" y="77" text-anchor="middle">{{ t('installation_report') }}</text><text class="workflow-document-subtitle" x="863" y="121" text-anchor="middle">{{ t('word_pdf') }}</text><rect class="workflow-mini-architecture" x="792" y="139" width="52" height="40" rx="5"/><path d="M801 167h34M801 157h34M810 148v24M825 148v24"/><rect class="workflow-meta" x="858" y="143" width="75" height="7" rx="3"/><rect class="workflow-meta" x="858" y="158" width="61" height="7" rx="3"/><rect class="workflow-meta" x="858" y="173" width="70" height="7" rx="3"/><rect class="workflow-ready" x="778" y="206" width="170" height="34" rx="17"/><text class="workflow-ready-text" x="863" y="228" text-anchor="middle">{{ t('handover_ready') }}</text></g>
-  </svg>
-  <div class="workflow-strip workflow-interactive" role="list">{% for key,num in [('collect','01'),('upload_configure','02'),('generate_validate','03'),('download_reports','04')] %}<button type="button" class="workflow-step{% if loop.first %} is-active{% endif %}" data-workflow-step="{{ loop.index }}" role="listitem"><strong>{{ num }}</strong><span>{{ t(key) }}</span></button>{% endfor %}</div>
-  <p class="workflow-stage-explanation" data-workflow-explanation data-stage1="{{ t('workflow_stage_1') }}" data-stage2="{{ t('workflow_stage_2') }}" data-stage3="{{ t('workflow_stage_3') }}" data-stage4="{{ t('workflow_stage_4') }}">{{ t('workflow_stage_1') }}</p>
+  <div class="workflow-card">
+    <div class="workflow-interactive workflow-stepbar" role="list" aria-label="{{ t('workflow_diagram_label') }}">
+      {% for key,num in [('collect','01'),('upload_configure','02'),('generate_validate','03'),('download_reports','04')] %}
+      <button type="button" class="workflow-step{% if loop.first %} is-active{% endif %}" data-workflow-step="{{ loop.index }}" role="listitem"><strong>{{ num }}</strong><span>{{ t(key) }}</span></button>
+      {% endfor %}
+    </div>
+    <div class="workflow-flow" role="group" aria-label="{{ t('workflow_diagram_desc') }}">
+      <svg class="workflow-connectors" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true">
+        <path class="workflow-connector workflow-connector-desktop workflow-connector-left" d="M300 112 C345 112 365 145 410 155"/>
+        <path class="workflow-connector workflow-connector-desktop workflow-connector-right" d="M590 155 C635 145 655 112 700 112"/>
+        <path class="workflow-connector workflow-connector-mobile" d="M500 226 C500 245 500 255 500 274"/>
+        <path class="workflow-connector workflow-connector-mobile" d="M500 546 C500 565 500 575 500 594"/>
+      </svg>
+      <div class="workflow-zone workflow-zone-customer" data-workflow-zone="1" role="button" tabindex="0">
+        <p class="workflow-zone-label">{{ t('customer_environments') }}</p>
+        <article class="workflow-platform-card"><span class="workflow-status-dot"></span><div><h3>{{ t('sas94_linux') }}</h3><p>{{ t('sas94_scope') }}</p></div></article>
+        <article class="workflow-platform-card"><span class="workflow-status-dot workflow-status-dot-teal"></span><div><h3>{{ t('viya4_platform') }}</h3><p>{{ t('viya4_scope') }}</p></div></article>
+        <div class="workflow-collection-pill">{{ t('readonly_packages') }}</div>
+      </div>
+      <div class="workflow-zone workflow-zone-engine" data-workflow-zone="3" role="button" tabindex="0">
+        <p class="workflow-zone-label">{{ t('engine_label') }}</p>
+        <article class="workflow-engine-card"><img src="/static/branding/logo-sasone-dark.png" alt="SASOne"><p>{{ t('engine_subtitle') }}</p></article>
+      </div>
+      <div class="workflow-zone workflow-zone-deliverables" data-workflow-zone="4" role="button" tabindex="0">
+        <p class="workflow-zone-label">{{ t('customer_deliverables') }}</p>
+        <article class="workflow-report-card"><header>{{ t('installation_report') }}</header><strong>{{ t('word_pdf') }}</strong><div class="workflow-report-layout"><span class="workflow-report-icon"></span><span class="workflow-report-lines"><i></i><i></i><i></i></span></div><span class="pill ready">{{ t('handover_ready') }}</span></article>
+      </div>
+    </div>
+    <div class="workflow-caption"><strong data-workflow-stage-label data-stage1="01 · {{ t('collect') }}" data-stage2="02 · {{ t('upload_configure') }}" data-stage3="03 · {{ t('generate_validate') }}" data-stage4="04 · {{ t('download_reports') }}">01 · {{ t('collect') }}</strong><span data-workflow-explanation data-stage1="{{ t('workflow_stage_1') }}" data-stage2="{{ t('workflow_stage_2') }}" data-stage3="{{ t('workflow_stage_3') }}" data-stage4="{{ t('workflow_stage_4') }}">{{ t('workflow_stage_1') }}</span></div>
+  </div>
 </section>
 {% endmacro %}

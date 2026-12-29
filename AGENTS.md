@@ -196,3 +196,9 @@ bytes through import, resolution and the actual rendered Word cells, including
 highlight, order, scoped answers and source hashes. A populated row, passing
 parser or LibreOffice preview cannot close a Microsoft Word finding. Preserve
 the old evidence and record any missing or unverified links explicitly.
+
+## Frontend visual verification
+
+After any change to `app/web/templates/`, `app/web/static/`, or web routes, run the browser verification in a disposable temporary `DATA_DIR`. Use Playwright Chromium to capture real screenshots at 1440x900 and 390x844 for light and dark themes in English and Portuguese on all affected pages, including `/`, `/installations/new`, an installation detail page, `/collectors`, `/help`, `/settings`, and `/login`. Open and inspect every PNG before reporting completion. Check logo contrast, icon sizes, sidebar containment, table alignment, status pills, buttons, and clipped text.
+
+The Playwright assertions must verify that every `.icon` SVG is at most 24x24 and is not a solid black block, no sidebar child or `.nav-item` overflows the sidebar, document width does not exceed the viewport, browser console errors and CSP violations are zero, and English pages contain no Portuguese UI labels. Remove temporary screenshots outside `diagnostics/` before committing.

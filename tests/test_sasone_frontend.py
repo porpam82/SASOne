@@ -41,4 +41,4 @@ def test_language_toggle_sets_cookie_and_detail_has_two_collapsed_editor_cards(i
 
 def test_standard_report_download_name_uses_customer_and_environment(isolated_data):
     from app.web.routes import _report_download_name
-    assert _report_download_name({'platform': 'viya4', 'customer': 'Acme / North', 'environment': 'TEST', 'answers': {}}, 2, 'docx') == 'SAS® Viya 4 - Acme - North - TEST - Post-Engagement Implementation Report - v2.00.docx'
+    assert _report_download_name({'platform': 'viya4', 'customer': 'Acme / North', 'environment': 'TEST', 'answers': {}}, 2, 'docx') == 'SAS® Viya 4 Acme - North - TEST - Post-Engagement Implementation Report v2.00.docx'

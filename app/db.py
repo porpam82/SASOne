@@ -127,8 +127,12 @@ def list_for_user(user_id, *, limit=100, offset=0, search='', platform=None):
         escaped = search.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
         arguments.extend(['%' + escaped + '%'] * 3)
     with connect() as conn:
-        return [dict(row) for row in conn.execute('''SELECT id,name,created_at,updated_at,expires_at,state,
-            generation,platform,customer,environment,topology,revision,stage FROM installations WHERE ''' +
+        return [dict(row) for row in conn.execute('''SELECT i.id,i.name,i.created_at,i.updated_at,i.expires_at,i.state,
+            i.generation,i.platform,i.customer,i.environment,i.topology,i.revision,i.stage,
+            (SELECT v.number FROM versions v WHERE v.installation_id=i.id ORDER BY v.number DESC LIMIT 1) AS latest_version,
+            (SELECT CASE WHEN instr(v.manifest, 'report.pdf') > 0 THEN 1 ELSE 0 END FROM versions v
+             WHERE v.installation_id=i.id ORDER BY v.number DESC LIMIT 1) AS latest_pdf
+            FROM installations i WHERE ''' +
             ' AND '.join(clauses) + ' ORDER BY updated_at DESC LIMIT ? OFFSET ?',
             arguments + [min(max(int(limit), 1), 500), max(int(offset), 0)])]
 

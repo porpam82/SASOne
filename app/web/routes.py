@@ -278,12 +278,6 @@ def _catalog(request):
     if platform not in PLATFORMS:
         platform = None
     rows = db.list_for_user(request.state.user['id'], limit=26, offset=(page-1)*25, search=search, platform=platform)
-    for row in rows:
-        job = db.get_for_user(row['id'], request.state.user['id'], include_extracted=False)
-        latest = (job or {}).get('versions', [])[:1]
-        row['latest_version'] = latest[0].get('number') if latest else None
-        row['latest_word'] = bool(latest)
-        row['latest_pdf'] = bool(latest and any(item.get('path') == 'report.pdf' for item in (latest[0].get('manifest') or {}).get('files', [])))
     return dict(installations=rows[:25], page=page, has_next=len(rows)>25, query=search,
                 selected_platform=platform or '', max_upload=config.MAX_UPLOAD_BYTES//1024//1024)
 
@@ -306,8 +300,12 @@ def new_installation(request: Request):
     for key in (*NEW_VIYA_REQUIRED_KEYS, *NEW_VIYA_OPTIONAL_KEYS):
         field = BY_KEY[key]
         item = asdict(field)
-        item['label'] = ENGLISH.get(key, (field.label, ''))[0]
-        item['hint'] = ENGLISH.get(key, (field.label, field.hint or ''))[1] or field.hint or ''
+        if getattr(request.state, 'lang', 'en') == 'en':
+            item['label'] = ENGLISH.get(key, (field.label, ''))[0]
+            item['hint'] = ENGLISH.get(key, (field.label, field.hint or ''))[1] or field.hint or ''
+        else:
+            item['label'] = field.label
+            item['hint'] = field.hint or ''
         item['choices'] = list(CHOICES.get(key, ()))
         if key in TABLE_SCHEMAS:
             item['table_schema'] = TABLE_SCHEMAS[key]
@@ -461,22 +459,25 @@ async def _upload(request):
     return RedirectResponse('/installations/'+ident, status_code=303)
 
 
-def _processing_progress(job):
+def _processing_progress(job, lang='en'):
     state = job['state']
     titles = {
-        'queued': 'Queued for processing', 'regenerate': 'Queued for a new version',
-        'receiving': 'A receber files', 'editing': 'Saving information',
-        'extracting': 'Validating and extracting collections', 'generating': 'Generating the Word report',
+        'queued': 'Queued for processing' if lang == 'en' else 'Em fila para processamento',
+        'regenerate': 'Queued for a new version' if lang == 'en' else 'Em fila para nova versão',
+        'receiving': 'Receiving files' if lang == 'en' else 'A receber ficheiros',
+        'editing': 'Saving information' if lang == 'en' else 'A guardar informação',
+        'extracting': 'Validating and extracting collections' if lang == 'en' else 'A validar e extrair recolhas',
+        'generating': 'Generating the Word report' if lang == 'en' else 'A gerar o relatório Word',
     }
     title = titles.get(state, '')
     elapsed = None
     if state in {'extracting', 'generating'}:
         title = {
-            'starting': 'Starting collection processing',
-            'verification': 'A verificar a confidencialidade e a integridade do Word',
-            'evidence': 'Saving version evidence',
-            'publication': 'Publishing the Word report',
-            'publication_recovery': 'Recovering the Word publication',
+            'starting': 'Starting collection processing' if lang == 'en' else 'A iniciar o processamento da recolha',
+            'verification': 'Verifying Word confidentiality and integrity' if lang == 'en' else 'A verificar a confidencialidade e a integridade do Word',
+            'evidence': 'Saving version evidence' if lang == 'en' else 'A guardar a evidência da versão',
+            'publication': 'Publishing the Word report' if lang == 'en' else 'A publicar o relatório Word',
+            'publication_recovery': 'Recovering the Word publication' if lang == 'en' else 'A recuperar a publicação Word',
         }.get(job.get('stage'), title)
         started = (job.get('progress') or {}).get('started_at')
         if started:
@@ -486,20 +487,19 @@ def _processing_progress(job):
     return {'stage_label': title, 'elapsed': elapsed}
 
 
-def _simplified_editor(job):
+def _simplified_editor(job, lang='pt'):
     # Viya uses the existing resolved questionnaire catalogue. SAS 9.4 keeps a
     # small cover editor and deliberately avoids the expensive technical review
     # structures that the simplified page does not display.
     if job.get('platform') == 'viya4':
-        return field_groups(job)
+        return field_groups(job, lang=lang)
     from dataclasses import asdict
     from ..questionnaire import Field
     answers = job.get('answers') or {}
     labels = {'customer.name':'Customer name','document.author':'Report author',
-              'customer.website':'Customer website','engagement.start_date':'Engagement start date',
-              'engagement.end_date':'Engagement end date'}
+              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates'}
     fields, records = [], {}
-    keys = ('customer.name','document.author','customer.website','engagement.start_date','engagement.end_date')
+    keys = ('customer.name','document.author','identity.customer_website','engagement.dates')
     for key in keys:
         answer = answers.get(key, {})
         value = answer.get('value','') if isinstance(answer, dict) else answer
@@ -510,8 +510,8 @@ def _simplified_editor(job):
 
 
 def _detail(request, job, *, submitted=None, conflict=False, validation_error=None):
-    groups, records, fields = _simplified_editor(job)
-    response = render(request, 'detail.html', job=job, progress=_processing_progress(job), groups=groups, records=records, fields=fields,
+    groups, records, fields = _simplified_editor(job, getattr(request.state, 'lang', 'en'))
+    response = render(request, 'detail.html', job=job, progress=_processing_progress(job, getattr(request.state, 'lang', 'en')), groups=groups, records=records, fields=fields,
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
         validation_error=validation_error, pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items))
     if conflict:
@@ -579,7 +579,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         if (source_controlled(job['platform'],key) or records.get(key,{}).get('editable') is False
                 or records.get(key,{}).get('method') == 'template_standard') and key in form:
             if value not in {'',str(records.get(key,{}).get('value') or ''),str(previous.get('value') or '')}:
-                return _detail(request,job,submitted=submitted,validation_error='Este campo depende de evidência verificada ou de texto controlado. Corrija as fontes; pode acrescentar uma nota.')
+                return _detail(request,job,submitted=submitted,validation_error=('This field depends on verified evidence or controlled text. Correct the sources or add a note.' if getattr(request.state, 'lang', 'en') == 'en' else 'Este campo depende de evidência verificada ou de texto controlado. Corrija as fontes ou acrescente uma nota.'))
             value = str(previous.get('value') or '')
         if len(value)>12000 or len(note)>4000:
             return _detail(request, job, submitted=submitted, validation_error='Uma resposta ou nota excede o limite permitido.')
@@ -674,7 +674,7 @@ async def append_row(request: Request, ident: str):
         revision = _revision(form)
         submitted = {key:str(value) for key,value in form.multi_items() if not isinstance(value,UploadFile) and key!='csrf'}
         if job['platform'] != 'sas94':
-            raise HTTPException(404, 'As linhas adicionais aplicam-se ao editor SAS94.')
+            raise HTTPException(404, 'Additional rows apply to the SAS 9.4 editor.')
         if revision != job['revision'] or job['state'] in BUSY:
             return _detail(request,job,submitted=submitted,conflict=True)
         from ..platforms.sas94.web_editing import row_schema
@@ -682,7 +682,7 @@ async def append_row(request: Request, ident: str):
             schema = row_schema(job.get('extracted') or {}, str(form.get('table','')),
                                 str(form.get('host','')).strip() or None)
         except ValueError:
-            return _detail(request,job,submitted=submitted,validation_error='Selecione uma tabela e, quando aplicável, uma máquina identificada nas fontes.')
+            return _detail(request,job,submitted=submitted,validation_error=('Select a table and, when applicable, a machine identified in the sources.' if getattr(request.state, 'lang', 'en') == 'en' else 'Selecione uma tabela e, quando aplicável, uma máquina identificada nas fontes.'))
         return await _edit_locked(request,ident,False,append_schema=schema)
 
 
@@ -736,10 +736,12 @@ def _report_download_name(job, version, extension):
         value = ''.join(ch for ch in str(value) if ord(ch) >= 32 and ord(ch) != 127)
         for char in '/\\:*?"<>|': value = value.replace(char, '-')
         return ' '.join(value.split()).strip(' .') or 'Installation'
-    parts = ['SAS® 9.4' if job.get('platform') == 'sas94' else 'SAS® Viya 4', clean(customer)]
-    if environment: parts.append(clean(environment))
-    parts += ['Post-Engagement Implementation Report', f'v{int(version)}.00']
-    return ' - '.join(parts) + '.' + extension
+    platform_label = 'SAS® 9.4' if job.get('platform') == 'sas94' else 'SAS® Viya 4'
+    result = f'{platform_label} {clean(customer)}'
+    if environment:
+        result += ' - ' + clean(environment)
+    result += f' - Post-Engagement Implementation Report v{int(version)}.00.{extension}'
+    return result
 
 
 def _content_disposition(download_name):
@@ -782,7 +784,7 @@ def download_report(request: Request, ident: str, version: int):
     found = _version(job, version)
     path = contained(config.DATA_DIR/ident/'reports', found['filename'])
     if not path.is_file():
-        raise HTTPException(404, 'O file desta versão não está disponível.')
+        raise HTTPException(404, 'The file for this version is not available.')
     from ..documents.integrity import DocxIntegrityError, validate_docx_integrity
     manifest = found.get('manifest') or {}
     try:
@@ -844,7 +846,7 @@ def original(request: Request, ident: str):
         return download_collection(request, ident, job['collections'][-1]['id'])
     path = config.DATA_DIR/ident/'input'/'archive.tgz'
     if not path.is_file():
-        raise HTTPException(404, 'O file original não está disponível.')
+        raise HTTPException(404, 'The original file is not available.')
     return FileResponse(path, filename=job['archive_name'], media_type='application/gzip',
                         headers={'X-Artifact-Policy':'restricted-original'})
 

@@ -20,7 +20,7 @@ def test_every_approved_page_renders_sasone_navigation(isolated_data):
             assert document.xpath('//*[@id="main-content"]')
             assert document.xpath('//a[@href="#main-content"]')
             assert document.xpath('//select[@data-theme-select]/option[@value="system"]')
-            assert document.xpath('//img[contains(@src,"logo-sasone.png")]')
+            assert document.xpath('//img[contains(@src,"logo-sasone.png") or contains(@src,"logo-sasone-dark.png")]')
             assert not document.xpath('//script[not(@src)]')
             assert not document.xpath('//*[@onclick or @onload]')
 

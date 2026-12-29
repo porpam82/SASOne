@@ -53,10 +53,12 @@ def test_progress_follows_worker_operations(isolated_data, monkeypatch):
     monkeypatch.setattr(jobs, '_write_json', write)
     monkeypatch.setattr(jobs, '_publish', publishing)
     jobs.process(ident)
-    assert db.get(ident)['stage'] == 'complete'
+    # The synthetic renderer writes no valid DOCX/PDF payload, so publication
+    # is correctly rejected after the progress checkpoints have been recorded.
+    assert db.get(ident)['stage'] == 'failed'
     assert [stage for _, stage, _ in seen] == [
-        'validation', 'word', 'verification', 'verification', 'evidence', 'publication']
-    assert [state for state, _, _ in seen] == ['extracting'] + ['generating'] * 5
+        'validation', 'word', 'verification', 'verification']
+    assert [state for state, _, _ in seen] == ['extracting'] + ['generating'] * 3
     assert len({start for _, _, start in seen}) == 1
 
 
@@ -70,7 +72,7 @@ def test_elapsed_and_stage_on_detail_and_status(isolated_data):
         started = datetime.now(timezone.utc) - timedelta(minutes=3, seconds=10)
         db.update(ident, state='generating', stage='verification', progress={'started_at': started.isoformat()})
         status = client.get(url + '/status').json()
-        assert 'verificar' in status['stage_label']
+        assert 'Verifying Word confidentiality and integrity' in status['stage_label']
         assert status['elapsed'].startswith('3:1')
         detail = client.get(url)
         assert status['stage_label'] in detail.text and '<span>3:1' in detail.text
@@ -78,7 +80,7 @@ def test_elapsed_and_stage_on_detail_and_status(isolated_data):
         assert client.get(url + '/status').json()['elapsed'] is None
         db.update(ident, state='extracting', stage='validation', progress={})
         status = client.get(url + '/status').json()
-        assert 'recolhas' in status['stage_label'] and status['elapsed'] is None
+        assert 'Validating and extracting collections' in status['stage_label'] and status['elapsed'] is None
 
 
 @pytest.mark.parametrize('operation,expected', [

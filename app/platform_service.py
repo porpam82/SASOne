@@ -518,9 +518,15 @@ def _manual_topology(bundle, answers):
     return manual_topology(bundle, answers)
 
 
-def field_groups(job):
+def field_groups(job, lang='pt'):
     fields, records = fields_and_records(job)
     groups = {}
+    group_labels = {
+        'Instalação':'Installation', 'Documento':'Document', 'Intervenientes':'Personnel',
+        'Incidentes e suporte':'Incidents and support', 'Cluster':'Cluster',
+        'Armazenamento':'Storage', 'Identidade':'Identity', 'Segurança':'Security',
+        'LDAP':'LDAP', 'URLs':'URLs', 'Deployment':'Deployment',
+    }
     viya_gap_keys = None
     if job.get('platform') == 'viya4':
         persisted = (job.get('extracted') or {}).get('questionnaire_gaps')
@@ -552,6 +558,9 @@ def field_groups(job):
                 and not portal_zero_default):
             continue
         descriptor = asdict(field)
+        if lang == 'en':
+            from .platforms.viya4.fields import ENGLISH
+            descriptor['label'], descriptor['hint'] = ENGLISH.get(field.key, (field.label, field.hint or ''))
         if job.get('platform') == 'viya4':
             from .platforms.viya4.fields import CHOICES, ROLE_CHOICES, TABLE_SCHEMAS
             record = records[field.key]
@@ -597,8 +606,17 @@ def field_groups(job):
                                   or source_controlled(job.get('platform','viya4'), field.key)
                                   or records[field.key].get('editable') is False
                                   or records[field.key].get('method') == 'template_standard')
-        groups.setdefault(field.group, []).append({'field': descriptor,
+        group_name = group_labels.get(field.group, field.group) if lang == 'en' else field.group
+        groups.setdefault(group_name, []).append({'field': descriptor,
             'record': records[field.key], 'answer': answer})
+    if lang == 'en':
+        from .platforms.viya4.fields import ENGLISH
+        translated = []
+        for field in fields:
+            item = asdict(field)
+            item['label'], item['hint'] = ENGLISH.get(field.key, (field.label, field.hint or ''))
+            translated.append(item)
+        return groups, records, translated
     return groups, records, [asdict(field) for field in fields]
 
 

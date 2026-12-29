@@ -27,7 +27,7 @@ class UploadLimit:
             message=await receive()
             size+=len(message.get('body',b''))
             if size>maximum:
-                raise StarletteHTTPException(413,'O envio excede o limite permitido.')
+                raise StarletteHTTPException(413,'The upload exceeds the permitted limit.')
             return message
         return await self.app(scope,limited_receive,send)
 
@@ -54,11 +54,11 @@ async def browser_context(request,call_next):
     wants_json=path.endswith('/status') or path.startswith('/api/') or 'application/json' in request.headers.get('accept','')
     length=request.headers.get('content-length','0')
     if length.isdigit() and int(length)>config.MAX_UPLOAD_BYTES+55*1024*1024:
-        response=JSONResponse({'detail':'O envio excede o limite permitido.'},status_code=413)
+        response=JSONResponse({'detail':'The upload exceeds the permitted limit.'},status_code=413)
     elif not user and not public:
-        response=JSONResponse({'detail':'Autenticação necessária.'},status_code=401) if wants_json or request.method not in {'GET','HEAD'} else RedirectResponse('/login',status_code=303)
+        response=JSONResponse({'detail':'Authentication required.' if request.state.lang == 'en' else 'Autenticação necessária.'},status_code=401) if wants_json or request.method not in {'GET','HEAD'} else RedirectResponse('/login',status_code=303)
     elif user and user['must_change_password'] and not public and path not in {'/account/password','/logout'}:
-        response=JSONResponse({'detail':'Altere a palavra-passe temporária antes de continuar.','code':'password_change_required'},status_code=403) if wants_json or request.method not in {'GET','HEAD'} else RedirectResponse('/account/password',status_code=303)
+        response=JSONResponse({'detail':'Change the temporary password before continuing.' if request.state.lang == 'en' else 'Altere a palavra-passe temporária antes de continuar.','code':'password_change_required'},status_code=403) if wants_json or request.method not in {'GET','HEAD'} else RedirectResponse('/account/password',status_code=303)
     else:
         response=await call_next(request)
     if path=='/login' and new_login_token and not user and request.method=='GET':
@@ -68,7 +68,7 @@ async def browser_context(request,call_next):
     # A no-referrer policy makes Chromium send Origin: null on native form
     # navigations. Preserve the origin for same-site forms; omit it externally.
     response.headers['Referrer-Policy']='same-origin'
-    response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     if request.query_params.get('lang') in {'en','pt'}:
         response.set_cookie('viyadocsas_lang', request.query_params['lang'], max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
     return response
@@ -78,8 +78,8 @@ async def form_data(request):
     form=await request.form(max_files=config.MAX_UPLOAD_FILES,max_fields=config.MAX_FORM_FIELDS,max_part_size=64*1024)
     origin=request.headers.get('origin')
     if origin and (urlsplit(origin).netloc != request.url.netloc or urlsplit(origin).scheme != request.url.scheme):
-        raise HTTPException(403,'A origem do pedido não é válida.')
+        raise HTTPException(403,'The request origin is not valid.')
     if not hmac.compare_digest(str(form.get('csrf','')).encode(),request.state.csrf.encode()):
-        raise HTTPException(403,'A sessão mudou. Atualize a página e tente novamente.')
+        raise HTTPException(403,'The session changed. Refresh the page and try again.')
     return form
 

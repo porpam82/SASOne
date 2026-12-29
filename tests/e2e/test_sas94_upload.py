@@ -85,11 +85,11 @@ def test_sas94_picker_drop_append_remove_and_viya_mode(isolated_data):
             archive.set_input_files(_file('midtier.tar.gz'))
             _drop(page, 'shared.zip')
             expect(page.locator('[data-file-list] li')).to_have_count(4)
-            page.get_by_role('button', name='Remover compute.tar', exact=True).click()
+            page.get_by_role('button', name='Remove compute.tar', exact=True).click()
             expect(page.locator('[data-file-list] li')).to_have_count(3)
             assert archive.evaluate('(input) => [...input.files].map(file => file.name)') == [
                 'metadata.7z', 'midtier.tar.gz', 'shared.zip']
-            page.get_by_role('button', name='Carregar e processar', exact=True).click()
+            page.get_by_role('button', name='Load and process', exact=True).click()
             expect(page.locator('[data-form-error]')).to_contain_text('Synthetic transport inspected.')
             assert submissions == [[('archive', 'metadata.7z'), ('archive', 'midtier.tar.gz'),
                                     ('archive', 'shared.zip')]]
@@ -100,11 +100,11 @@ def test_sas94_picker_drop_append_remove_and_viya_mode(isolated_data):
             expect(page.locator('[data-selection-error]')).to_be_visible()
             assert not archive.evaluate('(input) => input.checkValidity()')
             for name in ('metadata.7z', 'midtier.tar.gz', 'shared.zip'):
-                page.get_by_role('button', name='Remover ' + name, exact=True).click()
+                page.get_by_role('button', name='Remove ' + name, exact=True).click()
             archive.set_input_files(_file('viya.tgz'))
             expect(page.locator('[data-file-list] li')).to_have_count(1)
             expect(page.locator('[data-selection-error]')).to_be_hidden()
-            assert archive.get_attribute('accept') == '.tgz,.tar.gz'
+            assert archive.get_attribute('accept') == '.tgz,.tar.gz,.zip'
             archive.set_input_files(_file('replacement.tar.gz'))
             assert archive.evaluate('(input) => [...input.files].map(file => file.name)') == ['viya.tgz', 'replacement.tar.gz']
 
@@ -121,7 +121,7 @@ def test_existing_sas94_installation_uses_same_additive_controls(isolated_data):
         db.update(ident, state='error')
         with _browser(client) as (page, submissions):
             page.goto('http://viyadocsas.test/installations/' + ident)
-            page.get_by_text('Corrigir ou acrescentar fontes', exact=True).click()
+            page.locator('details.editor-card').nth(1).locator('summary').click()
             archive = page.locator('#replacement')
             assert archive.evaluate('(input) => input.multiple')
             assert '.7z' in archive.get_attribute('accept').split(',')
@@ -129,9 +129,8 @@ def test_existing_sas94_installation_uses_same_additive_controls(isolated_data):
             archive.set_input_files([_file('grid-node-1.7z'), _file('grid-node-2.7z')])
             _drop(page, 'grid-node-3.tar')
             expect(page.locator('[data-file-list] li')).to_have_count(4)
-            page.get_by_role('button', name='Remover grid-node-2.7z', exact=True).click()
-            page.get_by_role('button', name='Guardar alterações', exact=True).click()
-            page.wait_for_url('**/save')
+            page.get_by_role('button', name='Remove grid-node-2.7z', exact=True).click()
+            page.get_by_role('button', name='Save & generate new version', exact=True).click()
             assert submissions == [[('archive', 'grid-control.7z'), ('archive', 'grid-node-1.7z'),
                                     ('archive', 'grid-node-3.tar')]]
 
@@ -143,4 +142,4 @@ def test_native_sas94_multiple_selection_does_not_require_javascript(isolated_da
         page = html.fromstring(client.get('/installations/new').text)
         archive = page.xpath('//input[@id="archive"]')[0]
         assert 'multiple' in archive.attrib
-        assert '.7z' in archive.attrib['accept'].split(',')
+        assert archive.attrib['accept'].split(',') == ['.tgz', '.tar.gz', '.zip']

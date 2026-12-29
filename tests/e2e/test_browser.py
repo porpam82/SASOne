@@ -54,19 +54,30 @@ def test_sasone_browser_workflow(pytestconfig):
                 expect(page.locator('[data-viya-questionnaire]')).to_be_visible()
                 expect(page.locator('[name="cluster.infrastructure_as_code_owner"]')).to_be_visible()
                 page.locator('[name="cluster.infrastructure_as_code"]').select_option('Yes')
-                page.locator('[name="cluster.infrastructure_as_code_owner"]').fill('Platform Team')
+                page.locator('[name="cluster.infrastructure_as_code_owner"]').select_option('Customer')
+                page.get_by_label('Customer name required', exact=True).fill('Browser Customer')
+                page.get_by_label('SAS solution required', exact=True).fill('SAS Viya')
+                page.get_by_label('Installation start date required', exact=True).fill('2026-12-01')
+                page.get_by_label('Installation end date required', exact=True).fill('2026-12-28')
+                page.get_by_label('Shared or Dedicated Kubernetes cluster required', exact=True).select_option('Dedicated')
+                page.get_by_label('Application exposure required', exact=True).select_option('Private')
+                page.get_by_label('SAS Util required', exact=True).fill('UTILLOC observed')
+                page.get_by_label('Kubernetes deployment account required', exact=True).fill('sas-deployer')
+                page.get_by_label('Deployment server required', exact=True).fill('deploy.example.test')
                 page.locator('#name').fill('Browser SASOne installation')
                 page.locator('#archive').set_input_files({'name':'cluster.tgz','mimeType':'application/gzip','buffer':package_bytes()})
                 page.get_by_role('button', name='Load and process', exact=True).click()
-                expect(page.get_by_role('link', name='Download Word v1', exact=True)).to_be_visible(timeout=60000)
+                report_versions = page.get_by_label('Report versions')
+                expect(report_versions.get_by_role('link', name='Download Word v1', exact=True)).to_be_visible(timeout=60000)
                 assert len(page.locator('details.editor-card').all()) == 2
                 assert not page.locator('details.editor-card[open]').count()
                 assert not page.locator('[role=tab]').count()
-                with page.expect_download() as download: page.get_by_role('link', name='Download Word v1', exact=True).click()
+                with page.expect_download() as download: report_versions.get_by_role('link', name='Download Word v1', exact=True).click()
                 report = Path(download.value.path()).read_bytes(); assert report.startswith(b'PK')
                 with ZipFile(io.BytesIO(report)) as archive:
                     text=''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
-                assert 'Platform Team' in text
+                assert 'Browser Customer' in text
+                assert 'SAS Viya' in text
                 page.goto(base + '/language/pt?next=/'); expect(page).to_have_url(base + '/')
                 assert page.locator('html').get_attribute('lang') == 'pt'
                 assert not errors, errors

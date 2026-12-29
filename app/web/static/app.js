@@ -35,6 +35,8 @@ if (platform) {
       group.hidden = !visible;
       $$('input, select, textarea', group).forEach(control => { control.disabled = !visible; });
     }));
+    $$('[data-sas94-helper]').forEach(item => { item.hidden = !sas94; });
+    $$('[data-viya-helper]').forEach(item => { item.hidden = sas94; });
     const archive = $('#archive');
     if (archive) {
       archive.accept = sas94 ? '.7z,.tar,.tar.gz,.tgz,.zip,.json' : '.tgz,.tar.gz,.zip';
@@ -108,12 +110,12 @@ if (upload) {
   upload.addEventListener('submit', event => {
   event.preventDefault();
   const button = uploadButton, error = $('[data-form-error]', upload), progress = $('[data-upload-progress]', upload);
-  error.hidden = true; progress.hidden = false; button.disabled = true;
+  error.hidden = true; if (progress) progress.hidden = false; button.disabled = true;
   const request = new XMLHttpRequest(); request.open('POST', upload.action);
   request.upload.addEventListener('progress', event => {
-    if (event.lengthComputable) { const percent = Math.round(event.loaded / event.total * 100); $('progress', progress).value = percent; $('span', progress).textContent = percent < 100 ? `${ui('uploading')} ${percent}%` : ui('uploaded'); }
+    if (event.lengthComputable) { const percent = Math.round(event.loaded / event.total * 100); if (progress) { const meter = $('progress', progress), label = $('span', progress); if (meter) meter.value = percent; if (label) label.textContent = percent < 100 ? `${ui('uploading')} ${percent}%` : ui('uploaded'); } }
   });
-  const fail = message => { dirty = true; error.textContent = message; error.hidden = false; progress.hidden = true; button.disabled = false; error.tabIndex = -1; error.focus(); };
+  const fail = message => { dirty = true; error.textContent = message; error.hidden = false; if (progress) progress.hidden = true; button.disabled = false; error.tabIndex = -1; error.focus(); };
   request.onload = () => {
     if (request.status >= 200 && request.status < 300) { dirty = false; window.location.assign(request.responseURL); }
     else {
@@ -200,14 +202,17 @@ if (polling) {
       const result = await response.json();
       if (['ready', 'error'].includes(result.state)) {
         if (!dirty) { window.location.reload(); return; }
-        elapsed.hidden = true;
+        if (elapsed) elapsed.hidden = true;
         $('[data-processing-title]', polling).textContent = result.state === 'error' ? ui('processingAttention') : ui('processingComplete');
         $('[data-poll-message]', polling).textContent = result.error || ui('saveBeforeUpdate');
         return;
       }
       $('[data-processing-title]', polling).textContent = result.stage_label;
-      elapsed.hidden = result.elapsed == null;
-      $('span', elapsed).textContent = result.elapsed || '';
+      if (elapsed) {
+        elapsed.hidden = result.elapsed == null;
+        const elapsedText = $('span', elapsed);
+        if (elapsedText) elapsedText.textContent = result.elapsed || '';
+      }
       $('[data-poll-message]', polling).textContent = '';
       delay = 1500;
     } catch (_) { $('[data-poll-message]', polling).textContent = ui('temporary'); delay = Math.min(delay * 2, 10000); }

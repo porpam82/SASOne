@@ -6,9 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}SASOne · Technical documentation{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
   <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/ui-strings.js"></script>
@@ -16,31 +13,31 @@
   <link rel="icon" href="/static/branding/favicon-sasone.png" type="image/png">
 </head>
 <body class="{% if not workspace_access %}public-page{% endif %}">
-<a class="skip-link" href="#main-content">Skip to content</a>
-{% if workspace_access %}
+<a class="skip-link" href="#main-content">{{ t('skip_to_content') }}</a>
+  {% if workspace_access %}
 <aside class="sidebar" id="main-navigation" data-navigation>
-  <a class="brand" href="/" aria-label="SASOne — Installations"><img src="/static/branding/logo-sasone.png" alt="SASOne" width="150"></a>
-  <p class="nav-label">WORKSPACE</p>
+  <a class="brand" href="/" aria-label="SASOne — Installations"><img src="/static/branding/logo-sasone-dark.png" alt="SASOne" width="150"></a>
+  <p class="nav-label">{{ t('workspace') }}</p>
   <nav aria-label="Primary navigation">
     {% set navigation = [('/', t('installations'), 'installation'), ('/collectors', t('collectors'), 'collection'), ('/help', t('help'), 'help'), ('/settings', t('settings'), 'settings')] %}
     {% for href,label,icon in navigation %}{% set selected = (href == '/' and (request.url.path == '/' or request.url.path.startswith('/installations'))) or (href != '/' and request.url.path.startswith(href)) %}
-      <a class="nav-item{% if selected %} active{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ icon }}"></use></svg>{{ label }}</a>
+      <a class="nav-item{% if selected %} active{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}><svg class="icon" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#{{ icon }}"></use></svg>{{ label }}</a>
     {% endfor %}
   </nav>
-  <div class="sidebar-bottom"><strong>SASOne</strong><p>Technical documentation<br>with verified sources.</p></div>
+  <div class="sidebar-bottom"><strong>SASOne</strong><p>{{ t('technical_documentation') }}<br>{{ t('verified_sources') }}</p></div>
 </aside>
 {% endif %}
 <div class="workspace">
   <header class="topbar">
-    {% if workspace_access %}<button type="button" class="icon-button menu-toggle" aria-label="Open navigation" aria-controls="main-navigation" aria-expanded="false" data-menu-toggle><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg></button>{% else %}<a class="public-brand" href="/"><img src="/static/branding/logo-sasone.png" alt="SASOne" width="130"></a>{% endif %}
+    {% if workspace_access %}<button type="button" class="icon-button menu-toggle" aria-label="{{ t('open_navigation') }}" aria-controls="main-navigation" aria-expanded="false" data-menu-toggle><svg class="icon" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg></button>{% else %}<a class="public-brand" href="/" aria-label="SASOne"><img class="public-logo public-logo-light" src="/static/branding/logo-sasone.png" alt="SASOne" width="130"><img class="public-logo public-logo-dark" src="/static/branding/logo-sasone-dark.png" alt="SASOne" width="130"></a>{% endif %}
     <div class="breadcrumb">{% block breadcrumb %}{{ t('installations') }}{% endblock %}</div>
     <div class="topbar-actions">
       <label class="theme-control"><span>{{ t('theme') }}</span><select aria-label="{{ t('theme') }}" data-theme-select><option value="light">{{ t('light') }}</option><option value="dark">{{ t('dark') }}</option><option value="system">{{ t('system') }}</option></select></label><span class="language-switch" aria-label="{{ t('language') }}"><a href="/language/en?next={{ request.url.path|urlencode }}"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a><span aria-hidden="true">|</span><a href="/language/pt?next={{ request.url.path|urlencode }}"{% if lang == 'pt' %} aria-current="true"{% endif %}>PT</a></span>
-      {% if user %}<span class="operator"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#user"></use></svg><span>{{ user.username }}</span></span><form method="post" action="/logout" class="logout-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button" type="submit">Sair</button></form>{% endif %}
+      {% if user %}<span class="operator"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#user"></use></svg><span>{{ user.username }}</span></span><form method="post" action="/logout" class="logout-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button" type="submit">{{ t('sign_out') }}</button></form>{% endif %}
     </div>
   </header>
   <main id="main-content" tabindex="-1">{% block content %}{% endblock %}</main>
-  <footer><img src="/static/branding/logo-sasone-dark.png" alt="SASOne" width="110"><span>Technical documentation based on collected evidence.</span></footer>
+  <footer><img src="/static/branding/logo-sasone-dark.png" alt="SASOne" width="110"><span>{{ t('footer_evidence') }}</span></footer>
 </div>
 </body>
 </html>

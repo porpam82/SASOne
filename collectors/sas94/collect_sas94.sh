@@ -216,6 +216,9 @@ suggest() {
 suggest_config_level() {
   SUGGESTION=; SUGGESTED_LEVELS=
   for sg_root in "$@"; do
+    if sas_level_directory "$sg_root"; then SUGGESTION=$sg_root; return 0; fi
+  done
+  for sg_root in "$@"; do
     [ -n "$sg_root" ] || continue
     for sg_level in "$sg_root"/Lev[0-9]*; do
       sas_level_directory "$sg_level" || continue

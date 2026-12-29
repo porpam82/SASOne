@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/ui-strings.js"></script>
   <script src="/static/app.js" defer></script>
+  {% block extra_scripts %}{% endblock %}
   <link rel="icon" href="/static/branding/favicon-sasone.png" type="image/png">
 </head>
 <body class="{% if not workspace_access %}public-page{% endif %}">
@@ -19,7 +20,9 @@
   <a class="brand" href="/" aria-label="SASOne — Installations"><img src="/static/branding/logo-sasone-dark.png" alt="SASOne" width="150"></a>
   <p class="nav-label">{{ t('workspace') }}</p>
   <nav aria-label="Primary navigation">
-    {% set navigation = [('/', t('installations'), 'installation'), ('/collectors', t('collectors'), 'collection'), ('/help', t('help'), 'help'), ('/settings', t('settings'), 'settings')] %}
+    {% set navigation = [('/', t('installations'), 'installation'), ('/collectors', t('collectors'), 'collection')] %}
+    {% if is_admin %}{% set navigation = navigation + [('/business-case', t('business_case'), 'business-case')] %}{% endif %}
+    {% set navigation = navigation + [('/help', t('help'), 'help'), ('/settings', t('settings'), 'settings')] %}
     {% for href,label,icon in navigation %}{% set selected = (href == '/' and (request.url.path == '/' or request.url.path.startswith('/installations'))) or (href != '/' and request.url.path.startswith(href)) %}
       <a class="nav-item{% if selected %} active{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}><svg class="icon" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#{{ icon }}"></use></svg>{{ label }}</a>
     {% endfor %}

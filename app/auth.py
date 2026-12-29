@@ -25,6 +25,14 @@ _KDF_SLOTS = threading.BoundedSemaphore(2)
 _KDF_BUSY_RETRY_SECONDS = 1
 
 
+def is_admin(user):
+    """Return whether the authenticated username is in the configured admin set."""
+    if not user:
+        return False
+    username = user.get('username') if isinstance(user, dict) else getattr(user, 'username', None)
+    return bool(username) and str(username).casefold() in config.ADMIN_USERS
+
+
 def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 

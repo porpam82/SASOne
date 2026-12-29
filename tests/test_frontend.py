@@ -15,7 +15,7 @@ def test_every_approved_page_renders_sasone_navigation(isolated_data):
             document = html.fromstring(response.text)
             assert document.attrib['lang'] == 'en'
             navigation = document.xpath('//nav[@aria-label="Primary navigation"]')[0]
-            assert [a.text_content().strip() for a in navigation.xpath('./a')] == ['Installations', 'Collectors', 'Help', 'Settings']
+            assert [a.text_content().strip() for a in navigation.xpath('./a')] == ['Installations', 'Collectors', 'Business Case', 'Help', 'Settings']
             assert not navigation.xpath('.//a[contains(@href,"xlsx")]')
             assert document.xpath('//*[@id="main-content"]')
             assert document.xpath('//a[@href="#main-content"]')
@@ -66,3 +66,38 @@ def test_validation_error_preserves_submitted_values_in_the_form():
     document = html.fromstring(templates.get_template('detail.html').render(**values))
     assert 'Invalid value.' in document.text_content()
     assert document.xpath('//input[@name="document.version"]')[0].attrib['value'] == 'invalid <value>'
+
+
+def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkeypatch):
+    with TestClient(app) as client:
+        authenticate(client)
+        monkeypatch.setattr('app.config.ADMIN_USERS', ('sas',))
+        response = client.get('/business-case')
+        assert response.status_code == 200
+        assert 'Interactive Value' not in response.text
+        assert 'ROI Calculator' in response.text
+        assert 'Business Case' in response.text
+        portuguese = client.get('/business-case?lang=pt')
+        assert portuguese.status_code == 200
+        assert 'Caso de Negócio' in portuguese.text and 'Calculador de ROI' in portuguese.text
+        help_page = client.get('/help?lang=en')
+        assert help_page.status_code == 200
+        assert 'Sample report previews' in help_page.text
+        assert '01' in help_page.text and 'Download Word &amp; PDF' in help_page.text
+        monkeypatch.setattr('app.config.ADMIN_USERS', ())
+        denied = client.get('/business-case')
+        assert denied.status_code == 403
+        regular_help = client.get('/help?lang=en')
+        assert 'Business Case' not in regular_help.text
+        from lxml import html as lxml_html
+        assert [a.text_content().strip() for a in lxml_html.fromstring(regular_help.text).xpath('//nav[@aria-label="Primary navigation"]/a')] == ['Installations', 'Collectors', 'Help', 'Settings']
+
+
+def test_micro_frontend_contracts_are_present():
+    from app.web.i18n import TRANSLATIONS
+    assert TRANSLATIONS['en']['per_upload'] == 'per upload'
+    assert TRANSLATIONS['pt']['per_upload'] == 'por carregamento'
+    css = open('app/web/static/style.css').read()
+    assert '.portal-repeatable[data-repeatable="engagement.support_cases"] table' in css
+    assert '.eyebrow' in css and 'text-transform:uppercase' in css
+    assert '<td><div class="download-links">' in open('app/web/templates/detail.html').read()

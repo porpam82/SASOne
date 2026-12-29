@@ -17,6 +17,8 @@ COOKIE_SECURE = os.environ.get('COOKIE_SECURE', 'false').lower() == 'true'
 # Bootstrap secrets are read only by auth.bootstrap(), never copied into config.
 REQUIRE_EXISTING_DATA = os.environ.get('REQUIRE_EXISTING_DATA', 'false').lower() == 'true'
 AUTH_BOOTSTRAP_USERNAME = os.environ.get('AUTH_BOOTSTRAP_USERNAME', 'sas')
+_admin_users = os.environ.get('ADMIN_USERS')
+ADMIN_USERS = tuple(item.strip().casefold() for item in (_admin_users.split(',') if _admin_users else [AUTH_BOOTSTRAP_USERNAME]) if item.strip())
 AUTH_SESSION_IDLE_SECONDS = int(os.environ.get('AUTH_SESSION_IDLE_SECONDS', '1800'))
 AUTH_SESSION_ABSOLUTE_SECONDS = int(os.environ.get('AUTH_SESSION_ABSOLUTE_SECONDS', '28800'))
 AUTH_LOGIN_MAX_ATTEMPTS = int(os.environ.get('AUTH_LOGIN_MAX_ATTEMPTS', '5'))

@@ -21,7 +21,7 @@ def test_upload_without_answers_versions_original_retention_and_ownership(isolat
         wait_ready(client,ident)
         page=client.get('/installations/'+ident)
         assert '&lt;script&gt;' in page.text
-        assert 'não é obrigatório' in page.text
+        assert 'optional' in page.text
         v1=client.get(f'/installations/{ident}/reports/1')
         assert v1.status_code==200 and v1.content.startswith(b'PK')
         digest=hashlib.sha256(v1.content).digest()

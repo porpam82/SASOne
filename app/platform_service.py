@@ -563,6 +563,8 @@ def field_groups(job, lang='pt'):
             descriptor['label'], descriptor['hint'] = ENGLISH.get(field.key, (field.label, field.hint or ''))
         if job.get('platform') == 'viya4':
             from .platforms.viya4.fields import CHOICES, ROLE_CHOICES, TABLE_SCHEMAS
+            if field.key in TABLE_SCHEMAS:
+                descriptor['hint'] = ''
             record = records[field.key]
             choices = list(CHOICES.get(field.key, ()))
             # Source-derived choices are allowed only when the collector
@@ -610,11 +612,13 @@ def field_groups(job, lang='pt'):
         groups.setdefault(group_name, []).append({'field': descriptor,
             'record': records[field.key], 'answer': answer})
     if lang == 'en':
-        from .platforms.viya4.fields import ENGLISH
+        from .platforms.viya4.fields import ENGLISH, TABLE_SCHEMAS
         translated = []
         for field in fields:
             item = asdict(field)
             item['label'], item['hint'] = ENGLISH.get(field.key, (field.label, field.hint or ''))
+            if field.key in TABLE_SCHEMAS:
+                item['hint'] = ''
             translated.append(item)
         return groups, records, translated
     return groups, records, [asdict(field) for field in fields]

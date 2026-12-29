@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile
 from starlette.concurrency import run_in_threadpool
 from .. import db, config
+from .. import auth
 from ..platform_service import PLATFORMS, TOPOLOGIES, contained, field_groups, fields_and_records, installation_summary
 from ..platforms.viya4.collector import resolve
 from ..platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
@@ -64,6 +65,7 @@ def render(request, name, **values):
     from .i18n import translate, language
     lang = language(getattr(request.state, 'lang', 'en'))
     context = {'csrf': getattr(request.state, 'csrf', ''), 'user': getattr(request.state, 'user', None),
+        'is_admin': auth.is_admin(getattr(request.state, 'user', None)),
         'platforms': PLATFORMS, 'topologies': TOPOLOGIES, 'active_page': request.url.path, 'lang': lang,
         't': lambda key: translate(key, lang)}
     context.update(values)
@@ -313,6 +315,7 @@ def new_installation(request: Request):
             item['hint'] = field.hint or ''
         item['choices'] = list(CHOICES.get(key, ()))
         if key in TABLE_SCHEMAS:
+            item['hint'] = ''
             item['table_schema'] = TABLE_SCHEMAS[key]
             item['role_choices'] = list(ROLE_CHOICES) if TABLE_SCHEMAS[key]['kind'] == 'personnel' else []
         if item['choices'] and item.get('input_type', 'text') == 'text':
@@ -370,6 +373,13 @@ def collector_checksum(request: Request):
 @router.get('/help', response_class=HTMLResponse)
 def help_page(request: Request):
     return render(request, 'help.html')
+
+
+@router.get('/business-case', response_class=HTMLResponse)
+def business_case(request: Request):
+    if not auth.is_admin(request.state.user):
+        raise HTTPException(403, 'Administrator access is required.')
+    return render(request, 'business_case.html')
 
 
 @router.get('/settings', response_class=HTMLResponse)

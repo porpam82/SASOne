@@ -49,7 +49,7 @@ def test_sasone_browser_workflow(pytestconfig):
                 page.get_by_role('button', name='Save password', exact=True).click(); expect(page).to_have_url(base + '/login')
                 _login(page, base, password); expect(page).to_have_url(base + '/')
                 navigation = page.get_by_role('navigation', name='Primary navigation')
-                expect(navigation.get_by_role('link')).to_have_text(['Installations','Collectors','Help','Settings'])
+                expect(navigation.get_by_role('link')).to_have_text(['Installations','Collectors','Business Case','Help','Settings'])
                 page.get_by_role('link', name='New installation', exact=True).click()
                 expect(page.locator('[data-viya-questionnaire]')).to_be_visible()
                 expect(page.locator('[name="cluster.infrastructure_as_code_owner"]')).to_be_visible()

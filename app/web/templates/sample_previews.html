@@ -1,0 +1,16 @@
+{% macro sample_previews() %}<div class="sample-preview" data-sample-preview>
+  <div class="sample-toolbar">
+    <label>{{ t('platform') }}<select data-scenario><option value="single">{{ t('scenario_single') }}</option><option value="grid">{{ t('scenario_grid') }}</option><option value="viya">{{ t('scenario_viya') }}</option></select></label>
+    <div class="sample-page-tabs" role="tablist" aria-label="{{ t('sample_deliverables') }}">
+      <button type="button" class="button secondary is-active" role="tab" aria-selected="true" data-page="cover">{{ t('preview_cover') }}</button>
+      <button type="button" class="button secondary" role="tab" aria-selected="false" data-page="summary">{{ t('preview_summary') }}</button>
+      <button type="button" class="button secondary" role="tab" aria-selected="false" data-page="architecture">{{ t('preview_architecture') }}</button>
+      <button type="button" class="button secondary" role="tab" aria-selected="false" data-page="configuration">{{ t('preview_configuration') }}</button>
+    </div>
+  </div>
+  <article class="document-preview" data-preview-page="cover"><p class="eyebrow">SASONE · <span data-preview-platform>SAS 9.4 Linux</span></p><h3>Post-Engagement Implementation Report</h3><h2>Example Banking Group</h2><p>Pre-Production · {{ t('preview_synthetic') }}</p><div class="document-rule"></div><p class="muted">Cover and contents</p></article>
+  <article class="document-preview" data-preview-page="summary" hidden><p class="eyebrow">Chapter 2</p><h3>Software Order / Environment Summary</h3><dl class="preview-facts"><div><dt>Customer</dt><dd>Example Banking Group</dd></div><div><dt>Environment</dt><dd data-preview-environment>Pre-Production</dd></div><div><dt>{{ t('order') }}</dt><dd>9EXAMP1E · Synthetic</dd></div></dl></article>
+  <article class="document-preview" data-preview-page="architecture" hidden><p class="eyebrow">Chapter 3</p><h3>Architecture &amp; Server Inventory</h3><div class="preview-diagram"><div>Example Banking Group<br><strong data-preview-platform>SAS 9.4 Linux</strong></div><span>↓</span><div>Verified servers and roles<br><strong>Evidence-led inventory</strong></div></div></article>
+  <article class="document-preview" data-preview-page="configuration" hidden><p class="eyebrow">Chapter 6</p><h3>Configuration &amp; Accounts</h3><ul><li>{{ t('preview_account_line') }}</li><li>{{ t('preview_runtime_line') }}</li><li>{{ t('preview_review_line') }}</li></ul></article>
+  <p class="hint">{{ t('sample_preview_note') }}</p>
+</div>{% endmacro %}

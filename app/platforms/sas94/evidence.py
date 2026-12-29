@@ -1274,8 +1274,8 @@ def load_collection(path, *, temp_parent=None, _package_origin=None):
     source = {'path': str(path), 'sha256': _hash(payloads['collection.json']),
               'manifest_sha256': _hash(payloads['manifest.json']), 'integrity_verified': True,
               'report_identity_deferred': (collection.get('client') is None
-                                           and not str(collection.get('environment') or '').strip()
-                                           )}
+                                           and (not str(collection.get('environment') or '').strip()
+                                                or collection.get('report_identity_applicable') is False))}
     if _package_origin:
         source.update(_package_origin)
     return _adapt_collection(collection, source)

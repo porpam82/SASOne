@@ -377,7 +377,14 @@ def _verify(payloads):
     client = envelope.get('client')
     # Interactive collection may defer identity for any selected tier.  The
     # empty environment is intentional and is completed by the portal.
-    deferred = client is None and not envelope.get('environment', '').strip()
+    # Older non-identity tiers could retain an environment answer while
+    # omitting the client. Treat that explicitly non-applicable scope as a
+    # deferred identity package too, so it remains uploadable alongside the
+    # portal-supplied customer name.
+    deferred = client is None and (
+        not envelope.get('environment', '').strip()
+        or envelope.get('report_identity_applicable') is False
+    )
     if not deferred and (not isinstance(client, str) or not client.strip()
                          or re.search(r'[\x00-\x1f\x7f]', client)):
         raise ValueError('Shell collection has an invalid client identity')
@@ -1229,7 +1236,8 @@ def read_shell_collection(path):
                       'operator_roles': envelope['roles'], 'server_label': envelope.get('server_label'),
                       'selected_roles': envelope.get('selected_roles', envelope['roles']),
                       'report_identity_deferred': (envelope.get('client') is None
-                                                   and not str(envelope.get('environment') or '').strip())}
+                                                   and (not str(envelope.get('environment') or '').strip()
+                                                        or envelope.get('report_identity_applicable') is False))}
     collection = {**envelope, 'schema': 'sas94-collection-v1',
                   'mode': envelope.get('mode', 'live_linux_host'), 'facts': facts, 'events': events,
                   'validation': {**report, 'events': events, 'shell_package': verification}}

@@ -4,7 +4,7 @@ from __future__ import annotations
 TRANSLATIONS = {
     'en': {
         'installations': 'Installations', 'collectors': 'Collectors', 'help': 'Help', 'settings': 'Settings', 'business_case': 'Business Case',
-        'scanner_raw_header':'RAW SERVER EVIDENCE · SAS 9.4 & VIYA 4','scanner_report_header':'POST-ENGAGEMENT IMPLEMENTATION REPORT','scanner_report_format':'Word (.docx) & PDF','scanner_cover_title':'Executive Cover & Architecture','scanner_inventory_title':'Server Inventory & Licences','scanner_customer':'Customer','scanner_environment':'Environment','scanner_topology':'Topology','scanner_before':'Before — Raw Technical Evidence','scanner_before_title':'Collected server sources','scanner_before_badge':'Raw server sources · ~24h manual assembly','scanner_after':'After — Validated SASOne Deliverable','scanner_after_title':'Post-Engagement Implementation Report','scanner_architecture':'Architecture & Environment summary','scanner_inventory':'Server Inventory & Licences','scanner_ready':'Validated & Handover Ready','scanner_verified':'SHA-256 Verified · Deterministic ~6h','scanner_metric':'24h → 6h · -75% effort','scanner_label':'Scanner position','scanner_cover_metadata':'Executive Cover & Metadata','scanner_lineage':'Customer, environment and validated source lineage','scanner_audit':'Automated Validation & Audit Trail','scanner_checks':'Integrity, pagination and confidentiality checks',
+
         'new_installation': 'New installation', 'search': 'Search', 'platform': 'Platform',
         'status': 'Status', 'updated': 'Updated', 'versions': 'Versions', 'download_word': 'Download Word',
         'download_pdf': 'Download PDF', 'save_generate': 'Save & generate new version', 'cancel': 'Cancel',
@@ -57,7 +57,7 @@ TRANSLATIONS = {
     },
     'pt': {
         'installations': 'Instalações', 'collectors': 'Coletores', 'help': 'Ajuda', 'settings': 'Definições', 'business_case': 'Caso de Negócio',
-        'scanner_raw_header':'EVIDÊNCIA BRUTA DO SERVIDOR · SAS 9.4 E VIYA 4','scanner_report_header':'RELATÓRIO DE IMPLEMENTAÇÃO PÓS-ENGAGEMENT','scanner_report_format':'Word (.docx) e PDF','scanner_cover_title':'Capa executiva e arquitetura','scanner_inventory_title':'Inventário de servidores e licenças','scanner_customer':'Cliente','scanner_environment':'Ambiente','scanner_topology':'Topologia','scanner_before':'Antes — Fontes técnicas cruas','scanner_before_title':'Fontes recolhidas do servidor','scanner_before_badge':'Fontes técnicas cruas · ~24h montagem manual','scanner_after':'Depois — Entrega SASOne validada','scanner_after_title':'Relatório de implementação pós-engagement','scanner_architecture':'Resumo de arquitetura e ambiente','scanner_inventory':'Inventário de servidores e licenças','scanner_ready':'Validado e pronto a entregar','scanner_verified':'SHA-256 verificado · Determinístico ~6h','scanner_metric':'24h → 6h · -75% esforço','scanner_label':'Posição do scanner','scanner_cover_metadata':'Capa executiva e metadados','scanner_lineage':'Cliente, ambiente e linhagem de fontes validada','scanner_audit':'Validação automatizada e trilho de auditoria','scanner_checks':'Verificações de integridade, paginação e confidencialidade',
+
         'new_installation': 'Nova instalação', 'search': 'Pesquisar', 'platform': 'Plataforma',
         'status': 'Estado', 'updated': 'Atualizada', 'versions': 'Versões', 'download_word': 'Descarregar Word',
         'download_pdf': 'Descarregar PDF', 'save_generate': 'Guardar e gerar nova versão', 'cancel': 'Cancelar',

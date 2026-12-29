@@ -15,15 +15,6 @@
     return {inputs:t, annualHoursRecovered, annualFteEquivalent: annualHoursRecovered / 1760, potentialAdditionalBillableRevenueEur, paybackMonths: paybackYears === null ? null : paybackYears * 12, year1NetValue: grossRecoveredCapacityValueEur - year1Costs, threeYearNetEconomicValue: grossRecoveredCapacityValueEur * 3 - year3Costs, fiveYearNetEconomicValue: grossRecoveredCapacityValueEur * 5 - year5Costs};
   }
   function setupWorkflow(visual) { if (!visual) return; const explanation = $('[data-workflow-explanation]', visual); const stageLabel = $('[data-workflow-stage-label]', visual); const activate = stage => { const button = $(`[data-workflow-step=\"${stage}\"]`, visual); $$('[data-workflow-step]', visual).forEach(item => item.classList.toggle('is-active', item === button)); $$('[data-workflow-zone]', visual).forEach(zone => zone.classList.toggle('is-active', zone.dataset.workflowZone === stage || (stage === '2' && ['1','3'].includes(zone.dataset.workflowZone)) || (stage === '3' && zone.dataset.workflowZone === '3'))); visual.dataset.activeStage = stage; if (explanation) explanation.textContent = explanation.dataset[`stage${stage}`] || explanation.textContent; if (stageLabel) stageLabel.textContent = stageLabel.dataset[`stage${stage}`] || stageLabel.textContent; }; $$('[data-workflow-step]', visual).forEach(button => button.addEventListener('click', () => activate(button.dataset.workflowStep))); $$('[data-workflow-zone]', visual).forEach(zone => { zone.addEventListener('click', () => activate(zone.dataset.workflowZone)); zone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(zone.dataset.workflowZone); } }); }); activate(visual.dataset.activeStage || '1'); }
-  function setupScanner(root) {
-    const range = $('[data-scanner-range]', root); if (!range) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const set = value => { const pos = clamp(Number(value), 12, 88); root.style.setProperty('--scan-pos', `${pos}%`); range.value = pos; };
-    let paused = reduced;
-    ['mouseenter','focusin','pointerdown','keydown'].forEach(event => root.addEventListener(event, () => { paused = true; }));
-    range.addEventListener('input', () => set(range.value)); set(50);
-    if (!reduced) { let started = performance.now(); const sweep = now => { if (paused) return; const phase = ((now-started)/2600) % 2; set(35 + (phase <= 1 ? phase : 2-phase) * 30); requestAnimationFrame(sweep); }; requestAnimationFrame(sweep); }
-  }
   function setupROI(root) {
     const state = {...defaults};
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,5 +52,5 @@
     setInputs(); render();
   }
   $$('[data-business-tab]').forEach(button => button.addEventListener('click', () => { const target=button.dataset.businessTab; $$('[data-business-tab]').forEach(item=>{item.classList.toggle('is-active',item===button);item.setAttribute('aria-selected',String(item===button));}); $$('[data-business-panel]').forEach(panel=>panel.hidden=panel.dataset.businessPanel!==target); }));
-  $$('[data-workflow-visual]').forEach(setupWorkflow); $$('[data-scanner]').forEach(setupScanner); $$('[data-business-panel="roi"]').forEach(setupROI);
+  $$('[data-workflow-visual]').forEach(setupWorkflow); $$('[data-business-panel="roi"]').forEach(setupROI);
 })();

@@ -116,7 +116,7 @@ yes_no_prompt() {
     case $yn_answer in
       '') YES_NO_RESULT=$yn_default; return;;
       [sS]|[sS][iI][mM]|[yY]|[yY][eE][sS]) YES_NO_RESULT=yes; return;;
-      [nN]|[nN][aA][oO]|no|Não|NÃO|[nN][oO]) YES_NO_RESULT=no; return;;
+      [nN]|[nN][aA][oO]|no|NO) YES_NO_RESULT=no; return;;
       *) say 'Invalid response. Enter y or n. Press Enter to accept the default.';;
     esac
   done
@@ -578,7 +578,7 @@ clean_text "$SERVER_LABEL" && [ -n "$ROLES" ] || fail 'Server and tiers must be 
 if [ -n "$CLIENT" ]; then clean_text "$CLIENT" || fail 'Client contains invalid characters.'; fi
 [ -n "$OUTPUT_ROOT" ] || fail 'Enter an output directory.'
 OUTPUT_ROOT=${OUTPUT_ROOT%/}; [ -n "$OUTPUT_ROOT" ] || OUTPUT_ROOT=/
-absolute_safe "$OUTPUT_ROOT" || fail 'A saída deve ser um caminho absoluto sem links simbólicos ou segmentos relativos.'
+absolute_safe "$OUTPUT_ROOT" || fail 'Output must be an absolute path without links or relative segments.'
 for vp in "$SAS_HOME" "$CONFIG_ROOT" "$DEPOT" "$GRID_ROOT" "$PM_ROOT"; do
   [ -z "$vp" ] || absolute_safe "$vp" || fail 'Enter real absolute directories without links or relative segments.'
   [ -z "$vp" ] || case "$OUTPUT_ROOT/" in "$vp/"*) fail 'Output must be outside source directories.';; esac
@@ -2435,9 +2435,9 @@ if [ -n "$META_HOST" ]; then
     scalar_fact metadata collection.metadata_account_type "$ACCOUNT_TYPE" "$METAPARMS_FILE" 'configured account; privilege level not inferred' confirmed file_configuration
   else scalar_fact metadata collection.metadata_account_type "$ACCOUNT_TYPE" operator_prompt metadata_account_type confirmed manual_user; fi
 fi
-say 'A recolher Linux e hardware...'
+say 'Collecting Linux and hardware facts...'
 collect_linux
-say 'A gerar o Deployment Registry...'
+say 'Generating the Deployment Registry...'
 collect_registry
 say 'Inventorying configuration files and logs...'
 collect_files

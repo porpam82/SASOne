@@ -211,14 +211,22 @@ class _BoundedStream:
 def _read_payloads(path):
     payloads, total, count = {}, 0, 0
     if path.is_dir():
-        for parent, directories, files in os.walk(path, followlinks=False):
+        # Web uploads are extracted into a private directory. Preserve the
+        # collector's one-top-directory contract by stripping that extraction
+        # wrapper when collection.json is nested exactly one level down.
+        payload_root = path
+        if not (path / 'collection.json').is_file():
+            children = [item for item in path.iterdir() if item.name not in {'.', '..'}]
+            if len(children) == 1 and children[0].is_dir() and (children[0] / 'collection.json').is_file():
+                payload_root = children[0]
+        for parent, directories, files in os.walk(payload_root, followlinks=False):
             for name in directories + files:
                 count += 1
                 if count > MAX_FILES:
                     raise ValueError('Shell collection member count limit')
                 item = Path(parent) / name
                 info = item.lstat()
-                relative = item.relative_to(path).as_posix()
+                relative = item.relative_to(payload_root).as_posix()
                 _relative_name(relative)
                 if stat.S_ISDIR(info.st_mode):
                     continue

@@ -82,8 +82,13 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         assert 'Caso de Negócio' in portuguese.text and 'Calculador de ROI' in portuguese.text
         help_page = client.get('/help?lang=en')
         assert help_page.status_code == 200
-        assert 'Sample report previews' in help_page.text
+        assert 'Sample report previews' not in help_page.text
+        assert 'workflow-diagram' in help_page.text
+        assert help_page.text.count('data-workflow-step=') == 4
         assert '01' in help_page.text and 'Download Word &amp; PDF' in help_page.text
+        assert 'Delivery Impact' in response.text
+        assert 'Actionable Rollout Recommendations' in response.text
+        assert response.text.count('data-business-tab=') == 2
         monkeypatch.setattr('app.config.ADMIN_USERS', ())
         denied = client.get('/business-case')
         assert denied.status_code == 403

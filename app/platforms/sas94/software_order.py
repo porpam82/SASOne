@@ -568,7 +568,7 @@ def prepare_order_table(table, *, size=None):
         node.attrib.pop(PARA_ID, None)
         node.attrib.pop(TEXT_ID, None)
     for p, value in zip(row.findall('w:tc/w:p', NS),
-                        ('Order Description:', '{{software_order.order_description}}'), strict=True):
+                        ('Order Description:', '{{software_order.order_description}}')):
         replace_range(p, 0, len(text_of(p)), value)
     rows['Order Date'].addnext(row)
 

@@ -122,7 +122,7 @@ class CoverData:
             unique[ident][1].append(row)
         records = [self.record(name, items, derivation='Full source name; first-occurrence order, exact duplicates consolidated.')
                    for name, items in unique.values()]
-        for record, (_, items) in zip(records, unique.values(), strict=True):
+        for record, (_, items) in zip(records, unique.values()):
             record['fact_ids'] = list(dict.fromkeys([*record['fact_ids'], *(i for item in items for i in item.get('fact_ids', []))]))
         records = [r for r in records if r.get('value')]
         if supplied:

@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import tarfile
+import shutil
 
 import pytest
 
@@ -123,6 +124,40 @@ def test_shell_package_roundtrip_has_real_source_and_manual_label_separation(tmp
     assert len(inventory) == 2
     assert inventory[1]['status'] == 'not_found'
     assert inventory[1]['value']['reason'] == 'not_found'
+
+
+def test_extracted_upload_wrapper_is_read_without_changing_payload_names(tmp_path):
+    data = payloads()
+    extracted = tmp_path / 'upload-extracted'
+    wrapped = extracted / 'sas94-test-host'
+    extracted.mkdir()
+    directory(wrapped, data)
+
+    collected, source = shell_collection.read_shell_collection(extracted)
+
+    assert source['verification']['verified'] is True
+    assert collected['hostname'] == 'host-a.example'
+    assert any(row['key'] == 'system.memory_bytes' for row in collected['facts'])
+
+
+def test_extracted_upload_wrapper_symlink_is_rejected(tmp_path):
+    data = payloads()
+    extracted = tmp_path / 'upload-extracted'
+    wrapped = extracted / 'sas94-test-host'
+    extracted.mkdir()
+    directory(wrapped, data)
+    # A symlink in place of the single wrapper must not be followed.
+    real = tmp_path / 'real-wrapper'
+    real.mkdir()
+    for name, raw in data.items():
+        target = real / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+    shutil.rmtree(wrapped)
+    wrapped.symlink_to(real, target_is_directory=True)
+
+    with pytest.raises(ValueError):
+        shell_collection.read_shell_collection(extracted)
 
 
 def test_unavailable_sha256_stays_unverified_but_package_can_be_consolidated(tmp_path):

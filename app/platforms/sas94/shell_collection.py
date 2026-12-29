@@ -215,10 +215,18 @@ def _read_payloads(path):
         # collector's one-top-directory contract by stripping that extraction
         # wrapper when collection.json is nested exactly one level down.
         payload_root = path
-        if not (path / 'collection.json').is_file():
+        root_collection = path / 'collection.json'
+        root_collection_is_file = root_collection.exists() and stat.S_ISREG(root_collection.lstat().st_mode)
+        if not root_collection_is_file:
             children = [item for item in path.iterdir() if item.name not in {'.', '..'}]
-            if len(children) == 1 and children[0].is_dir() and (children[0] / 'collection.json').is_file():
-                payload_root = children[0]
+            if len(children) == 1:
+                candidate = children[0]
+                candidate_collection = candidate / 'collection.json'
+                candidate_is_dir = stat.S_ISDIR(candidate.lstat().st_mode)
+                candidate_collection_is_file = (candidate_collection.exists()
+                                                and stat.S_ISREG(candidate_collection.lstat().st_mode))
+                if candidate_is_dir and candidate_collection_is_file:
+                    payload_root = candidate
         for parent, directories, files in os.walk(payload_root, followlinks=False):
             for name in directories + files:
                 count += 1

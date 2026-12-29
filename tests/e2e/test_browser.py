@@ -82,6 +82,17 @@ def test_sasone_browser_workflow(pytestconfig):
                 assert 'SAS Viya' in text
                 page.goto(base + '/language/pt?next=/'); expect(page).to_have_url(base + '/')
                 assert page.locator('html').get_attribute('lang') == 'pt'
+                page.goto(base + '/installations/new')
+                page.locator('[data-platform-choice][value="sas94"]').check()
+                expect(page.locator('[data-sas94]')).to_be_visible()
+                expect(page.locator('[name="customer.name"][data-sas94-control]')).to_be_visible()
+                expect(page.locator('[name="deployment.environment"][data-sas94-control]')).to_be_visible()
+                expect(page.locator('[name="document.author"][data-sas94-control]')).to_be_visible()
+                expect(page.locator('[name="identity.customer_website"][data-sas94-control]')).to_be_visible()
+                assert page.locator('[name="engagement.customer_contacts__0"]').count() == 1
+                assert page.locator('[name="engagement.sas_contacts__0"]').count() == 1
+                assert page.locator('[data-sas94] [name="document.distribution__0"]').count() == 1
+                assert page.locator('details.optional-details[open]').count() == 0
                 assert not errors, errors
                 browser.close()
         finally:

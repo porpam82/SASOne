@@ -606,6 +606,9 @@ if [ "$NONINTERACTIVE" = no ] && [ "$YES" != yes ]; then
   say "Output: $OUTPUT_ROOT"
   yes_no_prompt 'Start collection? [Y/n] ' yes
   [ "$YES_NO_RESULT" = yes ] || { say 'Collection cancelled.'; exit 0; }
+  # The interactive pre-run confirmation is the single collection approval.
+  # Keep the discovery stage from asking the same question a second time.
+  YES=yes
 fi
 metaparms_candidates() {
   while IFS= read -r mp_root; do

@@ -2,7 +2,7 @@
 {% block title %}{{ t('installations') }} · SASOne{% endblock %}
 {% block breadcrumb %}{{ t('installations') }}{% endblock %}
 {% block content %}
-<section class="page-heading"><div><p class="eyebrow">SASONE</p><h1>{{ t('installations') }}</h1><p class="lead">{{ t('new_installation_lead') }}</p></div><a class="button primary" href="/installations/new">+ {{ t('new_installation') }}</a></section>
+<section class="page-heading"><div><p class="eyebrow">SASONE</p><h1>{{ t('installations') }}</h1><p class="lead">{{ t('catalog_lead') }}</p></div><a class="button primary" href="/installations/new">+ {{ t('new_installation') }}</a></section>
 <section aria-labelledby="catalog-title">
 <form class="filter-bar" action="{{ request.url.path }}" method="get" role="search"><label>{{ t('search') }}<input type="search" name="q" value="{{ query }}" placeholder="{{ t("search_placeholder") }}" maxlength="160"></label><label>{{ t('platform') }}<select name="platform"><option value="">{{ t('all_platforms') }}</option><option value="viya4"{% if selected_platform == 'viya4' %} selected{% endif %}>SAS Viya 4</option><option value="sas94"{% if selected_platform == 'sas94' %} selected{% endif %}>SAS 9.4 Linux</option></select></label><button class="button secondary" type="submit">{{ t('search') }}</button></form>
 {% if installations %}{{ installations_table(installations, t) }}{% else %}<div class="empty-state panel"><div><h3>{{ t("no_installations") }}</h3><p>{{ t("create_installation") }}</p><a class="button primary" href="/installations/new">{{ t('new_installation') }}</a></div></div>{% endif %}

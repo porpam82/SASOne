@@ -45,6 +45,11 @@ if (platform) {
   };
   platform.addEventListener('change', update); update();
 }
+$$('[data-platform-choice]').forEach(choice => choice.addEventListener('change', () => {
+  if (!choice.checked || !platform) return;
+  platform.value = choice.value;
+  platform.dispatchEvent(new Event('change', { bubbles: true }));
+}));
 
 $$('[data-collection-picker]').forEach(picker => {
   const zone = $('[data-dropzone]', picker);
@@ -156,7 +161,7 @@ $$('[data-depends-key]').forEach(control => {
     const visible = expected === 'yes' ? ['yes', 'sim', 'true', '1'].includes(actual) : actual === expected;
     question.hidden = false;
     question.classList.toggle('portal-dependent-disabled', !visible);
-    $$('input, select, textarea', question).forEach(item => { item.disabled = !visible; });
+    if (dependency) $$('input, select, textarea', question).forEach(item => { item.disabled = !visible; });
   };
   dependency?.addEventListener('change', update); dependency?.addEventListener('input', update); update();
 });
@@ -239,14 +244,31 @@ $$('[data-repeatable]').forEach(table => {
     const row = document.createElement('tr');
     columns.forEach((_, column) => {
       const cell = document.createElement('td');
-      const input = document.createElement('input');
-      input.name = `${key}__${column}`;
-      if (table.querySelector(`datalist#${CSS.escape(key.replaceAll('.', '-'))}-roles`) && column === 1) {
-        input.setAttribute('list', `${key.replaceAll('.', '-')}-roles`);
+      if (table.dataset.kind === 'personnel' && column === 1) {
+        const select = document.createElement('select'); select.name = `${key}__${column}`; select.dataset.roleSelect = '';
+        select.innerHTML = `<option value="">${ui('selectOption') || ''}</option>` + ['SAS Architect','SAS Administrator','Platform Administrator','Kubernetes Administrator','DevOps Engineer','Project Manager','Technical Lead','Security Engineer','Support Engineer'].map(role => `<option value="${role}">${role}</option>`).join('') + `<option value="__other__">${ui('otherSpecify') || 'Other (specify)...'}</option>`;
+        const custom = document.createElement('input'); custom.name = `${key}__${column}__custom`; custom.dataset.roleCustom = ''; custom.placeholder = ui('customRole') || 'Enter custom role'; custom.hidden = true;
+        cell.append(select, custom);
+      } else if (table.dataset.kind === 'support_cases' && column === 2) {
+        const input = document.createElement('textarea'); input.name = `${key}__${column}`; input.rows = 2; cell.appendChild(input);
+      } else {
+        const input = document.createElement('input'); input.name = `${key}__${column}`; cell.appendChild(input);
       }
-      cell.appendChild(input); row.appendChild(cell);
+      row.appendChild(cell);
     });
     body.appendChild(row);
     row.querySelector('input')?.focus();
   });
+});
+
+$$('[data-dirty-form]').forEach(form => form.addEventListener('submit', () => {
+  $$('[data-role-select]', form).forEach(select => {
+    if (select.value === '__other__') { const custom = select.parentElement?.querySelector('[data-role-custom]'); select.value = custom?.value.trim() || ''; }
+  });
+}));
+
+$$('[data-role-select]').forEach(select => {
+  const custom = select.parentElement?.querySelector('[data-role-custom]');
+  const update = () => { if (!custom) return; const other = select.value === '__other__'; custom.hidden = !other; custom.disabled = !other; if (other) custom.name = `${select.name}__custom`; else { custom.removeAttribute('name'); custom.value = ''; } };
+  select.addEventListener('change', update); update();
 });

@@ -2,11 +2,13 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import secrets
 import shutil
+from zipfile import ZIP_DEFLATED, ZipFile
 from urllib.parse import quote
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response, JSONResponse
@@ -48,6 +50,9 @@ def _tabular_answers(form):
         rows = []
         for index in range(count):
             row = [items[index].strip() if index < len(items) else '' for items in values]
+            if schema.get('kind') == 'personnel' and len(row) > 1 and row[1] == '__other__':
+                custom = form.getlist(key + '__1__custom')
+                row[1] = custom[index].strip() if index < len(custom) else ''
             if any(row):
                 rows.append(' | '.join(row))
         if rows:
@@ -496,8 +501,10 @@ def _simplified_editor(job, lang='pt'):
     from dataclasses import asdict
     from ..questionnaire import Field
     answers = job.get('answers') or {}
-    labels = {'customer.name':'Customer name','document.author':'Report author',
-              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates'}
+    labels = ({'customer.name':'Customer name','document.author':'Report author',
+              'identity.customer_website':'Customer website','engagement.dates':'Engagement dates'} if lang == 'en' else
+              {'customer.name':'Nome do cliente','document.author':'Autor do relatório',
+              'identity.customer_website':'Site do cliente','engagement.dates':'Datas do engagement'})
     fields, records = [], {}
     keys = ('customer.name','document.author','identity.customer_website','engagement.dates')
     for key in keys:
@@ -744,6 +751,39 @@ def _report_download_name(job, version, extension):
     return result
 
 
+def _validated_report_bytes(request, ident, version):
+    """Return the validated DOCX and PDF bytes for one owned version."""
+    job = own_job(request, ident, include_extracted=False)
+    found = _version(job, version)
+    report = contained(config.DATA_DIR / ident / 'reports', found['filename'])
+    if not report.is_file():
+        raise HTTPException(404, 'The file for this version is not available.')
+    pdf_path = report.with_name('report.pdf')
+    if not pdf_path.is_file():
+        raise HTTPException(404, 'The PDF for this version is not available.')
+    from ..documents.integrity import DocxIntegrityError, validate_docx_integrity
+    from ..documents.pdf import validate_pdf
+    manifest = found.get('manifest') or {}
+    try:
+        sas94 = job['platform'] == 'sas94'
+        docx = report.read_bytes() if sas94 else report.read_bytes()
+        integrity = validate_docx_integrity(docx, require_core_timestamps=sas94)
+        expected_docx = [item for item in manifest.get('files', []) if item.get('path') == 'report.docx']
+        if manifest and (manifest.get('installation_id') != ident or manifest.get('number') != version
+                or len(expected_docx) != 1 or expected_docx[0].get('size') != len(docx)
+                or expected_docx[0].get('sha256') != integrity['document_sha256']):
+            raise ValueError('Publication manifest mismatch')
+        pdf = pdf_path.read_bytes()
+        checked_pdf = validate_pdf(pdf_path)
+        expected_pdf = [item for item in manifest.get('files', []) if item.get('path') == 'report.pdf']
+        if (len(expected_pdf) != 1 or expected_pdf[0].get('size') != len(pdf)
+                or expected_pdf[0].get('sha256') != checked_pdf['pdf_sha256']):
+            raise ValueError('Publication PDF manifest mismatch')
+    except (DocxIntegrityError, OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(409, 'The report integrity could not be confirmed. Generate a new version.') from None
+    return job, found, docx, pdf
+
+
 def _content_disposition(download_name):
     ascii_name = download_name.replace('®', '')
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8\'\'{quote(download_name)}"
@@ -775,6 +815,24 @@ def download_pdf_report(request: Request, ident: str, version: str):
     download_name = _report_download_name(job, version_number, 'pdf')
     return FileResponse(path, media_type='application/pdf',
                         headers={'Content-Disposition': _content_disposition(download_name), 'X-Artifact-Policy': found.get('confidentiality_policy') or 'legacy-unverified'})
+
+
+@router.get('/installations/{ident}/reports/{version}.zip')
+def download_report_bundle(request: Request, ident: str, version: str):
+    try:
+        version_number = int(version)
+    except ValueError:
+        raise HTTPException(404, 'This version is not available.') from None
+    job, found, docx, pdf = _validated_report_bytes(request, ident, version_number)
+    payload = BytesIO()
+    with ZipFile(payload, 'w', compression=ZIP_DEFLATED) as bundle:
+        bundle.writestr(_report_download_name(job, version_number, 'docx'), docx)
+        bundle.writestr(_report_download_name(job, version_number, 'pdf'), pdf)
+    bundle_name = _report_download_name(job, version_number, 'zip')
+    return Response(payload.getvalue(), media_type='application/zip', headers={
+        'Content-Disposition': _content_disposition(bundle_name),
+        'X-Artifact-Policy': found.get('confidentiality_policy') or 'legacy-unverified',
+    })
 
 
 

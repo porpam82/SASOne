@@ -68,11 +68,12 @@ def test_sasone_browser_workflow(pytestconfig):
                 page.locator('#archive').set_input_files({'name':'cluster.tgz','mimeType':'application/gzip','buffer':package_bytes()})
                 page.get_by_role('button', name='Load and process', exact=True).click()
                 report_versions = page.get_by_label('Report versions')
-                expect(report_versions.get_by_role('link', name='Download Word v1', exact=True)).to_be_visible(timeout=60000)
+                expect(page.get_by_role('link', name='Download Word', exact=True)).to_be_visible(timeout=60000)
+                expect(report_versions.get_by_role('link', name='Word', exact=True)).to_be_visible(timeout=60000)
                 assert len(page.locator('details.editor-card').all()) == 2
                 assert not page.locator('details.editor-card[open]').count()
                 assert not page.locator('[role=tab]').count()
-                with page.expect_download() as download: report_versions.get_by_role('link', name='Download Word v1', exact=True).click()
+                with page.expect_download() as download: report_versions.get_by_role('link', name='Word', exact=True).click()
                 report = Path(download.value.path()).read_bytes(); assert report.startswith(b'PK')
                 with ZipFile(io.BytesIO(report)) as archive:
                     text=''.join(etree.fromstring(archive.read('word/document.xml')).itertext())

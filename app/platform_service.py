@@ -223,6 +223,20 @@ def catalogue_labels(platform, extracted, answers):
             topology = 'multi-tier' if distributed else 'multi-machine'
         if any(role.startswith('Grid') for roles in roles_by_host for role in roles):
             topology = topology + '-grid' if topology else 'grid'
+        if not deployment_type and architecture.get('hosts'):
+            host_count = len(architecture.get('hosts', []))
+            if host_count == 1 and any('Single Machine' in role for roles in roles_by_host for role in roles):
+                topology = 'single'
+            elif host_count > 1:
+                tier_roles = [{'Metadata'}, {'Compute', 'Workspace', 'Stored Process', 'Object Spawner'},
+                              {'Midtier', 'Web'}]
+                tier_hosts = [{i for i, roles in enumerate(roles_by_host) if roles & tier}
+                              for tier in tier_roles]
+                topology = 'multi-tier' if any(a and b and len(a | b) > 1
+                                              for i, a in enumerate(tier_hosts)
+                                              for b in tier_hosts[i + 1:]) else 'multi-machine'
+                if any(role.startswith('Grid') for roles in roles_by_host for role in roles):
+                    topology += '-grid'
 
     def label(key):
         record = fields.get(key, {})

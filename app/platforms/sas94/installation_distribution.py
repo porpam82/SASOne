@@ -3,7 +3,7 @@ from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -452,8 +452,13 @@ def licence_paths(model, host, values):
     if location.get('value'):
         candidates.append(('lsf_license_file', location))
     emitted = {values[key].get('value') for key in ('plan_file', 'media_location')}
+    depot_sid_names = {PurePosixPath(record.get('value')).name for key, record in candidates
+                       if key == 'sid_file' and '/depot/sid_files/' in str(record.get('value'))}
     for key, record in candidates:
-        if record['value'] not in emitted:
+        sid_name = PurePosixPath(record.get('value')).name if key == 'sid_file' else None
+        is_duplicate_sid = (key == 'sid_file' and sid_name in depot_sid_names
+                            and '/depot/sid_files/' not in str(record.get('value')))
+        if record['value'] not in emitted and not is_duplicate_sid:
             emitted.add(record['value'])
             yield key, record
 

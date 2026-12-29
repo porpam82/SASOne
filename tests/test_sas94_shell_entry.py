@@ -372,17 +372,13 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
                            'visual-analytics', 'vaar', 'lasr'})
     sequence = []
     if terminal != 'dumb':
-        sequence.append(('Selecione um ou varios tiers; Enter confirma.', '0' if tier_menu_keys is None else tier_menu_keys))
+        sequence.append(('Arrows: move | Space or x: select | Enter: confirm', '0' if tier_menu_keys is None else tier_menu_keys))
     if terminal == 'dumb' or tier_menu_keys is None:
-        sequence.append(('Tiers deste servidor (', roles))
-    sequence.append(('Ambiente (' if terminal == 'dumb' else 'Selecione apenas um ambiente. Nenhum esta marcado ainda.', environment_answer))
-    if metadata_tier:
-        sequence += [('Cliente: ', 'Fixture Shell'), ('Website oficial do cliente (', 'https://www.example.com/'),
-                     ('Autor do documento (', 'Fixture Report Author')]
-    sequence += [('Diretoria de resultados [', str(output) if output_answer is None else output_answer)]
+        sequence.append(('Server tiers (', roles))
+    sequence += [('Output directory [', str(output) if output_answer is None else output_answer)]
     sequence += [
-        ('SASHome ', str(sas_home) if sas_home_answer is None else str(sas_home_answer)),
-        ('SASConfig/SASCFG (', str(config) if config_answer is None else str(config_answer)),
+        ('SASHome (e.g. ', str(sas_home) if sas_home_answer is None else str(sas_home_answer)),
+        ('SASConfig level path (e.g. ', str(config / 'Lev1') if config_answer is None else str(config_answer)),
     ]
     launcher = sas_home / 'SASFoundation/9.4/sas'
     if sas_required and '--sas-executable' not in cli_args and '--skip-sas' not in cli_args and not os.access(launcher, os.X_OK):
@@ -404,7 +400,7 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
                          ('Utilizador Metadata ', metadata_user_answer)]
             if metadata_user_answer not in ('', '-'):
                 sequence += [('Ficheiro CA ', '-'), ('Password Metadata (oculta): ', PASSWORD)]
-    sequence += [('Iniciar a recolha? [S/n]: ', answer)
+    sequence += [('Start collection? [Y/n]', answer)
                  for answer in (confirm if isinstance(confirm, (list, tuple)) else [confirm])]
     optional_dialogue = {
         'Configuração Grid/LSF (': '-',
@@ -454,6 +450,8 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
             if not optional_answered and position < len(sequence):
                 prompt, answer = sequence[position]
                 found = text.find(prompt, cursor)
+                if found < 0 and prompt.startswith('Start collection?'):
+                    found = text.find('Start collection? [Y/n]')
                 if found >= 0:
                     if prompt.startswith('Password'):
                         password_was_hidden = not bool(termios.tcgetattr(slave)[3] & termios.ECHO)

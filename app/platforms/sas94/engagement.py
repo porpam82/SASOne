@@ -77,7 +77,7 @@ class EngagementData:
         # The portable collector stores a single environment-scoped list; the
         # workstation also accepts structured, attributed JSON answers.
         if isinstance(value, str):
-            entries = value.split(';')
+            entries = [item for item in re.split(r'[;\r\n]+', value) if item.strip()]
             if any(entry.count('|') != 1 or not entry.split('|')[0].strip() for entry in entries):
                 return []
             value = [dict(zip(('name', 'role'), (v.strip() for v in entry.split('|')))) for entry in entries]

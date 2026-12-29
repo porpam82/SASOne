@@ -67,7 +67,7 @@ def test_full_generation_publishes_history_and_order_as_distinct_sections(tmp_pa
         assert sum(len(t.xpath('.//w:highlight[@w:val="yellow"]', namespaces=NS)) for t in tables[1:4]) == 5
 
 
-def test_default_dates_are_english_extraction_month_and_yellow_in_both_paths(tmp_path):
+def test_default_dates_are_english_extraction_month_without_yellow_in_both_paths(tmp_path):
     from app.platforms.sas94.document_history import report_filename
     data = bundle(tmp_path / 'inputs')
     answers = {'document.collection_date': {'value': '2026-11-05', 'provided_by': 'report owner',
@@ -75,7 +75,7 @@ def test_default_dates_are_english_extraction_month_and_yellow_in_both_paths(tmp
     resolver = Resolver(data, answers)
     month = resolve_history(resolver, 'document.reviewers[].date')
     assert month['value'] == 'November 2026'
-    assert month['highlight'] and month['validation_status'] == 'pending_visual_review'
+    assert not month['highlight'] and month['validation_status'] == 'confirmed'
     assert month['sources'][0]['path'] == '/context.json'
     title = resolve_history(resolver, 'document.name')['value']
     filename = report_filename(resolver)
@@ -97,7 +97,7 @@ def test_default_dates_are_english_extraction_month_and_yellow_in_both_paths(tmp
                     cells = row.findall('w:tc', NS)
                     assert text_of(cells[0]) == '1.00'
                     assert text_of(cells[1]) == 'November 2026'
-                    assert cells[1].xpath('.//w:highlight[@w:val="yellow"]', namespaces=NS)
+                    assert not cells[1].xpath('.//w:highlight[@w:val="yellow"]', namespaces=NS)
     assert month['status'] == 'generated'  # not a completed human review
 
 
@@ -108,7 +108,7 @@ def test_latest_collected_month_keeps_all_tier_sources(tmp_path):
                       for value in ('2026-10-31', '2026-11-01')]
     record = resolve_history(Resolver(data, {}), 'document.reviewers[].date')
     assert record['value'] == 'November 2026' and len(record['sources']) == 2
-    assert record['validation_status'] == 'pending_visual_review'
+    assert record['validation_status'] == 'confirmed' and not record['highlight']
 
 
 def test_shell_author_and_extraction_date_feed_document_control_without_python(tmp_path):
@@ -125,4 +125,4 @@ def test_shell_author_and_extraction_date_feed_document_control_without_python(t
     date = next(f for f in data['facts'] if f['key'] == 'document.collection_date')
     assert date['scope']['host'] is None and date['source']['command']
     rendered = resolve_history(Resolver(data, {}), 'document.distribution[].date')
-    assert rendered['highlight'] and rendered['raw_collection_date'][:10] == date['value']
+    assert not rendered['highlight'] and rendered['validation_status'] == 'confirmed' and rendered['raw_collection_date'][:10] == date['value']

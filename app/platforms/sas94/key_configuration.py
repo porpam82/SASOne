@@ -233,11 +233,39 @@ class ConfigurationData:
         inventoried_files = []
         file_status_observations = []
         if candidate:
+            # Collector packages can expose the same LevN file through a
+            # mounted or symlinked SASConfig root. Resolve that alias to the
+            # literal inventoried path before rendering the approved table.
+            candidate_suffix = re.search(r'/(Lev[0-9]+)/(.+)$', candidate)
+            if candidate_suffix:
+                suffix = '/' + candidate_suffix.group(1) + '/' + candidate_suffix.group(2)
+                aliases = []
+                for fact in self.r.facts_by_key({'inventory.collection_files'}):
+                    item = fact.get('value') or {}
+                    path = item.get('path') if isinstance(item, dict) else None
+                    if (fact.get('status') in self.accepted and self.belongs(fact.get('scope', {}).get('host'), host)
+                            and isinstance(path, str) and path.endswith(suffix)
+                            and item.get('status') == 'completed' and item.get('sha256')):
+                        aliases.append(path)
+                if len(set(aliases)) == 1:
+                    candidate = aliases[0]
             # Content parsing and an inventoried file location are separate
             # claims. Empty usermods and unsupported syntax still have an
             # observed path/hash; do not demote that evidence to a guessed path.
             from .component_scope import (identified_component, metadata_snapshot_root,
                                           simulation_workspace_template_root, runtime_binding)
+            for fact in self.r.facts_by_key({'inventory.collection_files'}):
+                item = fact.get('value') or {}
+                if (fact.get('status') not in self.accepted or not self.belongs(fact.get('scope', {}).get('host'), host)
+                        or not isinstance(item, dict) or item.get('path') != candidate
+                        or item.get('status') != 'completed' or item.get('content_status') not in {'original', 'sanitized'}
+                        or not re.fullmatch(r'[0-9a-f]{64}', item.get('sha256') or '')):
+                    continue
+                refs.append(fact)
+                inventoried_files.append({'file': item, 'inventory_source': fact.get('source'),
+                                         'inventory_fact_id': fact.get('fact_id'),
+                                         'content_parse_status': item.get('status'),
+                                         'existence_verified': True, 'runtime_verified': False})
             for row in self.r.inventory.get('discovered_components', []):
                 matching = [item for item in row.get('files', []) if item.get('path') == candidate]
                 if not matching:

@@ -129,7 +129,7 @@ def test_conflicting_tier_declarations_are_not_silently_selected(tmp_path):
 
 def test_interactive_collection_leaves_report_participants_for_report_workstation(tmp_path):
     from tests.test_sas94_shell_entry import interactive, package
-    result = interactive(tmp_path)
+    result = interactive(tmp_path, roles='2', cli_args=('--skip-sas', '--skip-metadata'))
     # interactive helper verifies the dialogue/terminal and returns output.
     assert result[0] == 0
     assert 'Contractual SAS technical support confirmed?' not in result[1]

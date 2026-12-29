@@ -277,7 +277,7 @@ def grid_spawner_evidence(model, host, change, text):
     options = re.findall(r'(?im)^\s*(?:export\s+)?CMD_OPTIONS\s*=\s*(.+)$', text)
     if (len(names) != 1 or len(options) != 1
             or not re.search(r'(?i)\bgrid\b', names[0].split('#')[0])
-            or not re.search(r'(?i)(?:^|\s)-dnsmatch\s+\$(?:HOSTNAME|\{HOSTNAME\})(?=\s|$)',
+            or not re.search(r'(?i)(?:^|\s)-(?:dnsmatch|hostKnownBy)\s+\$(?:HOSTNAME|\{HOSTNAME\})(?:[A-Za-z0-9._-]*)?(?=\s|$)',
                              options[0].strip(' "\'').split('#')[0])):
         return []
     refs = change.get('sources', [])

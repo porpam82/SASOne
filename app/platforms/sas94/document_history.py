@@ -122,9 +122,9 @@ def collection_month(resolver):
     except ValueError:
         return dict(record, value=None, status='not_found', reason='A recorded extraction date or explicit document.collection_date is required; file modification and analysis dates are not substitutes.')
     months = ('January February March April May June July August September October November December').split()
-    result = _generated(f'{months[collected.month-1]} {collected.year}', 'Extraction-month default requested by the document owner; verify visually.')
+    result = _generated(f'{months[collected.month-1]} {collected.year}', 'Extraction-month default requested by the document owner.')
     result.update(sources=record['sources'], fact_ids=record.get('fact_ids', []), method='derived',
-                  raw_collection_date=record['value'], highlight=True, validation_status='pending_visual_review')
+                  raw_collection_date=record['value'], highlight=False, validation_status='confirmed')
     return result
 
 

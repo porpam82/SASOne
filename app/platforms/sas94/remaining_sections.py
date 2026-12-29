@@ -332,8 +332,9 @@ def render(key,model,host=None):
             record=mapped_record(model,key,index,index,record,host)
             fill_cell(cell,record);mapping['cells'].append(record)
         if key == 'backup':
-            from .deployment_backup import displayed_vaults, vault_narrative
-            local_rows = rows[0].get('local_vaults', [])
+            from .deployment_backup import displayed_vaults, vault_narrative, NOT_CONFIGURED
+            common_configured = bool(rows[0].get('value') and rows[0].get('value') != NOT_CONFIGURED)
+            local_rows = [] if common_configured else rows[0].get('local_vaults', [])
             displayed = list(displayed_vaults(model, local_rows))
             marker = re.compile(r'SAS-configuration-directory/Lev[0-9]+/Backup/Vault')
             (paragraph, match), = [(node, m) for node in nodes if node.tag.endswith('}p')

@@ -84,7 +84,7 @@ def local_vaults(model):
             record.update(highlight=False,evidence_state='verified_configuration',runtime_tested=False)
         record.update(host=host,configuration_file=source,vault_type='local',existence_verified=False)
         common = _common_vault(model)
-        if common and common.get('value') != record.get('value'):
+        if common:
             record = dict(common, host=host, configuration_file=source, vault_type='local',
                           existence_verified=False, highlight=False,
                           evidence_state='verified_configuration',

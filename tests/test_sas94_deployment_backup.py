@@ -305,3 +305,13 @@ def test_vault_narrative_tracks_each_configuration_and_preserves_generic_guidanc
             if len(configs) == 2:
                 assert '/opt/custom/Lev7: /data/archive-a' in text
                 assert '/other/config/Lev3: /other/config/Lev3/Backup/Vault' in text
+
+def test_backup_option_b_omits_local_row_when_common_vault_is_configured(tmp_path):
+    bundle = backup_bundle(tmp_path, 'svrbakupevm.shared.vault.dir=/sas/backup/vault/Lev2')
+    model = RemainingData(Resolver(bundle, {}))
+    from app.platforms.sas94.remaining_sections import render
+    nodes, mapping = render('backup', model)
+    text = ''.join(''.join(node.itertext()) for node in nodes)
+    assert text.count('/sas/backup/vault/Lev2') >= 2
+    assert 'Local Vault Location (configured)' not in text
+    assert mapping['vault_narrative']['value'] == '/sas/backup/vault/Lev2'

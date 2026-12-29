@@ -775,7 +775,7 @@ if [ "$NONINTERACTIVE" = no ] && [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no
   [ -n "$META_HOST" ] || say 'Metadata connection not available from metaparms.sas; skipped.'
 fi
 section 'Preparing collection'
-  say 'Preparing collection...'
+say 'Validating paths and discovering SAS components...'
 [ -d "$OUTPUT_ROOT" ] || OUTPUT_ROOT_CREATED=yes
 mkdir -p "$OUTPUT_ROOT" || fail 'Unable to create the output directory.'
 readable_dir "$OUTPUT_ROOT" && [ -w "$OUTPUT_ROOT" ] || fail 'Output directory is not writable.'

@@ -97,6 +97,81 @@ def test_sas94_portal_native_cover_tables_are_saved(isolated_data, tmp_path):
         assert job['answers']['document.distribution']['value'] == 'Customer Project Team | 1.00 | December 2026'
 
 
+def test_normalized_zip_deferred_identity_is_preserved(tmp_path):
+    import hashlib
+    import json
+    from zipfile import ZIP_DEFLATED
+    source_name, source_bytes = sas_packages(tmp_path, 1)[0]
+    source = tmp_path / source_name
+    source.write_bytes(source_bytes)
+    deferred = tmp_path / 'deferred.zip'
+    with ZipFile(source) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    collection = json.loads(entries['collection.json'])
+    collection.update(client=None, environment='', report_identity_applicable=False,
+                      selected_roles=['compute'])
+    entries['collection.json'] = json.dumps(collection).encode()
+    manifest = json.loads(entries['manifest.json'])
+    for row in manifest['files']:
+        if row['path'] == 'collection.json':
+            row.update(bytes=len(entries['collection.json']),
+                       sha256=hashlib.sha256(entries['collection.json']).hexdigest())
+    entries['manifest.json'] = json.dumps(manifest).encode()
+    entries['SHA256SUMS'] = ''.join(hashlib.sha256(raw).hexdigest() + '  ' + name + '\n'
+                                    for name, raw in entries.items() if name != 'SHA256SUMS').encode()
+    with ZipFile(deferred, 'w', ZIP_DEFLATED) as archive:
+        for name, raw in entries.items():
+            archive.writestr(name, raw)
+    from app.platforms.sas94.evidence import load_collection
+    bundle = load_collection(deferred)
+    assert bundle['report_identity_pending'] is True
+    assert bundle['client'] is None and bundle['environment'] == ''
+
+
+def test_deferred_identity_portal_answers_generate_report(isolated_data, tmp_path):
+    import hashlib
+    import json
+    from zipfile import ZIP_DEFLATED
+    source_name, source_bytes = sas_packages(tmp_path, 1)[0]
+    source = tmp_path / source_name
+    source.write_bytes(source_bytes)
+    deferred = tmp_path / 'deferred.zip'
+    with ZipFile(source) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    collection = json.loads(entries['collection.json'])
+    collection.update(client=None, environment='', report_identity_applicable=False,
+                      selected_roles=['compute'])
+    entries['collection.json'] = json.dumps(collection).encode()
+    manifest = json.loads(entries['manifest.json'])
+    for row in manifest['files']:
+        if row['path'] == 'collection.json':
+            row.update(bytes=len(entries['collection.json']),
+                       sha256=hashlib.sha256(entries['collection.json']).hexdigest())
+    entries['manifest.json'] = json.dumps(manifest).encode()
+    entries['SHA256SUMS'] = ''.join(hashlib.sha256(raw).hexdigest() + '  ' + name + '\n'
+                                    for name, raw in entries.items() if name != 'SHA256SUMS').encode()
+    with ZipFile(deferred, 'w', ZIP_DEFLATED) as archive:
+        for name, raw in entries.items():
+            archive.writestr(name, raw)
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', data={
+            'csrf': token, 'platform': 'sas94', 'name': 'Deferred portal report',
+            'customer.name': 'Portal customer', 'deployment.environment': 'UAT / Quality',
+            'document.author': 'Report owner'},
+            files=[('archive', (deferred.name, deferred.read_bytes(), 'application/zip'))])
+        assert response.status_code in {200, 303}, response.text
+        ident = str(response.url).rstrip('/').split('/')[-1]
+        wait_ready(client, ident, timeout=60)
+        job = db.get(ident)
+        assert job['customer'] == 'Portal customer'
+        report = client.get(f'/installations/{ident}/reports/1')
+        assert report.status_code == 200 and report.content.startswith(b'PK')
+        pdf = client.get(f'/installations/{ident}/reports/1.pdf')
+        assert pdf.status_code == 200 and pdf.content.startswith(b'%PDF-')
+
+
 def test_viya_accepts_multiple_tgz_and_rejects_other_formats(tmp_path):
     form = FormData([('archive', UploadFile(BytesIO(b'not-viya'), filename='input.7z'))])
     with pytest.raises(HTTPException) as error:

@@ -160,8 +160,25 @@ def extract_installation(job, folder):
     # contradictory source customer/environment identities.
     if automatic_catalogue(job):
         return bundle
+    if bundle.get('report_identity_pending'):
+        portal_client = str(job.get('customer') or job.get('answers', {}).get('customer.name', {}).get('value', '')).strip()
+        portal_environment = str(job.get('environment') or job.get('answers', {}).get('deployment.environment', {}).get('value', '')).strip()
+        if portal_client and portal_environment:
+            from .platforms.sas94.evidence import add_manual_answers
+            bundle['client'], bundle['environment'] = portal_client, portal_environment
+            bundle = add_manual_answers(bundle, {
+                'identity.client': {'value': portal_client},
+                'identity.environment': {'value': portal_environment},
+            }, actor='Portal questionnaire')
+            bundle['report_identity_pending'] = False
     for field, source_field in [('customer', 'client'), ('environment', 'environment')]:
         expected, observed = str(job.get(field, '')).strip(), str(bundle.get(source_field) or '').strip()
+        # Deferred collector packages intentionally leave report identity to
+        # the portal. The supplied answers establish that identity and must
+        # not be treated as a source conflict. Non-empty captured identities
+        # still follow the strict mismatch check below.
+        if bundle.get('report_identity_pending') and source_field in {'client', 'environment'}:
+            continue
         if expected and observed and expected.casefold() != observed.casefold():
             raise ValueError('A identificação de cliente/ambiente não coincide com as recolhas. '
                              'Confirme o conjunto antes de gerar documentação.')

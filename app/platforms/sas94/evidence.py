@@ -71,7 +71,8 @@ def _blank_bundle(client, environment, *, allow_missing_client=False):
         raise ValueError('A non-secret client/project identity is required')
     if safe_value(environment) is None:
         raise ValueError('Invalid environment identity')
-    return {'schema': SCHEMA, 'client': str(client) if client is not None else None, 'environment': environment or 'unknown',
+    normalized_environment = environment if (allow_missing_client and not environment) else (environment or 'unknown')
+    return {'schema': SCHEMA, 'client': str(client) if client is not None else None, 'environment': normalized_environment,
             'analyzed_utc': _now(), 'sources': [], 'facts': [], 'hosts': [], 'inventories': {},
             'events': [], 'validation': {},
             'policy': {'confirmation': 'Extraction integrity; consult evidence_class for planning/configuration/licence/live scope.',
@@ -1263,12 +1264,16 @@ def load_collection(path, *, temp_parent=None, _package_origin=None):
         report = validate_bundle(collection)
         if not report['passed']:
             raise ValueError('Normalized package failed structural validation')
+        if collection.get('report_identity_applicable') is False and collection.get('client') is None:
+            collection['report_identity_pending'] = True
         collection['package_verification'] = {'verified': True, 'manifest_sha256': _hash(payloads['manifest.json'])}
         return collection
     if collection.get('schema') != 'sas94-collection-v1':
         raise ValueError('Unsupported collection schema')
     source = {'path': str(path), 'sha256': _hash(payloads['collection.json']),
-              'manifest_sha256': _hash(payloads['manifest.json']), 'integrity_verified': True}
+              'manifest_sha256': _hash(payloads['manifest.json']), 'integrity_verified': True,
+              'report_identity_deferred': (collection.get('report_identity_applicable') is False
+                                           and collection.get('client') is None)}
     if _package_origin:
         source.update(_package_origin)
     return _adapt_collection(collection, source)

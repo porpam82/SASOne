@@ -140,6 +140,20 @@ def test_extracted_upload_wrapper_is_read_without_changing_payload_names(tmp_pat
     assert any(row['key'] == 'system.memory_bytes' for row in collected['facts'])
 
 
+def test_deferred_identity_shell_archive_is_adapted_for_portal_answers(tmp_path):
+    data = payloads()
+    envelope = json.loads(data['collection.json'])
+    envelope.update(client=None, environment='', selected_roles=['compute'],
+                    report_identity_applicable=False)
+    data['collection.json'] = json_bytes(envelope)
+    data = seal(data)
+    path = archive(tmp_path / 'deferred.tar.gz', data, compressed=True)
+    bundle = load_collection(path)
+    assert bundle['client'] is None
+    assert bundle['environment'] == ''
+    assert bundle['report_identity_pending'] is True
+
+
 def test_extracted_upload_wrapper_symlink_is_rejected(tmp_path):
     data = payloads()
     extracted = tmp_path / 'upload-extracted'

@@ -67,7 +67,7 @@ def test_sasone_browser_workflow(pytestconfig):
                 page.get_by_label('Deployment server required', exact=True).fill('deploy.example.test')
                 page.locator('#name').fill('Browser SASOne installation')
                 page.locator('#archive').set_input_files({'name':'cluster.tgz','mimeType':'application/gzip','buffer':package_bytes()})
-                page.get_by_role('button', name='Load and process', exact=True).click()
+                page.get_by_role('button', name='Generate report', exact=True).click()
                 report_versions = page.get_by_label('Report versions')
                 expect(page.get_by_role('link', name='Download Word', exact=True)).to_be_visible(timeout=60000)
                 expect(report_versions.get_by_role('link', name='Word', exact=True)).to_be_visible(timeout=60000)

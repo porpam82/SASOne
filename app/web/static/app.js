@@ -113,6 +113,24 @@ $$('[data-collection-picker]').forEach(picker => {
   update();
 });
 
+$$('[data-logo-picker]').forEach(picker => {
+  const input = $('input[type=file]', picker), browse = $('[data-logo-browse]', picker);
+  const name = $('[data-logo-name]', picker), remove = $('[data-logo-remove]', picker);
+  const update = () => {
+    const file = input.files[0];
+    name.textContent = file?.name || ui('no_file_selected');
+    remove.hidden = !file;
+    picker.classList.toggle('selected', Boolean(file));
+  };
+  browse.addEventListener('click', () => input.click());
+  input.addEventListener('change', update);
+  remove.addEventListener('click', () => { input.value = ''; update(); input.dispatchEvent(new Event('input', { bubbles: true })); });
+  ['dragenter', 'dragover'].forEach(eventName => picker.addEventListener(eventName, event => { event.preventDefault(); picker.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach(eventName => picker.addEventListener(eventName, event => { event.preventDefault(); picker.classList.remove('dragging'); }));
+  picker.addEventListener('drop', event => { if (!event.dataTransfer.files.length) return; const transfer = new DataTransfer(); transfer.items.add(event.dataTransfer.files[0]); input.files = transfer.files; update(); });
+  update();
+});
+
 let dirty = false;
 $$('[data-dirty-form]').forEach(form => {
   function changed() { dirty = true; const label = $('[data-dirty-status]', form); if (label) label.textContent = ui('unsaved'); }

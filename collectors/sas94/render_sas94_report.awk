@@ -591,9 +591,8 @@ FILENAME~/\/evidence\/configuration\/[0-9]+-.*[.]jsonl$/ {
 END {
   if(mode=="status_summary") {summary_json();exit}
   if(mode=="status_console") {
-    print get(console_report,"status")=="completed"?"Estado: concluída.":"Estado: parcial — rever avisos e falhas antes de gerar o relatório."
-    outcome_counts(console_report)
-    print "Falhas efetivas de recolha: " (get(console_report,"effective_failures")+0)
+    print get(console_report,"status")=="completed"?"Collection completed.":"Collection completed with warnings. Review the detailed report before delivery."
+    print "Detailed outcome counters are available in validation/report.json and reports/RELATORIO_RECOLHA.txt."
     exit
   }
   tree_finish()

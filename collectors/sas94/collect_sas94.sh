@@ -8,7 +8,7 @@ ulimit -c 0 2>/dev/null || :
 unset S94_PASSWORD S94_SECRET_FILE S94_CERT_REFERENCES S94_COMPONENT_OBSERVATIONS S94_SOURCE S94_SOURCE_SHA S94_SOURCE_KIND S94_HOST S94_COLLECTED_AT S94_PROCESS_LINKS S94_LINKS_FILE S94_CERT_INDEX S94_DISCOVERY_OUTCOMES S94_LOCAL_HOST S94_LOCAL_FQDN S94_CAPTURE_CWD S94_CAPTURE_PROBE S94_CAPTURE_STATUS S94_CAPTURE_EXIT_CODE S94_CAPTURE_OUTPUT_FILE ENV BASH_ENV CDPATH
 LC_ALL=C
 export LC_ALL
-VERSION=5.2.66
+VERSION=5.2.67
 SAS_HOME_HINT=${SAS_HOME:-}
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" 2>/dev/null && pwd -P) || exit 2
 JSON_AWK=$SCRIPT_DIR/sas94_json.awk
@@ -172,16 +172,26 @@ sas_config_directory() {
 }
 path_prompt() {
   pp_label=$1 pp_default=$2 pp_kind=$3
+  pp_required=no
+  case $pp_kind in sas_home|sas_config_level) pp_required=yes;; esac
   while :; do
     if [ -n "$pp_default" ]; then
-      prompt "$pp_label [$pp_default] (Enter accepts; - skips): "
+      if [ "$pp_required" = yes ]; then prompt "$pp_label [$pp_default] (Enter accepts): "; else prompt "$pp_label [$pp_default] (Enter accepts; - skips): "; fi
     elif [ "${4:-}" = batch ]; then
       prompt "$pp_label (Press Enter to use the SAS default): "
     else
-      prompt "$pp_label (press Enter to skip): "
+      prompt "$pp_label: "
     fi
     [ -n "$ANSWER" ] || ANSWER=$pp_default
-    case $ANSWER in ''|-) P_RESULT=; return;; esac
+    case $ANSWER in
+      ''|-)
+        if [ "$pp_required" = yes ]; then
+          [ "$pp_kind" = sas_home ] && say 'SASHome is required. Enter a readable SASHome directory.' >&2
+          [ "$pp_kind" = sas_config_level ] && say 'SASConfig level path is required. Enter the exact readable LevN directory.' >&2
+          ANSWER=; continue
+        fi
+        P_RESULT=; return;;
+    esac
     case $pp_kind in
       sas_home|sas_config_root|sas_config_level)
         if readable_dir "$ANSWER"; then
@@ -350,7 +360,7 @@ selection_policy() {
   if [ "$OUTPUT_ROOT_SET" = no ]; then OUTPUT_ROOT=$SCRIPT_DIR/SAS94-RESULTADOS_$TIER_ID; fi
 }
 grid_prompt_applicable() {
-  case ,$ROLES, in *,grid,*|*,grid-control,*|*,grid-execution,*) return 0;; esac
+  case ,$ROLES, in *,grid-control,*|*,grid-execution,*) return 0;; esac
   return 1
 }
 lsf_auto_detected() {
@@ -546,7 +556,7 @@ if [ "$NONINTERACTIVE" = no ]; then
   say 'The directory will be created automatically if it does not exist.'
   prompt "Output directory [$OUTPUT_ROOT]: "; OUTPUT_ROOT=${ANSWER:-$OUTPUT_ROOT}; OUTPUT_ROOT_SET=yes
   section 'SAS paths'
-  if [ -z "$SAS_HOME" ]; then suggest "$SAS_HOME_HINT" "${SASHOME:-}" /opt/sas/SASHome /opt/sas/sashome /opt/sas/sasbin /app/sas/SASHome /app/sas/sashome /opt/SASHome; sas_home_directory "$SUGGESTION" || SUGGESTION=; path_prompt 'SASHome' "$SUGGESTION" sas_home; SAS_HOME=$P_RESULT; fi
+  if [ -z "$SAS_HOME" ]; then suggest "$SAS_HOME_HINT" "${SASHOME:-}" /opt/sas/SASHome /opt/sas/sashome /opt/sas/sasbin /app/sas/SASHome /app/sas/sashome /opt/SASHome; sas_home_directory "$SUGGESTION" || SUGGESTION=; path_prompt 'SASHome (e.g. /opt/sas/SASHome)' "$SUGGESTION" sas_home; SAS_HOME=$P_RESULT; fi
   if [ -z "$CONFIG_ROOT" ]; then
     suggest_config_level "${SAS_CONFIG_ROOT:-}" /opt/sas/config /opt/sas/sascfg /app/sas/config
     if [ -z "$SUGGESTION" ] && [ -n "$SUGGESTED_LEVELS" ]; then
@@ -557,7 +567,7 @@ EOF
     # Interactive mode requires a specific LevN path. Do not silently turn a
     # parent configuration folder into an arbitrary level.
     if [ -n "$SUGGESTION" ] && sas_level_directory "$SUGGESTION"; then :; else SUGGESTION=; fi
-    path_prompt 'SASConfig level path (for example /opt/sas/config/Lev1)' "$SUGGESTION" sas_config_level
+    path_prompt 'SASConfig level path (e.g. /opt/sas/config/Lev1)' "$SUGGESTION" sas_config_level
     CONFIG_ROOT=$P_RESULT
   fi
   if [ "$SAS_REQUIRED" = yes ] && [ "$SKIP_SAS" = no ]; then
@@ -621,8 +631,15 @@ validate_extra_roots || fail 'Additional directories are unavailable, too broad,
 if [ "$NONINTERACTIVE" = no ] && [ "$YES" != yes ]; then
   section 'Collection summary'
   say "Server: $OBSERVED_HOST"
-  tier_labels "$SELECTED_ROLES"
-  say "Tiers: ${TIER_LABELS:-not identified}"
+  if [ "$ALL_IN_ONE_SELECTED" = yes ]; then
+    say 'Tiers: Single Machine (All-in-One)'
+  else
+    tier_labels "$ROLES"
+    say "Tiers: $TIER_LABELS"
+  fi
+  case ,$ROLES, in *,metadata,*|*,all-in-one,*)
+    say 'Note: Ensure the SAS Metadata Server is running before starting so all metadata objects and libraries are collected.';;
+  esac
   say "SASHome: ${SAS_HOME:-not supplied}"
   say "SASConfig/LevX: ${CONFIG_ROOT:-not supplied}"
   if grid_prompt_applicable; then say "PSS/LSF/PM: ${PSS_DIR:-${GRID_ROOT:-not supplied}} / ${PM_ROOT:-auto-detect}"; fi
@@ -758,7 +775,7 @@ if [ "$NONINTERACTIVE" = no ] && [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no
   [ -n "$META_HOST" ] || say 'Metadata connection not available from metaparms.sas; skipped.'
 fi
 section 'Preparing collection'
-  say 'Searching for SAS configuration files. Please wait...'
+  say 'Preparing collection...'
 [ -d "$OUTPUT_ROOT" ] || OUTPUT_ROOT_CREATED=yes
 mkdir -p "$OUTPUT_ROOT" || fail 'Unable to create the output directory.'
 readable_dir "$OUTPUT_ROOT" && [ -w "$OUTPUT_ROOT" ] || fail 'Output directory is not writable.'
@@ -2514,11 +2531,15 @@ if has tar; then
   fi
 fi
 section 'Collection complete'
-awk -v mode=status_console -f "$HUMAN_AWK" "$OUT/validation/report.json"
-say ''
-say "Package: ${ARCHIVE:-not created. Use the output directory}"
-say ''
-say "Results directory: $OUT"
-say ''
-  say "Readable report: $OUT/reports/RELATORIO_RECOLHA.txt"
+if [ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ]; then
+  say 'Collection package is ready to upload to SASOne.'
+  say ''
+  say "Package to upload: $ARCHIVE"
+  say "Results directory: $OUT"
+  say "Detailed log:      $OUT/reports/RELATORIO_RECOLHA.txt"
+else
+  say 'Collection package could not be created.' >&2
+  say "Results directory: $OUT" >&2
+  say "Detailed log:      $OUT/reports/RELATORIO_RECOLHA.txt" >&2
+fi
 exit 0

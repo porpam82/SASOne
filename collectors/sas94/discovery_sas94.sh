@@ -1826,7 +1826,7 @@ EOF
 collection_summary() {
   section 'Collection confirmation'
   [ -z "$CLIENT" ] || say "Customer: $CLIENT"
-  say "Environment: $ENVIRONMENT"
+  [ -z "$ENVIRONMENT" ] || say "Environment: $ENVIRONMENT"
   say "Server: $OBSERVED_HOST"
   if [ "$ALL_IN_ONE_SELECTED" = yes ]; then
     say 'Tiers: Single Machine (All-in-One)'
@@ -1883,9 +1883,11 @@ confirm_discovered_components() {
       for dc_r in $dc_roles; do add_role "$dc_r"; case $dc_r in grid-control|grid-execution) add_role grid;; esac; done
     fi
   done < "$S94_PRIVATE/discovery-preview"
-  collection_summary
-  if [ "$FILE_CONTENT" = original ]; then
-    say 'The package includes configuration sources and command output. It may contain sensitive data. Keep it private.'
+  if [ "$NONINTERACTIVE" = yes ] || [ "$YES" != yes ]; then
+    collection_summary
+    if [ "$FILE_CONTENT" = original ]; then
+      say 'The package includes configuration sources and command output. It may contain sensitive data. Keep it private.'
+    fi
   fi
   if [ "$YES" = no ]; then
     [ "$NONINTERACTIVE" = no ] || fail 'Non-interactive mode requires --yes to start.'

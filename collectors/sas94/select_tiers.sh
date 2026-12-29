@@ -15,6 +15,7 @@ tiers_menu_label() {
 
 tiers_number_menu() {
   section 'Which server tiers are present?'
+  say 'Select all SAS tiers installed on THIS server. You can choose more than one by separating numbers with commas (for example: 1,4 or 1,2,4). Choose 7 only for a Single Machine deployment.'
   say ''
   for tm_index in 1 2 3 4 5 6 7; do
     tiers_menu_label "$tm_index"
@@ -60,7 +61,7 @@ tiers_menu_draw() {
   tm_help='Press numbers to select or clear [x].'
   [ "$ENV_MENU_MOUSE" != yes ] || tm_help='Click rows or press numbers to select or clear [x].'
   printf '\033[2K%s\r\n\033[2K\r\n\033[2K%s\r\n\033[2K%s\r\n\033[2K\r\n' \
-    '--- Which server tiers are present? ---' "$tm_help" \
+    '--- Which server tiers are present? ---' 'Select all SAS tiers installed on THIS server (you may toggle multiple options; 7 is exclusive for Single Machine).' \
     'Arrows: move | Space or x: select | Enter: confirm' >&2
   for tm_index in 1 2 3 4 5 6 7; do
     tiers_menu_label "$tm_index"

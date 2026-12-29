@@ -91,7 +91,7 @@ def test_sas94_picker_drop_append_remove_and_viya_mode(isolated_data):
             expect(page.locator('[data-file-list] li')).to_have_count(3)
             assert archive.evaluate('(input) => [...input.files].map(file => file.name)') == [
                 'metadata.7z', 'midtier.tar.gz', 'shared.zip']
-            page.get_by_role('button', name='Load and process', exact=True).click()
+            page.get_by_role('button', name='Generate report', exact=True).click()
             expect(page.locator('[data-form-error]')).to_contain_text('Synthetic transport inspected.')
             assert submissions == [[('archive', 'metadata.7z'), ('archive', 'midtier.tar.gz'),
                                     ('archive', 'shared.zip')]]

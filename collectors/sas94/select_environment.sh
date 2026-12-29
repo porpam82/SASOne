@@ -17,22 +17,22 @@ environment_other() {
     prompt 'Nome do ambiente [Other]: '
     [ -n "$ANSWER" ] || ANSWER=Other
     if clean_text "$ANSWER"; then ENVIRONMENT=$ANSWER; return; fi
-    say 'Indique um nome sem caracteres de controlo (até 4096 caracteres).'
+    say 'Enter a name without control characters (up to 4096 characters).'
   done
 }
 
 environment_number_menu() {
-  section 'Escolher o ambiente'
-  say 'Escolha um número e prima Enter. A escolha fica marcada com [x].'
+  section 'Choose the environment'
+  say 'Choose a number and press Enter. The selection is marked with [x].'
   say ''
   for en_index in 1 2 3 4 5; do
     environment_label "$en_index"
     say "$en_index [ ] $ENV_LABEL"
   done
   say ''
-  say '5 permite indicar outro nome. Também pode escrever a designação habitual.'
+  say '5 lets you enter another name. You may also type the usual environment name.'
   while :; do
-    prompt 'Ambiente (1-5 ou nome): '
+    prompt 'Environment (1-5 or name): '
     case $ANSWER in
       1|2|3|4|5)
         environment_label "$ANSWER"
@@ -42,7 +42,7 @@ environment_number_menu() {
       ''|*[!0-9]*)
         if clean_text "$ANSWER"; then ENVIRONMENT=$ANSWER; break; fi;;
     esac
-    say 'Escolha um número de 1 a 5 ou indique um nome de ambiente.'
+    say 'Choose a number from 1 to 5 or enter an environment name.'
   done
 }
 
@@ -84,11 +84,11 @@ environment_menu_draw() {
   # The 15-line block stays in the normal scrollback. Redraw only these lines
   # relative to its last line, never clear the screen or switch buffers.
   if [ "$ENV_MENU_DRAWN" = yes ]; then printf '\033[14A\r' >&2; else printf '\r' >&2; fi
-  em_help='Prima o numero correspondente para marcar [x].'
-  [ "$ENV_MENU_MOUSE" != yes ] || em_help='Clique numa linha ou prima o numero correspondente para marcar [x].'
+  em_help='Press the corresponding number to select [x].'
+  [ "$ENV_MENU_MOUSE" != yes ] || em_help='Click a row or press its number to select [x].'
   printf '\033[2K%s\r\n\033[2K\r\n\033[2K%s\r\n\033[2K%s\r\n\033[2K\r\n' \
-    '--- Escolher o ambiente ---' "$em_help" \
-    'Setas: mover | Espaco ou x: marcar | Enter: confirmar' >&2
+    '--- Choose the environment ---' "$em_help" \
+    'Arrows: move | Space or x: select | Enter: confirm' >&2
   for em_index in 1 2 3 4 5; do
     environment_label "$em_index"
     em_mark=' ' em_cursor=' '
@@ -97,7 +97,7 @@ environment_menu_draw() {
     printf '\033[2K%s %s [%s] %s\r\n' "$em_cursor" "$em_index" "$em_mark" "$ENV_LABEL" >&2
   done
   printf '\033[2K\r\n\033[2K%s\r\n\033[2K%s\r\n\033[2K\r\n\033[2K%s\r' \
-    '  [ Confirmar ]' '  0 Menu por numeros | q Sair' "$ENV_MENU_MESSAGE" >&2
+    '  [ Confirm ]' '  0 Number menu | q Exit' "$ENV_MENU_MESSAGE" >&2
   ENV_MENU_DRAWN=yes
 }
 
@@ -157,7 +157,7 @@ environment_read_key() {
   ENV_MENU_KEY=$ENV_MENU_CHAR
   [ "$ENV_MENU_CHAR" = "$ENV_MENU_ESCAPE" ] || return 0
   # An isolated Escape or a truncated packet must not block the terminal.
-  stty min 0 time 1 || fail 'Não foi possível ler as teclas do menu.'
+  stty min 0 time 1 || fail 'Unable to read menu keys.'
   ENV_MENU_SEQUENCE= em_count=0
   while [ "$em_count" -lt 40 ]; do
     environment_read_char
@@ -166,7 +166,7 @@ environment_read_key() {
     em_count=$((em_count+1))
     case $ENV_MENU_CHAR in [A-Za-z~]) break;; esac
   done
-  stty min 0 time 2 || fail 'Não foi possível restaurar a leitura do menu.'
+  stty min 0 time 2 || fail 'Unable to restore menu input.'
   case $ENV_MENU_SEQUENCE in
     '') ENV_MENU_KEY=plain;;
     '[A') ENV_MENU_KEY=up;;
@@ -202,7 +202,7 @@ environment_mouse_click() {
     ENV_MENU_FOCUS=$((em_row-5))
     if [ "${ENV_MENU_KIND:-environment}" = tiers ]; then tiers_menu_toggle "$ENV_MENU_FOCUS"
     else ENV_MENU_SELECTED=$ENV_MENU_FOCUS; fi
-    ENV_MENU_MESSAGE='Prima Enter ou clique em Confirmar para continuar.'
+    ENV_MENU_MESSAGE='Press Enter or click Confirm to continue.'
   elif [ "$em_row" = $((${ENV_MENU_CHOICES:-5}+7)) ] && [ "$em_column" -ge 3 ] && [ "$em_column" -le 15 ]; then
     ENV_MENU_CONFIRM_ARMED=yes
   fi
@@ -210,7 +210,7 @@ environment_mouse_click() {
 
 environment_mouse_menu() {
   TTY_STATE=$(stty -g) || return 1
-  stty -echo -icanon isig icrnl min 0 time 2 || { environment_menu_restore || fail 'Não foi possível restaurar o terminal.'; return 1; }
+  stty -echo -icanon isig icrnl min 0 time 2 || { environment_menu_restore || fail 'Unable to restore the terminal.'; return 1; }
   S94_MENU_ACTIVE=yes
   ENV_MENU_DRAWN=no ENV_MENU_PENDING=
   ENV_MENU_ESCAPE=$(printf '\033')
@@ -221,45 +221,45 @@ environment_mouse_menu() {
   printf '\n' >&2
   environment_cursor_position
   [ "$ENV_MENU_MOUSE" != yes ] || printf '\033[?1000h\033[?1006h' >&2
-  ENV_MENU_MESSAGE='Selecione apenas um ambiente. Nenhum esta marcado ainda.'
+  ENV_MENU_MESSAGE='Select one environment. None is selected yet.'
   while :; do
     if ! environment_menu_same_size; then
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
       return 1
     fi
     environment_menu_draw
     environment_read_key
     # A resize between drawing and a click makes its coordinates unreliable.
     if ! environment_menu_same_size; then
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
       return 1
     fi
     case $ENV_MENU_KEY in
       mouse) environment_mouse_click;;
       1|2|3|4|5)
         ENV_MENU_SELECTED=$ENV_MENU_KEY; ENV_MENU_FOCUS=$ENV_MENU_KEY
-        ENV_MENU_MESSAGE='Prima Enter ou clique em Confirmar para continuar.';;
+        ENV_MENU_MESSAGE='Press Enter or click Confirm to continue.';;
       up) [ "$ENV_MENU_FOCUS" -le 1 ] || ENV_MENU_FOCUS=$((ENV_MENU_FOCUS-1));;
       down) [ "$ENV_MENU_FOCUS" -ge 5 ] || ENV_MENU_FOCUS=$((ENV_MENU_FOCUS+1));;
       ' '|x|X)
         ENV_MENU_SELECTED=$ENV_MENU_FOCUS
-        ENV_MENU_MESSAGE='Prima Enter ou clique em Confirmar para continuar.';;
+        ENV_MENU_MESSAGE='Press Enter or click Confirm to continue.';;
       "$NL") ENV_MENU_KEY=confirm;;
       0|plain)
-        environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+        environment_menu_restore || fail 'Unable to restore the terminal.'
         return 1;;
       q|Q|"$ENV_MENU_EOT")
-        environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
-        say 'Recolha cancelada na escolha do ambiente.'; exit 0;;
+        environment_menu_restore || fail 'Unable to restore the terminal.'
+        say 'Collection cancelled during environment selection.'; exit 0;;
     esac
     if [ "$ENV_MENU_KEY" = confirm ]; then
       if [ -z "$ENV_MENU_SELECTED" ]; then
-        ENV_MENU_MESSAGE='Escolha primeiro um ambiente (clique, numero ou x).'
+        ENV_MENU_MESSAGE='Select an environment first (click, number or x).'
         continue
       fi
       environment_label "$ENV_MENU_SELECTED"
       ENVIRONMENT=$ENV_LABEL
-      environment_menu_restore || fail 'Não foi possível restaurar o terminal.'
+      environment_menu_restore || fail 'Unable to restore the terminal.'
       [ "$ENV_MENU_SELECTED" != 5 ] || environment_other
       return 0
     fi
@@ -273,5 +273,5 @@ select_environment() {
   else
     environment_number_menu
   fi
-  say "Ambiente selecionado: [x] $ENVIRONMENT"
+  say "Environment selected: [x] $ENVIRONMENT"
 }

@@ -1824,10 +1824,10 @@ EOF
 }
 
 collection_summary() {
-  section 'Confirmar recolha'
-  [ -z "$CLIENT" ] || say "Cliente: $CLIENT"
-  say "Ambiente: $ENVIRONMENT"
-  say "Servidor: $OBSERVED_HOST"
+  section 'Collection confirmation'
+  [ -z "$CLIENT" ] || say "Customer: $CLIENT"
+  say "Environment: $ENVIRONMENT"
+  say "Server: $OBSERVED_HOST"
   if [ "$ALL_IN_ONE_SELECTED" = yes ]; then
     say 'Tiers: Single Machine (All-in-One)'
   else
@@ -1849,21 +1849,21 @@ collection_summary() {
   summary_paths 'Other directories' "$ADDITIONAL_ROOTS"
   say "Output: $OUTPUT_ROOT"
   if [ -n "$META_HOST" ]; then
-    say "Servidor Metadata: $META_HOST"
+    say "Metadata server: $META_HOST"
   fi
   say ''
   say 'Information expected in the report:'
   say '  - SAS/Web configuration, including log configuration.'
-  say '    Exemplos: sasv9*.cfg, setenv.sh e logconfig*.xml.'
+  say '    Examples: sasv9*.cfg, setenv.sh and logconfig*.xml.'
   say '  - Products, licences, and installation plan when available.'
-  [ "$OFFLINE" = yes ] || say '  - Sistema operativo e hardware deste servidor.'
+  [ "$OFFLINE" = yes ] || say '  - Operating system and hardware for this server.'
   [ -z "$META_HOST" ] || say '  - Metadata servers, libraries, and connections.'
   if [ "$INCLUDE_ADDITIONAL" = no ]; then
     say 'Scope: selected tiers and common files.'
   fi
   say ''
   say 'No SAS configuration or services are changed. Table data is not copied.'
-  say 'Lista dos ficheiros no pacote: reports/collected-files.txt'
+  say 'Package file list: reports/collected-files.txt'
 }
 
 confirm_discovered_components() {
@@ -1888,7 +1888,7 @@ confirm_discovered_components() {
     say 'The package includes configuration sources and command output. It may contain sensitive data. Keep it private.'
   fi
   if [ "$YES" = no ]; then
-    [ "$NONINTERACTIVE" = no ] || fail 'Modo no interativo exige --yes para iniciar.'
+    [ "$NONINTERACTIVE" = no ] || fail 'Non-interactive mode requires --yes to start.'
     yes_no_prompt 'Start collection? [Y/n] ' yes
     if [ "$YES_NO_RESULT" = no ]; then CANCELLED=yes; say 'Collection cancelled. No package was created.'; exit 0; fi
   fi

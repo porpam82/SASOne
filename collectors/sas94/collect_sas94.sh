@@ -174,7 +174,7 @@ path_prompt() {
   pp_label=$1 pp_default=$2 pp_kind=$3
   while :; do
     if [ -n "$pp_default" ]; then
-      prompt "$pp_label [$pp_default] (Enter aceita; - salta): "
+      prompt "$pp_label [$pp_default] (Enter accepts; - skips): "
     elif [ "${4:-}" = batch ]; then
       prompt "$pp_label (Press Enter to use the SAS default): "
     else
@@ -436,7 +436,7 @@ usage() {
 SAS 9.4 — POSIX shell collector
   sh collect_sas94.sh
 Default output: SAS94-RESULTADOS_<tiers> inside the collector directory.
-Cliente, website e autor: perguntas apenas em Metadata/Single Machine.
+Customer, website and author: supplied by CLI or portal, never collected interactively.
 For other tiers, --client is optional in non-interactive mode.
 Para mudar a pasta: --output-root /caminho/absoluto/resultados
 Options: --client --environment --server-label --roles --output-root
@@ -456,15 +456,15 @@ Options: --client --environment --server-label --roles --output-root
         --logs (repeatable) --additional (repeatable) --grid-config --pm-config --tls-ca
         --metadata-server --metadata-port --metadata-repository --metadata-user
         --account-type --skip-sas --offline --non-interactive --yes
-        --skip-metadata (recolher ficheiros e SAS local sem consulta Metadata)
-        --include-additional yes|no
+        --skip-metadata (collect files and local SAS without a Metadata query)
+        --include-additional yes|no (legacy non-interactive override)
         --file-content extracts|original (default: original; private sources for application analysis)
 --sas-home e --config-root are repeatable; --roles guides but does not limit discovery.
 Limites: --max-files --max-depth --max-file-bytes --max-total-bytes
          --sas-timeout --command-timeout --scan-seconds
 Legado: --logs searches configuration files; operational logs are excluded.
         --max-log-bytes --max-log-total --log-days accepted but have no effect here.
-Metadata: automatic connection a partir de metaparms.sas no tier Metadata.
+Metadata: automatic connection from metaparms.sas on a Metadata tier.
 If unavailable, uses a hidden interactive input. No password option exists.
 EOF
 }
@@ -494,8 +494,8 @@ while [ "$#" -gt 0 ]; do
     --output-root) OUTPUT_ROOT=$2; OUTPUT_ROOT_SET=yes;; --sas-home) [ -n "$SAS_HOME" ] || SAS_HOME=$2; SAS_HOMES=${SAS_HOMES:+$SAS_HOMES$NL}$2;; --config-root) [ -n "$CONFIG_ROOT" ] || CONFIG_ROOT=$2; CONFIG_ROOTS=${CONFIG_ROOTS:+$CONFIG_ROOTS$NL}$2;; --sas-executable) SAS_EXE=$2;; --sas-config) SAS_CONFIG=$2; SAS_CONFIG_SET=yes; [ "$SAS_CONFIG" != - ] || SAS_CONFIG=;;
     --depot) DEPOT=$2;; --plan) PLAN=$2;; --logs) LOG_ROOTS=${LOG_ROOTS:+$LOG_ROOTS$NL}$2;; --additional) ADDITIONAL_ROOTS=${ADDITIONAL_ROOTS:+$ADDITIONAL_ROOTS$NL}$2;;
     --grid-config) GRID_ROOT=$2;; --pm-config) PM_ROOT=$2;; --tls-ca) TLS_CA=$2;; --metadata-server) META_HOST=$2;; --metadata-port) META_PORT=$2; META_PORT_SET=yes;; --metadata-repository) META_REPOSITORY=$2; META_REPOSITORY_SET=yes;;
-    --include-additional) case $2 in yes|no) INCLUDE_ADDITIONAL=$2; INCLUDE_SET=yes;; *) fail "Usar --include-additional yes ou no.";; esac;;
-    --file-content) case $2 in original|extracts) FILE_CONTENT=$2;; *) fail 'Use --file-content original ou extracts.';; esac;;
+    --include-additional) case $2 in yes|no) INCLUDE_ADDITIONAL=$2; INCLUDE_SET=yes;; *) fail "Use --include-additional yes or no.";; esac;;
+    --file-content) case $2 in original|extracts) FILE_CONTENT=$2;; *) fail 'Use --file-content original or extracts.';; esac;;
     --metadata-user) META_USER=$2;; --account-type) ACCOUNT_TYPE=$2;;
     --max-files) MAX_FILES=$2;; --max-depth) MAX_DEPTH=$2;; --max-file-bytes) MAX_FILE_BYTES=$2;; --max-total-bytes) MAX_TOTAL_BYTES=$2;;
     --max-log-bytes) MAX_LOG_BYTES=$2;; --max-log-total) MAX_LOG_TOTAL=$2;; --log-days) LOG_DAYS=$2;;
@@ -555,11 +555,14 @@ if [ "$NONINTERACTIVE" = no ]; then
       if readable_file "$PSS_DIR/lsf/conf/lsf.conf"; then GRID_ROOT=$PSS_DIR/lsf/conf
       elif readable_file "$PSS_DIR/conf/lsf.conf"; then GRID_ROOT=$PSS_DIR/conf
       else GRID_ROOT=$PSS_DIR; fi
-      [ -n "$PM_ROOT" ] || PM_ROOT=$PSS_DIR/pm/conf
-      [ -n "$PM_BIN" ] || PM_BIN=$PSS_DIR/pm/bin
+      [ -n "$PM_ROOT" ] || readable_file "$PSS_DIR/pm/conf/js.conf" && PM_ROOT=${PM_ROOT:-$PSS_DIR/pm/conf}
+      [ -n "$PM_BIN" ] || readable_executable "$PSS_DIR/pm/bin/jadmin" && PM_BIN=${PM_BIN:-$PSS_DIR/pm/bin}
     fi
   fi
 fi
+# Interactive collection always captures additional technical files. The
+# legacy --include-additional switch remains available for unattended callers.
+if [ "$NONINTERACTIVE" = no ]; then INCLUDE_ADDITIONAL=yes; INCLUDE_SET=yes; fi
 resolve_grid_paths
 selection_policy
 if [ "$NONINTERACTIVE" = yes ] && [ "$SAS_REQUIRED" = yes ] && [ "$SKIP_SAS" = no ] && [ -z "$SAS_EXE" ] && [ -n "$SAS_HOME" ]; then
@@ -728,7 +731,7 @@ if [ "$NONINTERACTIVE" = no ] && [ "$SKIP_SAS" = no ] && [ "$SKIP_METADATA" = no
   METADATA_CONNECTION_SKIPPED=yes
   [ -n "$META_HOST" ] || say 'Metadata connection not available from metaparms.sas; skipped.'
 fi
-section 'A preparar a recolha'
+section 'Preparing collection'
   say 'Searching for SAS configuration files. Please wait...'
 [ -d "$OUTPUT_ROOT" ] || OUTPUT_ROOT_CREATED=yes
 mkdir -p "$OUTPUT_ROOT" || fail 'Unable to create the output directory.'
@@ -1112,7 +1115,7 @@ audit_command() {
   S94_AUDIT_STARTED=$rb_started S94_AUDIT_FINISHED=$ca_finished \
   S94_AUDIT_STATE=$CMD_STATE S94_AUDIT_RC=$CMD_RC S94_AUDIT_TIMEOUT=$rb_seconds \
   S94_AUDIT_STDOUT=$(bytes "$CMD_OUT") S94_AUDIT_STDERR=$(bytes "$S94_PRIVATE/command.err") \
-    awk -f "$JSON_AWK" -f - "$S94_PRIVATE/command-audit-arguments" > "$S94_PRIVATE/command-audit-entry" <<'AWK' || fail 'Falha no registo dos comandos.'
+    awk -f "$JSON_AWK" -f - "$S94_PRIVATE/command-audit-arguments" > "$S94_PRIVATE/command-audit-entry" <<'AWK' || fail 'Unable to record command audit.'
 BEGIN {command=ENVIRON["S94_AUDIT_COMMAND"]; permitted=safe(command)}
 {
   # Check original arguments as well as their quoted representation: shell
@@ -1135,7 +1138,7 @@ AWK
     event command_audit partial command_audit_byte_limit
     return
   fi
-  cat "$S94_PRIVATE/command-audit-entry" >> "$S94_PRIVATE/command-audit.jsonl" || fail 'Falha no registo dos comandos.'
+  cat "$S94_PRIVATE/command-audit-entry" >> "$S94_PRIVATE/command-audit.jsonl" || fail 'Unable to record command audit.'
   printf '%s\n' "$((ca_bytes+ca_new))" > "$S94_PRIVATE/command-audit-bytes"
 }
 run_bounded() {
@@ -2245,7 +2248,7 @@ finalize() {
   write_identity
   awk 'BEGIN {print "{\"schema\":\"sas94-command-audit-v1\",\"commands\":["}
        NF {if(n++)printf ",\n";printf "%s",$0}
-       END {print "\n]}"}' "$S94_PRIVATE/command-audit.jsonl" > "$OUT/reports/command-audit.json" || fail 'Falha no resumo dos comandos.'
+       END {print "\n]}"}' "$S94_PRIVATE/command-audit.jsonl" > "$OUT/reports/command-audit.json" || fail 'Unable to summarize command audit.'
   cat > "$OUT/reports/configuration-input.txt" <<'EOF'
 SAS 9.4 configuration input contract v1
 Keep one intact package per host and execution. Do not rename or flatten sources.
@@ -2287,7 +2290,7 @@ Run As identity, resolved dependencies or execution success.
 EOF
   # Count operation records once at their top level. Nested source/component
   # statuses are evidence, not additional command or file failures.
-  awk -v mode=status_summary -f "$HUMAN_AWK" "$OUT/validation/events.jsonl" "$OUT/evidence/files.jsonl" "$OUT"/collection/*/*.jsonl > "$OUT/validation/report.json" || fail 'Falha ao resumir os estados de recolha.'
+  awk -v mode=status_summary -f "$HUMAN_AWK" "$OUT/validation/events.jsonl" "$OUT/evidence/files.jsonl" "$OUT"/collection/*/*.jsonl > "$OUT/validation/report.json" || fail 'Unable to summarize collection states.'
   set -- "$OUT/collection.json" "$OUT/validation/report.json" "$OUT/validation/events.jsonl" "$OUT/evidence/files.jsonl" "$OUT/evidence/original-files.jsonl" "$OUT"/collection/*/facts.jsonl
   for human_shard in "$OUT"/collection/*/facts-[0-9]*.jsonl; do
     [ ! -f "$human_shard" ] || set -- "$@" "$human_shard"
@@ -2310,7 +2313,7 @@ EOF
   while IFS= read -r fn; do
     protect_file "$OUT/$fn"
     n=$(bytes "$OUT/$fn")
-    hash_file "$OUT/$fn" || fail 'Falha no hash de um resultado; a pasta foi conservada sem pacote validado.'
+    hash_file "$OUT/$fn" || fail 'Unable to hash a result; the directory was retained without a validated package.'
     S94_PAYLOAD=$fn S94_PAYLOAD_BYTES=$n S94_PAYLOAD_HASH=$HASH awk -f "$JSON_AWK" -f - >> "$OUT/manifest/files.jsonl" <<'AWK'
 BEGIN {h=ENVIRON["S94_PAYLOAD_HASH"]; print "{\"path\":" jquote(ENVIRON["S94_PAYLOAD"]) ",\"bytes\":" (ENVIRON["S94_PAYLOAD_BYTES"]+0) ",\"sha256\":" (length(h)==64?jquote(h):"null") "}"}
 AWK
@@ -2318,7 +2321,7 @@ AWK
   done < "$S94_PRIVATE/payloads"
   protect_file "$OUT/manifest/files.jsonl"
   if [ -n "$HASH_TOOL" ]; then
-    hash_file "$OUT/manifest/files.jsonl" || fail 'Falha no hash do manifesto.'
+    hash_file "$OUT/manifest/files.jsonl" || fail 'Unable to hash the manifest.'
     printf '%s  manifest/files.jsonl\n' "$HASH" >> "$S94_PRIVATE/checksums"
     cp "$S94_PRIVATE/checksums" "$OUT/manifest/SHA256SUMS"
     protect_file "$OUT/manifest/SHA256SUMS"
@@ -2482,12 +2485,12 @@ if has tar; then
     event packaging failed tar_failed_results_directory_retained; finalize
   fi
 fi
-section 'Recolha terminada'
+section 'Collection complete'
 awk -v mode=status_console -f "$HUMAN_AWK" "$OUT/validation/report.json"
 say ''
 say "Package: ${ARCHIVE:-not created. Use the output directory}"
 say ''
-say "Pasta de resultados: $OUT"
+say "Results directory: $OUT"
 say ''
-say "Readable report: $OUT/reports/RELATORIO_RECOLHA.txt"
+  say "Readable report: $OUT/reports/RELATORIO_RECOLHA.txt"
 exit 0

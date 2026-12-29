@@ -42,7 +42,7 @@ NEW_VIYA_OPTIONAL_KEYS = (
 
 SAS94_PORTAL_KEYS = ('customer.name', 'deployment.environment', 'document.author',
                      'identity.customer_website', 'engagement.dates',
-                     'engagement.customer_personnel', 'engagement.sas_personnel',
+                     'engagement.customer_contacts', 'engagement.sas_contacts',
                      'document.distribution')
 ENVIRONMENT_CHOICES = ('Production', 'Pre-Production', 'UAT / Quality', 'Test',
                        'Development', 'Sandbox')
@@ -71,6 +71,21 @@ def _tabular_answers(form):
                 rows.append(' | '.join(row))
         if rows:
             result[key] = '\n'.join(rows)
+    return result
+
+
+def _sas94_tabular_answers(form):
+    """Read SAS 9.4's native repeatable tables without changing Viya keys."""
+    result = _tabular_answers(form)
+    values = [form.getlist('document.distribution__' + str(index)) for index in range(3)]
+    count = max((len(items) for items in values), default=0)
+    rows = []
+    for index in range(count):
+        row = [items[index].strip() if index < len(items) else '' for items in values]
+        if any(row):
+            rows.append(' | '.join(row))
+    if rows:
+        result['document.distribution'] = '\n'.join(rows)
     return result
 
 
@@ -551,11 +566,12 @@ async def _upload(request):
         elif isinstance(form.get('excel'), UploadFile) and form['excel'].filename:
             raise HTTPException(400, 'SAS 9.4 uses the web editor. Excel import is not available here.')
         elif platform == 'sas94':
-            if any(str(form.get(key, '') or '').strip() for key in SAS94_PORTAL_KEYS):
+            if any(str(form.get(key, '') or '').strip() or any(name.startswith(key + '__') for name, _ in form.multi_items())
+                   for key in SAS94_PORTAL_KEYS):
                 for key in SAS94_PORTAL_KEYS:
                     value = _other_answer(form, key) if key == 'deployment.environment' else str(form.get(key, '') or '').strip()
-                    if key in {'engagement.customer_personnel','engagement.sas_personnel'}:
-                        value = _tabular_answers(form).get(key, '')
+                    if key in {'engagement.customer_contacts','engagement.sas_contacts','document.distribution'}:
+                        value = _sas94_tabular_answers(form).get(key, '')
                     if value:
                         answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
         await optional_logo(form, folder, attachments)
@@ -614,11 +630,11 @@ def _simplified_editor(job, lang='pt'):
     answers = job.get('answers') or {}
     labels = ({'customer.name':'Customer name','deployment.environment':'Environment','document.author':'Report author',
               'identity.customer_website':'Customer website','engagement.dates':'Engagement dates',
-              'engagement.customer_personnel':'Customer personnel','engagement.sas_personnel':'SAS personnel',
+              'engagement.customer_contacts':'Customer personnel','engagement.sas_contacts':'SAS personnel',
               'document.distribution':'Document distribution'} if lang == 'en' else
               {'customer.name':'Nome do cliente','deployment.environment':'Ambiente','document.author':'Autor do relatório',
               'identity.customer_website':'Site do cliente','engagement.dates':'Datas do engagement',
-              'engagement.customer_personnel':'Intervenientes do cliente','engagement.sas_personnel':'Intervenientes SAS',
+              'engagement.customer_contacts':'Intervenientes do cliente','engagement.sas_contacts':'Intervenientes SAS',
               'document.distribution':'Distribuição do documento'})
     fields, records = [], {}
     keys = SAS94_PORTAL_KEYS
@@ -626,11 +642,15 @@ def _simplified_editor(job, lang='pt'):
         answer = answers.get(key, {})
         value = answer.get('value','') if isinstance(answer, dict) else answer
         field = Field(key, labels[key], 'SAS 9.4 report details' if key in {'customer.name','deployment.environment','document.author','identity.customer_website'} else 'Optional details', optional=key not in {'customer.name','deployment.environment'})
-        if key in {'engagement.customer_personnel','engagement.sas_personnel'}:
+        if key in {'engagement.customer_contacts','engagement.sas_contacts'}:
             from ..platforms.viya4.fields import TABLE_SCHEMAS, ROLE_CHOICES
-            schema_key = 'engagement.customer_personnel' if key.endswith('customer_personnel') else 'engagement.sas_personnel'
+            schema_key = key
             table_schema = TABLE_SCHEMAS.get(schema_key)
             role_choices = list(ROLE_CHOICES)
+        elif key == 'document.distribution':
+            from ..platforms.viya4.fields import TABLE_SCHEMAS
+            table_schema = TABLE_SCHEMAS['document.distribution_history']
+            role_choices = []
         else:
             table_schema = None
             role_choices = []
@@ -692,7 +712,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
     fields, records = fields_and_records(job)
     tabular = _tabular_answers(form) if job['platform'] == 'viya4' else {}
     if job['platform'] == 'sas94':
-        tabular = _tabular_answers(form)
+        tabular = _sas94_tabular_answers(form)
         for key in SAS94_PORTAL_KEYS:
             if key == 'deployment.environment':
                 value = _other_answer(form, key)

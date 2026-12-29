@@ -32,7 +32,29 @@ def explicit_record(resolver, field):
     absent = {'value': None, 'status': 'not_found', 'method': 'unresolved',
               'sources': [], 'fact_ids': [], 'reason': rule}
     answer = resolver.manual.get(field)
+    compact_expansion = False
+    # The portal keeps the compact repeatable distribution table under one
+    # answer key. Expand its Recipient | Version | Date rows when the Word
+    # renderer requests the original template's per-column keys.
+    if answer is None and field.startswith('document.distribution[].'):
+        compact = resolver.manual.get('document.distribution')
+        raw = compact.get('value') if isinstance(compact, dict) else compact
+        rows = []
+        if isinstance(raw, str):
+            for line in raw.splitlines():
+                cells = [part.strip() for part in line.split(' | ')]
+                if any(cells):
+                    cells += [''] * (3 - len(cells))
+                    rows.append(dict(zip(('recipient', 'version', 'date'), cells[:3])))
+        column = field.rsplit('.', 1)[-1]
+        values = [row[column] for row in rows if row.get(column)]
+        if values:
+            answer = {'value': '\n'.join(values), 'source': compact.get('source', 'Web portal questionnaire') if isinstance(compact, dict) else 'Web portal questionnaire', 'rows': rows}
+            resolver.manual[field] = answer
+            compact_expansion = True
     if answer is not None:
+        if compact_expansion:
+            return dict(resolver.manual_record(field, absent), reason=rule)
         supplied = resolver.manual.pop(field)
         try:
             observed = explicit_record(resolver, field)

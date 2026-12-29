@@ -55,6 +55,14 @@ class EngagementData:
     def contacts(self, kind):
         key = 'engagement.' + kind
         record = explicit_record(self.resolver, key)
+        # Older portal revisions used the Viya questionnaire names. Accept
+        # those saved answers while the SAS 9.4 report exposes its original
+        # template vocabulary (customer_contacts / sas_contacts).
+        if record.get('status') == 'not_found':
+            legacy = 'engagement.' + ('customer_personnel' if kind == 'customer_contacts' else 'sas_personnel')
+            legacy_record = explicit_record(self.resolver, legacy)
+            if legacy_record.get('status') != 'not_found':
+                record = legacy_record
         value = record.get('value')
         if value is None:
             if kind == 'sas_contacts' and record['status'] == 'not_found' and key not in self.resolver.manual:

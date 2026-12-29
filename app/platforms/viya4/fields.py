@@ -94,6 +94,11 @@ TABLE_SCHEMAS = {
     'document.distribution': {'columns': ('Customer', 'SAS', 'Partner'), 'kind': 'distribution'},
     'engagement.customer_personnel': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
     'engagement.sas_personnel': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
+    # SAS 9.4 uses the template's contact vocabulary. Keep the Viya
+    # questionnaire names above for backwards compatibility.
+    'engagement.customer_contacts': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
+    'engagement.sas_contacts': {'columns': ('Name', 'Role/Title'), 'kind': 'personnel'},
+    'document.distribution_history': {'columns': ('Recipient', 'Version', 'Date'), 'kind': 'distribution_history'},
     'engagement.support_cases': {'columns': ('Date', 'Case', 'Description', 'Status'), 'kind': 'support_cases'},
 }
 ENGLISH = {

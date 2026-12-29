@@ -73,6 +73,35 @@ def test_sevenzip_and_multiple_uploads_preserve_report_history_and_identity(isol
         assert evidence['validation']['architecture']['host_count'] == 4
 
 
+def test_sas94_portal_native_cover_tables_are_saved(isolated_data, tmp_path):
+    package = sas_packages(tmp_path, 1)[0]
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', data={
+            'csrf': token, 'platform': 'sas94', 'name': 'Portal SAS 9.4',
+            'customer.name': 'Portal customer', 'deployment.environment': 'UAT / Quality',
+            'document.author': 'Report owner', 'engagement.dates': 'December 2026',
+            'engagement.customer_contacts__0': 'Customer contact',
+            'engagement.customer_contacts__1': 'Project Manager',
+            'engagement.sas_contacts__0': 'SAS contact',
+            'engagement.sas_contacts__1': 'Technical Lead',
+            'document.distribution__0': 'Customer Project Team',
+            'document.distribution__1': '1.00', 'document.distribution__2': 'December 2026',
+        }, files=[('archive', (*package, 'application/zip'))])
+        assert response.status_code in {200, 303}, response.text
+        ident = str(response.url).rstrip('/').split('/')[-1]
+        job = db.get(ident)
+        detail = client.get(f'/installations/{ident}')
+        assert detail.status_code == 200
+        assert 'engagement.customer_contacts__0' in detail.text
+        assert 'engagement.sas_contacts__0' in detail.text
+        assert 'document.distribution' in detail.text
+        assert job['answers']['engagement.customer_contacts']['value'] == 'Customer contact | Project Manager'
+        assert job['answers']['engagement.sas_contacts']['value'] == 'SAS contact | Technical Lead'
+        assert job['answers']['document.distribution']['value'] == 'Customer Project Team | 1.00 | December 2026'
+
+
 def test_viya_accepts_multiple_tgz_and_rejects_other_formats(tmp_path):
     form = FormData([('archive', UploadFile(BytesIO(b'not-viya'), filename='input.7z'))])
     with pytest.raises(HTTPException) as error:

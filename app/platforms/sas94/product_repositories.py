@@ -388,8 +388,10 @@ class RepositoryData:
                 for row in related:
                     row['path'].update(status='conflict', highlight=True, candidates=sorted(paths),
                                        reason='Current backup policy and Metadata properties disagree; neither value is selected as effective.')
+        from .deployment_backup import _common_vault
+        common_vault = _common_vault(self)
         for vault in self.local_deployment_vaults:
-            if self.scope.belongs(vault['host'],host):
+            if not common_vault and self.scope.belongs(vault['host'],host):
                 result.append({'product':'SAS Deployment Backup and Recovery Tool — Local Vault',
                     'product_id':'svrbakupevm_local','property':'backupserver.vault.dir',
                     'component_id':vault['configuration_file'],'path':dict(vault),

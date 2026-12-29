@@ -12,7 +12,7 @@ XML/content of other sections.
 
 Automatically observed JVM options are labelled “Current setting”. An explicit
 modification requires an attributed change record. A missing heap option is
-qualified by the completeness of its source. The owner requires yellow highlighting across the JVM Change Text cell, including confirmed options and any source-qualified missing option.
+qualified by the completeness of its source. Confirmed `-Xmx` and `-Xms` values, or a confirmed `-Xms` absence, remain unhighlighted. Yellow highlighting is reserved for a heap option that is genuinely unestablished by the collection.
 Timestamped Environment Manager upgrade backups are excluded.
 
 ## User-authorized defaults — 2026-11-12

@@ -212,3 +212,13 @@ def test_metadata_backup_collector_projection_is_typed_and_host_scoped(tmp_path,
         assert found[0]['registered_host'] == 'node-b'
         assert model.rows('node-b')[0]['path']['value'] == '/customer/metadata-backups'
         assert model.rows('node-a')[0]['path'].get('value') is None
+
+def test_common_vault_omits_local_repository_row(tmp_path):
+    from app.platforms.sas94.evidence import _adapt_collection
+    from tests.test_sas94_shell_files import parse
+    records, _ = parse('backupserver.vault.dir=/sas/backup/vault/Lev2\n', 'deployment_backup', host='node-a', source='/a/Backup/BackupServer.ini')
+    bundle = _adapt_collection({'schema':'sas94-collection-v1','client':'Example','environment':'TEST','hostname':'node-a','facts':records}, {'path':'collector.json','sha256':'b'*64})
+    bundle['collection_packages'][0]['selected_roles'] = ['middle-tier']
+    bundle['facts'].append(dict(bundle['facts'][0], id='common', key='configuration.svrbakupevm.shared.vault.dir', value='/sas/backup/vault/Lev2', evidence_class='file_configuration'))
+    rows = RepositoryData(Resolver(bundle, {})).report_rows('node-a')
+    assert not any(row.get('product_id') == 'svrbakupevm_local' for row in rows)

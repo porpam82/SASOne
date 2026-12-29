@@ -198,9 +198,6 @@ def heap_text(option,value):
 def apply_defaults(row):
     setenv=bool(re.fullmatch(r'setenv(?:[0-9]+_[0-9]+)?\.sh',row['filename'].get('value') or '',re.I))
     if not row['type'].get('value'):row['type']=policy('Modification','defaults.type')
-    if setenv:
-        row['change'].update(highlight=True,review_required=True,
-                             review_reason='Always highlighted for the user to confirm the JVM sizing.')
     return row
 
 
@@ -239,7 +236,8 @@ def custom_row(candidate):
                 texts.append(option[1:].lower() + ' not established by this collection')
         change=rec('\n'.join(texts), evidence,
                    'File-level heap options, not a runtime measurement or a confirmed change.')
-        change.update(highlight=True, review_required=True)
+        established = bool(settings.get('-Xmx', {}).get('value')) and (bool(settings.get('-Xms', {}).get('value')) or bool(candidate.get('xms_absence')))
+        change.update(highlight=not established, review_required=not established)
         return {'type':rec('Current setting', evidence, 'Observed JVM configuration.'),
                 'directory':candidate['directory'], 'filename':candidate['filename'],
                 'change':change, 'reason':rec('Change not established', evidence,
@@ -281,10 +279,11 @@ def grid_spawner_evidence(model, host, change, text):
                              options[0].strip(' "\'').split('#')[0])):
         return []
     refs = change.get('sources', [])
-    if not refs or len({ref.get('source_id') for ref in refs}) != 1:
+    source_ids = {(ref.get('source_id') or ref.get('id')) for ref in refs}
+    if not refs or len(source_ids) != 1 or None in source_ids:
         return []
     catalog = {s['id']: s for s in model.r.bundle.get('sources', [])}
-    original = catalog.get(refs[0].get('source_id'), {})
+    original = catalog.get(next(iter(source_ids)), {})
     if not original.get('sha256') or not model.r.same_host(original.get('collection_host'), host):
         return []
     if any(ref.get('sha256') != original['sha256'] or ref.get('path') != original.get('path')

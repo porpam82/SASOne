@@ -245,7 +245,7 @@ class ConfigurationData:
                     path = item.get('path') if isinstance(item, dict) else None
                     if (fact.get('status') in self.accepted and self.belongs(fact.get('scope', {}).get('host'), host)
                             and isinstance(path, str) and path.endswith(suffix)
-                            and item.get('status') == 'completed' and item.get('sha256')):
+                            and item.get('status') in {'completed', 'partial'} and item.get('sha256')):
                         aliases.append(path)
                 if len(set(aliases)) == 1:
                     candidate = aliases[0]
@@ -258,7 +258,7 @@ class ConfigurationData:
                 item = fact.get('value') or {}
                 if (fact.get('status') not in self.accepted or not self.belongs(fact.get('scope', {}).get('host'), host)
                         or not isinstance(item, dict) or item.get('path') != candidate
-                        or item.get('status') != 'completed' or item.get('content_status') not in {'original', 'sanitized'}
+                        or item.get('status') not in {'completed', 'partial'} or item.get('content_status') not in {'original', 'sanitized'}
                         or not re.fullmatch(r'[0-9a-f]{64}', item.get('sha256') or '')):
                     continue
                 refs.append(fact)

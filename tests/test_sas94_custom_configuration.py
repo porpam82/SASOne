@@ -234,11 +234,11 @@ def test_observed_heap_units_and_explicit_change_review(tmp_path):
     c['current_settings']['-Xmx']['value']='8192m';c['current_settings']['-Xms']['value']='2048m'
     row=custom_row(c)
     assert row['change']['value']=='xmx 8192m\nxms 2048m'
-    assert row['change']['highlight']
+    assert not row['change']['highlight']
     b=add_manual_answers(m.r.bundle,{'report.custom_changes':{'host':'node-a','value':' | /srv/bin | setenv.sh | xmx 8192m | '}})
     row,=RemainingData(Resolver(b,{})).custom('node-a')
     assert row['type']['value']=='Modification' and row['reason']['value'] is None
-    assert row['change']['highlight']
+    assert not row['change'].get('highlight', False)
 
 
 def test_observed_heap_lines_are_highlighted(tmp_path):
@@ -249,7 +249,7 @@ def test_observed_heap_lines_are_highlighted(tmp_path):
     cell=table.findall('w:tr',NS)[1].findall('w:tc',NS)[3]
     from app.platforms.sas94.document_validation import _yellow_mask
     marked, black = _yellow_mask(cell)
-    assert marked and all(marked) and all(black)
+    assert marked and not any(marked)
     assert ''.join((n.text or '') if n.tag.endswith('}t') else '\n' for n in cell.xpath('.//w:t | .//w:br',namespaces=NS))=='xmx 6G\nxms 2G'
 
 

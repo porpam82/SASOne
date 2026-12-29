@@ -726,7 +726,14 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             else:
                 command_notes.append(syntax_note)
         if command_notes:
-            review(element, 'Needs validation: ' + ' '.join(command_notes))
+            message = 'Needs validation: ' + ' '.join(command_notes)
+            # Unresolved installation placeholders are generated validation
+            # content and retain the established review marker. Syntax-only
+            # notes remain ordinary report notes.
+            if unresolved:
+                after(element, message, VALIDATION, example_reference)
+            else:
+                review(element, message, example_reference)
         if changed:
             trace.append({'key': 'deployment.namespace', 'requested': 'Command namespace placeholder', **ns})
 

@@ -164,9 +164,11 @@ def _publish(ident, token, directory, manifest, *, provenance=None):
         conn.execute("UPDATE installations SET state='ready',stage='complete',error=NULL,generation=?,updated_at=?,expires_at=?,extracted=?,heartbeat=?,job_token=NULL WHERE id=? AND job_token=?",
             (manifest['number'], timestamp, db.expiry(timestamp), encode_database_json(provenance['extracted']),
              timestamp, ident, token))
+        labels = catalogue_labels(row['platform'], provenance['extracted'], provenance['answers'])
         if manifest.get('automatic_catalogue'):
-            labels = catalogue_labels(row['platform'], provenance['extracted'], provenance['answers'])
             conn.execute('UPDATE installations SET customer=?,environment=?,topology=? WHERE id=?', (*labels, ident))
+        elif labels[2]:
+            conn.execute('UPDATE installations SET topology=? WHERE id=?', (labels[2], ident))
         db.audit('report.published', actor=row['owner_id'], installation_id=ident,
                  details={'version':manifest['number'],'revision':manifest['source_revision'],'policy':manifest.get('confidentiality_policy')},conn=conn)
     return True

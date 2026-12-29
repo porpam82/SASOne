@@ -191,3 +191,21 @@ def test_viya_accepts_multiple_tgz_and_rejects_other_formats(tmp_path):
     with pytest.raises(HTTPException):
         asyncio.run(collection_uploads(FormData([('exclude_collection', kept[1]['id'])]),
                                        tmp_path / 'input', 'viya4', kept))
+
+
+def test_sas94_portal_identity_persists_topology_and_detail_fallback(isolated_data, tmp_path):
+    package = sas_packages(tmp_path, 1)[0]
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/installations/new'))
+        response = client.post('/installations', data={
+            'csrf': token, 'platform': 'sas94', 'name': 'Portal topology',
+            'customer.name': 'Synthetic example', 'deployment.environment': 'TEST',
+            'document.author': 'Report owner'}, files=[('archive', (*package, 'application/zip'))])
+        assert response.status_code in {200, 303}, response.text
+        ident = str(response.url).rstrip('/').split('/')[-1]
+        wait_ready(client, ident)
+        job = db.get(ident)
+        assert job['topology'] == 'single'
+        detail = client.get(f'/installations/{ident}').text
+        assert 'Single Machine' in detail and 'Not identified' not in detail

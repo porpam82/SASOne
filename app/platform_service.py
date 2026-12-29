@@ -756,7 +756,10 @@ def installation_summary(job):
     data = job.get('extracted') or {}
     if job.get('platform', 'viya4') == 'viya4':
         return data.get('summary', {})
-    return {'platform': PLATFORMS['sas94'], 'topology': TOPOLOGIES.get(job.get('topology'), 'Por confirmar'),
+    topology_code = job.get('topology')
+    if not topology_code and data:
+        topology_code = catalogue_labels('sas94', data, job.get('answers') or {})[2]
+    return {'platform': PLATFORMS['sas94'], 'topology': TOPOLOGIES.get(topology_code, 'Por confirmar'),
             'hosts': _source_hosts(data), 'client': data.get('client'),
             'environment': data.get('environment'), 'sources': len(data.get('sources', [])),
             'collected_at': min((str(s['collected_at']) for s in data.get('sources', []) if s.get('collected_at')), default='')}

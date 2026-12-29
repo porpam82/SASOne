@@ -3,6 +3,18 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const ui = key => (window.SASONE_UI?.[document.documentElement.lang] || window.SASONE_UI?.en || {})[key] || key;
 
+const copyCredentials = $('[data-copy-credentials]');
+if (copyCredentials) copyCredentials.addEventListener('click', async () => {
+  const username = $('[data-temporary-username]')?.textContent || '';
+  const password = $('[data-temporary-credential]')?.textContent || '';
+  try {
+    await navigator.clipboard.writeText(`${username || ''}${password ? `\n${password}` : ''}`.trim());
+    copyCredentials.textContent = ui('copied');
+  } catch (_) {
+    copyCredentials.textContent = ui('copyFailed');
+  }
+});
+
 // Equivalent mobile navigation: keyboard reachable when open, absent when closed.
 const navigation = $('[data-navigation]');
 const menuToggle = $('[data-menu-toggle]');

@@ -182,3 +182,23 @@ def test_idle_absolute_expiry_and_external_navigation_do_not_replace_legacy_work
     with db.connect() as conn:
         conn.execute('UPDATE sessions SET expires_at=0 WHERE token_hash=?',(auth._hash(bearer),))
     assert auth.session_user(bearer) is None
+
+def test_user_management_roles_status_and_temporary_password(auth_data):
+    auth.bootstrap()
+    with db.connect() as conn:
+        admin = conn.execute('SELECT * FROM users WHERE username=?', ('sas',)).fetchone()
+    assert admin['role'] == 'admin' and admin['is_active'] == 1
+    installer, temporary = auth.create_user('installer-one', 'installer', admin['id'])
+    assert installer['role'] == 'installer' and installer['must_change_password'] == 1 and len(temporary) >= config.AUTH_PASSWORD_MIN_LENGTH
+    assert auth.login('installer-one', temporary, '127.0.0.1')[0]['must_change_password'] == 1
+    auth.set_user_role(installer['id'], 'admin', admin['id'])
+    auth.set_user_active(installer['id'], False, admin['id'])
+    assert auth.login('installer-one', temporary, '127.0.0.1')[0] is None
+    auth.set_user_active(installer['id'], True, admin['id'])
+    auth.set_user_role(installer['id'], 'installer', admin['id'])
+    username, reset = auth.admin_reset_password(installer['id'], admin['id'])
+    assert username == 'installer-one' and reset != temporary
+    with pytest.raises(ValueError, match='last active administrator'):
+        auth.set_user_role(admin['id'], 'installer', admin['id'])
+    with pytest.raises(ValueError, match='own account'):
+        auth.set_user_active(admin['id'], False, admin['id'])

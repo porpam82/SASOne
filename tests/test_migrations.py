@@ -39,11 +39,12 @@ def legacy(tmp_path, monkeypatch):
 def test_upgrade_preserves_legacy_bytes_json_ids_and_is_idempotent(legacy):
     data,conn,answers=legacy
     original={str(p.relative_to(data)):p.read_bytes() for p in data.rglob('*') if p.is_file() and p.name!='reports.sqlite3'}
-    assert migrations.apply(conn)==[1,2,3,4]
+    assert migrations.apply(conn)==[1,2,3,4,5]
     row=dict(conn.execute('SELECT * FROM installations').fetchone())
     assert row['id']=='existing' and row['workspace']=='old-workspace' and row['answers']==answers
     assert row['owner_id'] is None and row['platform']=='viya4' and row['revision']==0
     assert row['retention_hold']==1
+    assert {'role','is_active'} <= {r[1] for r in conn.execute('PRAGMA table_info(users)')}
     assert conn.execute('SELECT number,filename,answers FROM versions').fetchone()[:]==(7,'historical.docx',answers)
     assert migrations.apply(conn)==[]
     assert {relative:(data/relative).read_bytes() for relative in original}==original
@@ -99,7 +100,7 @@ def test_backup_contains_database_and_every_blob_and_detects_tampering(legacy,tm
     rehearsal=tmp_path/'rehearsal'
     shutil.copytree(backup/'data',rehearsal)
     with sqlite3.connect(rehearsal/'reports.sqlite3') as restored:
-        assert migrations.apply(restored)==[1,2,3,4]
+        assert migrations.apply(restored)==[1,2,3,4,5]
         assert restored.execute('SELECT id FROM installations').fetchone()[0]=='existing'
     assert migrations.validate_backup(backup)==manifest
     (backup/'data/existing/input/archive.tgz').write_bytes(b'tampered')
@@ -153,3 +154,19 @@ def test_cas_conflicts_do_not_erase_notes_and_revisions_are_immutable(legacy,mon
     conn.execute("UPDATE installations SET lifecycle='deleting'")
     conn.commit()
     assert not db.update_revision('existing',1,name='must not revive deleting record')
+
+def test_migration_5_promotes_existing_bootstrap_account(legacy):
+    _data, conn, _answers = legacy
+    assert migrations.apply(conn) == [1, 2, 3, 4, 5]
+    conn.execute("INSERT INTO users (id,username,password_hash,must_change_password,session_epoch,created_at) VALUES (?,?,?,?,?,?)", ('bootstrap','sas','$argon2id$synthetic',1,0,'2026-01-01'))
+    conn.commit()
+    # Rehearse a v4 journal with the account before migration 5.
+    conn.execute('DELETE FROM schema_migrations WHERE version=5')
+    conn.execute('ALTER TABLE users RENAME TO users_v5')
+    conn.execute('''CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        password_hash TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 1, session_epoch INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, password_changed_at TEXT)''')
+    conn.execute('INSERT INTO users SELECT id,username,password_hash,must_change_password,session_epoch,created_at,password_changed_at FROM users_v5')
+    conn.execute('DROP TABLE users_v5'); conn.commit()
+    assert migrations.apply(conn) == [5]
+    assert tuple(conn.execute("SELECT role,is_active FROM users WHERE username='sas'").fetchone()) == ('admin', 1)

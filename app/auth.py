@@ -26,11 +26,13 @@ _KDF_BUSY_RETRY_SECONDS = 1
 
 
 def is_admin(user):
-    """Return whether the authenticated username is in the configured admin set."""
+    """Return whether an active user has the administrator role."""
     if not user:
         return False
     username = user.get('username') if isinstance(user, dict) else getattr(user, 'username', None)
-    return bool(username) and str(username).casefold() in config.ADMIN_USERS
+    role = user.get('role') if isinstance(user, dict) else getattr(user, 'role', None)
+    active = user.get('is_active', 1) if isinstance(user, dict) else getattr(user, 'is_active', 1)
+    return bool(active) and (role == 'admin' or (bool(username) and str(username).casefold() in config.ADMIN_USERS))
 
 
 def _hash(token):
@@ -42,7 +44,7 @@ def csrf(token):
 
 
 def _public_user(row):
-    return {key: row[key] for key in ('id', 'username', 'must_change_password', 'session_epoch')}
+    return {key: row[key] for key in ('id', 'username', 'role', 'is_active', 'must_change_password', 'session_epoch')}
 
 
 def _valid_password(password, *, bootstrap=False):
@@ -64,8 +66,8 @@ def bootstrap():
         conn.execute('BEGIN IMMEDIATE')
         if conn.execute('SELECT 1 FROM users LIMIT 1').fetchone():
             return False
-        conn.execute('INSERT INTO users (id,username,password_hash,must_change_password,created_at) VALUES (?,?,?,?,?)',
-                     (secrets.token_urlsafe(24), username, hashed, 1, db.now()))
+        conn.execute("INSERT INTO users (id,username,password_hash,must_change_password,role,is_active,created_at) VALUES (?,?,?,?,?,?,?)",
+                     (secrets.token_urlsafe(24), username, hashed, 1, 'admin', 1, db.now()))
     return True
 
 
@@ -107,6 +109,8 @@ def _login_attempt(username, password, address):
         conn.execute('DELETE FROM login_throttles WHERE window_start < ? AND blocked_until < ?',
                      (timestamp - config.AUTH_LOGIN_WINDOW_SECONDS * 2, timestamp))
         row = conn.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
+    if row and not row['is_active']:
+        return None, None, 0
     verified = False
     try:
         # Exercise the same password KDF for unknown users; cap malicious inputs.
@@ -120,7 +124,7 @@ def _login_attempt(username, password, address):
         conn.execute('BEGIN IMMEDIATE')
         # A concurrent password reset must invalidate credentials already verified.
         fresh = conn.execute('SELECT * FROM users WHERE id=?', (row['id'],)).fetchone()
-        if not fresh or fresh['password_hash'] != row['password_hash'] or fresh['session_epoch'] != row['session_epoch']:
+        if not fresh or not fresh['is_active'] or fresh['password_hash'] != row['password_hash'] or fresh['session_epoch'] != row['session_epoch']:
             return None, None, 0
         if HASHER.check_needs_rehash(fresh['password_hash']):
             conn.execute('UPDATE users SET password_hash=? WHERE id=?', (HASHER.hash(password), row['id']))
@@ -144,7 +148,7 @@ def session_user(token):
             FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?''', (digest,)).fetchone()
         if not row:
             return None
-        if row['expires_at'] <= timestamp or row['last_seen'] + config.AUTH_SESSION_IDLE_SECONDS <= timestamp or row['token_epoch'] != row['session_epoch']:
+        if not row['is_active'] or row['expires_at'] <= timestamp or row['last_seen'] + config.AUTH_SESSION_IDLE_SECONDS <= timestamp or row['token_epoch'] != row['session_epoch']:
             conn.execute('DELETE FROM sessions WHERE token_hash=?', (digest,))
             return None
         conn.execute('UPDATE sessions SET last_seen=? WHERE token_hash=?', (timestamp, digest))
@@ -190,6 +194,96 @@ def _change_password(user_id, current_password, new_password):
         conn.execute('DELETE FROM sessions WHERE user_id=?', (user_id,))
         db.audit('password.changed', actor=user_id, conn=conn)
     return True
+
+
+def _temporary_password():
+    password = secrets.token_urlsafe(12)
+    while not _valid_password(password):
+        password = secrets.token_urlsafe(16)
+    return password
+
+
+def _validate_username(username):
+    if not isinstance(username, str) or not (1 <= len(username) <= 80) or username != username.strip() or not username.isprintable() or any(char.isspace() for char in username):
+        raise ValueError('Username must be 1–80 printable characters without whitespace.')
+    return username
+
+
+def list_users():
+    with db.connect() as conn:
+        return [dict(row) for row in conn.execute('''SELECT u.id,u.username,u.role,u.is_active,u.must_change_password,
+            u.created_at,u.password_changed_at,COUNT(i.id) AS installation_count
+            FROM users u LEFT JOIN installations i ON i.owner_id=u.id
+            GROUP BY u.id ORDER BY u.created_at ASC''')]
+
+
+def create_user(username, role, actor_id, password=None):
+    username = _validate_username(username)
+    if role not in {'admin', 'installer'}:
+        raise ValueError('Invalid user role.')
+    temporary = password if isinstance(password, str) and password else _temporary_password()
+    if not _valid_password(temporary):
+        raise ValueError('Password does not meet the configured length policy.')
+    user_id = secrets.token_urlsafe(24)
+    with db.connect() as conn:
+        try:
+            conn.execute('BEGIN IMMEDIATE')
+            if conn.execute('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', (username,)).fetchone():
+                raise ValueError('That username is already in use.')
+            conn.execute('''INSERT INTO users (id,username,password_hash,must_change_password,session_epoch,role,is_active,created_at)
+                VALUES (?,?,?,?,?,?,?,?)''', (user_id, username, HASHER.hash(temporary), 1, 0, role, 1, db.now()))
+            db.audit('user.created', actor=actor_id, details={'target_username': username, 'role': role}, conn=conn)
+        except Exception:
+            conn.rollback()
+            raise
+    with db.connect() as conn:
+        row = conn.execute('SELECT id,username,role,is_active,must_change_password,session_epoch FROM users WHERE id=?', (user_id,)).fetchone()
+    return _public_user(row), temporary
+
+
+def admin_reset_password(target_user_id, actor_id):
+    temporary = _temporary_password()
+    with db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        row = conn.execute('SELECT username FROM users WHERE id=?', (target_user_id,)).fetchone()
+        if not row:
+            raise ValueError('User does not exist.')
+        conn.execute('UPDATE users SET password_hash=?,must_change_password=1,session_epoch=session_epoch+1 WHERE id=?', (HASHER.hash(temporary), target_user_id))
+        conn.execute('DELETE FROM sessions WHERE user_id=?', (target_user_id,))
+        db.audit('user.password_reset', actor=actor_id, details={'target_username': row['username']}, conn=conn)
+    return row['username'], temporary
+
+
+def set_user_role(target_user_id, new_role, actor_id):
+    if new_role not in {'admin', 'installer'}:
+        raise ValueError('Invalid user role.')
+    with db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        row = conn.execute('SELECT username,role,is_active FROM users WHERE id=?', (target_user_id,)).fetchone()
+        if not row:
+            raise ValueError('User does not exist.')
+        if row['role'] == 'admin' and new_role != 'admin' and row['is_active'] and conn.execute("SELECT count(*) FROM users WHERE role='admin' AND is_active=1").fetchone()[0] <= 1:
+            raise ValueError('The last active administrator cannot be demoted.')
+        conn.execute('UPDATE users SET role=? WHERE id=?', (new_role, target_user_id))
+        db.audit('user.role_changed', actor=actor_id, details={'target_username': row['username'], 'role': new_role}, conn=conn)
+
+
+def set_user_active(target_user_id, active, actor_id):
+    active = bool(active)
+    with db.connect() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        row = conn.execute('SELECT username,role,is_active FROM users WHERE id=?', (target_user_id,)).fetchone()
+        if not row:
+            raise ValueError('User does not exist.')
+        if not active and target_user_id == actor_id:
+            raise ValueError('You cannot disable your own account.')
+        if not active and row['role'] == 'admin' and row['is_active'] and conn.execute("SELECT count(*) FROM users WHERE role='admin' AND is_active=1").fetchone()[0] <= 1:
+            raise ValueError('The last active administrator cannot be disabled.')
+        conn.execute('UPDATE users SET is_active=? WHERE id=?', (1 if active else 0, target_user_id))
+        if not active:
+            conn.execute('UPDATE users SET session_epoch=session_epoch+1 WHERE id=?', (target_user_id,))
+            conn.execute('DELETE FROM sessions WHERE user_id=?', (target_user_id,))
+        db.audit('user.enabled' if active else 'user.disabled', actor=actor_id, details={'target_username': row['username']}, conn=conn)
 
 
 def recover_password(username, password):

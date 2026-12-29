@@ -384,9 +384,79 @@ def business_case(request: Request):
 
 @router.get('/settings', response_class=HTMLResponse)
 def settings(request: Request):
+    users = auth.list_users() if auth.is_admin(request.state.user) else []
+    active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
     with db.connect() as conn:
         events = [dict(row) for row in conn.execute('SELECT created_at,event,installation_id FROM audit_events WHERE actor=? ORDER BY id DESC LIMIT 25', (request.state.user['id'],))]
-    return render(request, 'settings.html', audit_events=events)
+    return render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count)
+
+
+def _settings_response(request, *, notice=None, error=None, status=200):
+    users = auth.list_users() if auth.is_admin(request.state.user) else []
+    active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
+    with db.connect() as conn:
+        events = [dict(row) for row in conn.execute('SELECT created_at,event,installation_id FROM audit_events WHERE actor=? ORDER BY id DESC LIMIT 25', (request.state.user['id'],))]
+    error_keys = {
+        'Username must be 1–80 printable characters without whitespace.': 'username_validation',
+        'Invalid user role.': 'invalid_user_role', 'That username is already in use.': 'username_in_use',
+        'The last active administrator cannot be demoted.': 'last_admin_demote',
+        'The last active administrator cannot be disabled.': 'last_admin_disable',
+        'You cannot disable your own account.': 'self_disable', 'User does not exist.': 'user_not_found',
+        'Password does not meet the configured length policy.': 'password_policy',
+    }
+    response = render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count, user_notice=notice, user_error=error_keys.get(str(error), error), status=status)
+    response.status_code = status
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def _require_admin(request):
+    if not auth.is_admin(request.state.user):
+        raise HTTPException(403, 'Administrator access is required.')
+
+
+@router.post('/settings/users/create', response_class=HTMLResponse)
+async def settings_user_create(request: Request):
+    _require_admin(request)
+    form = await form_data(request)
+    try:
+        user, temporary = await run_in_threadpool(auth.create_user, str(form.get('username', '')), str(form.get('role', 'installer')), request.state.user['id'], str(form.get('password', '')) or None)
+        return _settings_response(request, notice={'username': user['username'], 'password': temporary})
+    except ValueError as exc:
+        return _settings_response(request, error=str(exc), status=400)
+
+
+@router.post('/settings/users/{user_id}/role', response_class=HTMLResponse)
+async def settings_user_role(request: Request, user_id: str):
+    _require_admin(request)
+    form = await form_data(request)
+    try:
+        await run_in_threadpool(auth.set_user_role, user_id, str(form.get('role', '')), request.state.user['id'])
+    except ValueError as exc:
+        return _settings_response(request, error=str(exc), status=400)
+    return RedirectResponse('/settings', status_code=303)
+
+
+@router.post('/settings/users/{user_id}/status', response_class=HTMLResponse)
+async def settings_user_status(request: Request, user_id: str):
+    _require_admin(request)
+    form = await form_data(request)
+    try:
+        await run_in_threadpool(auth.set_user_active, user_id, str(form.get('active', '0')).lower() in {'1', 'true', 'yes', 'on'}, request.state.user['id'])
+    except ValueError as exc:
+        return _settings_response(request, error=str(exc), status=400)
+    return RedirectResponse('/settings', status_code=303)
+
+
+@router.post('/settings/users/{user_id}/reset-password', response_class=HTMLResponse)
+async def settings_user_reset_password(request: Request, user_id: str):
+    _require_admin(request)
+    form = await form_data(request)
+    try:
+        username, temporary = await run_in_threadpool(auth.admin_reset_password, user_id, request.state.user['id'])
+        return _settings_response(request, notice={'username': username, 'password': temporary})
+    except ValueError as exc:
+        return _settings_response(request, error=str(exc), status=400)
 
 
 @router.get('/language/{lang}')

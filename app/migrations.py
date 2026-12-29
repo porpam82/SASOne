@@ -82,6 +82,11 @@ MIGRATIONS = (
            event TEXT NOT NULL, installation_id TEXT, details TEXT NOT NULL DEFAULT '{}')''',
         'CREATE INDEX audit_events_recent ON audit_events(created_at)',
     )),
+    (5, 'user-roles-and-status', (
+        "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'installer'",
+        "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+        "UPDATE users SET role='admin' WHERE id=(SELECT id FROM users ORDER BY created_at ASC LIMIT 1)",
+    )),
 )
 
 

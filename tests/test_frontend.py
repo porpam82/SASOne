@@ -90,6 +90,9 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         assert 'Actionable Rollout Recommendations' in response.text
         assert response.text.count('data-business-tab=') == 2
         monkeypatch.setattr('app.config.ADMIN_USERS', ())
+        from app import db
+        with db.connect() as conn:
+            conn.execute("UPDATE users SET role='installer' WHERE username='sas'")
         denied = client.get('/business-case')
         assert denied.status_code == 403
         regular_help = client.get('/help?lang=en')

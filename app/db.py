@@ -168,11 +168,11 @@ def ownership_pending():
 
 def audit(event, *, actor=None, installation_id=None, details=None, conn=None):
     """Minimal event trail: never include answers, filenames, tokens or credentials."""
-    allowed = {'session.login','session.logout','password.changed','account.recovered',
+    allowed = {'session.login','session.logout','password.changed','account.recovered','user.created','user.role_changed','user.disabled','user.enabled','user.password_reset',
         'installation.created','installation.saved','report.queued','report.published','report.failed','retention.claimed'}
     if event not in allowed:
         raise ValueError('Unsupported audit event.')
-    safe_keys = {'revision','version','platform','stage','source_count','policy','reason_code'}
+    safe_keys = {'revision','version','platform','stage','source_count','policy','reason_code','target_username','role'}
     if event == 'report.failed':
         safe_keys.update({'substage', 'elapsed_ms', 'stage_elapsed_ms', 'substage_elapsed_ms',
                           'exception_class', 'exception_detail', 'traceback', 'worker_exit_status'})

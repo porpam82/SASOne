@@ -116,6 +116,30 @@ def test_grid_purpose_requires_source_and_matching_local_context():
     assert purpose(setting)['highlight']
 
 
+def test_grid_purpose_accepts_source_reference_with_legacy_id_only():
+    """Legacy change records may expose ``id`` without ``source_id``."""
+    directory = '/vol/cfg/Lev7/ObjectSpawner'
+    script = source(directory + '/ObjectSpawner.sh', 'spawner')
+    marker = source('/grid/conf/lsf.conf', 'grid')
+    row = dict(status='confirmed', type='lsf_execution', scope={'host': 'compute4'},
+               locality='local', identification_status='identified',
+               evidence_class='component_discovery', source=marker,
+               paths={'root': '/grid'}, files=[dict(marker, kind='file', lifecycle='runtime')])
+    model = SimpleNamespace(r=SimpleNamespace(bundle={'sources': [script, marker]},
+        same_host=str.__eq__, inventory={'discovered_components': [row]}),
+        scope=SimpleNamespace(belongs=str.__eq__, accepted={'confirmed'}))
+    text = 'export SPWNNAME="Analytics Grid"\nCMD_OPTIONS="-hostKnownBy ${HOSTNAME}.engage.sas.com-sspi"'
+    legacy_ref = dict(script)
+    legacy_ref.pop('source_id')
+    change = {'sources': [legacy_ref]}
+    reason = {'status': 'not_found'}
+    technical_purpose(({}, dict(value=directory), dict(value='ObjectSpawner.sh'),
+                       dict(value=text, sources=[legacy_ref], status='confirmed'), reason),
+                      model, 'compute4')
+    assert reason['value'] == 'Enable SAS Object Spawner for Grid operation.'
+    assert not reason['highlight']
+
+
 def test_grid_assignments_require_original_current_unambiguous_declarations():
     cluster = b'Begin ClusterAdmins\n Administrators = op_one op_two # local\nEnd ClusterAdmins\n'
     assert list(cluster_admins(cluster)) == [('op_one op_two',2)]

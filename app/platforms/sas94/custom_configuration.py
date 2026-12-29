@@ -289,11 +289,12 @@ def grid_spawner_evidence(model, host, change, text):
     if any(ref.get('sha256') != original['sha256'] or ref.get('path') != original.get('path')
            or ref.get('hash_basis') != 'source_content' for ref in refs):
         return []
+    normalized_source = {**refs[0], 'source_id': next(iter(source_ids))}
     return [component_reference(row) for row in model.r.inventory.get('discovered_components', [])
             if row.get('type') in {'lsf_cluster', 'lsf_control', 'lsf_execution', 'sas_grid_server'}
             and model.scope.belongs(row.get('scope', {}).get('host'), host)
             and identified_component(row, model.scope.accepted)
-            and same_capture(row, {'source':refs[0]}, catalog)]
+            and same_capture(row, {'source': normalized_source}, catalog)]
 
 
 def technical_purpose(records, model=None, host=None):

@@ -67,11 +67,26 @@ def resolve(extracted, answers, *, fields=FIELDS):
                 observed_notes = [{'text': observed['note'], 'origin': VALIDATION}]
         decision = supplied.get('decision')
         reason = redact(supplied.get('decision_reason', '')).strip()
-        if (observed and observed.get('value') and not observed.get('alternatives')
+        # A non-empty technician answer that contradicts an observed source
+        # must remain reviewable with both alternatives. Do this before the
+        # ordinary observed-value branch, which otherwise hides the conflict.
+        if (observed and observed.get('value') and value and not is_unknown
+                and decision not in {'manual', 'observed'}
+                and value.casefold() != str(observed['value']).strip().casefold()):
+            result[field.key] = {'value': '', 'source': '', 'status': 'review',
+                                 'note': 'Conflicting source values; no value was selected. ' + note,
+                                 'note_parts': [{'text': 'Conflicting source values; no value was selected.', 'origin': VALIDATION},
+                                                *observed_notes, *supplied_notes],
+                                 'technician_response': original,
+                                 'alternatives': [{'value': observed['value'], 'source': observed['source'],
+                                                   'content_origin': observed['content_origin']},
+                                                  {'value': value, 'source': source, 'content_origin': TECHNICIAN}]}
+        elif (observed and observed.get('value') and not observed.get('alternatives')
                 and observed.get('content_origin') not in GENERATED and decision != 'manual'):
             result[field.key] = {**observed, 'questionnaire_reference': manual,
                                  'decision': 'observed', 'decision_reason': reason,
-                                 'note_parts': [*observed_notes, *supplied_notes]}
+                                 'note_parts': [*observed_notes, *supplied_notes],
+                                 'note': observed.get('note', '') + ((' Technician note: ' + note) if note else '')}
         elif (observed and observed.get('value') and not observed.get('alternatives')
               and observed.get('content_origin') not in GENERATED and decision == 'manual'):
             # Portal answers complete gaps and may annotate evidence, but do not

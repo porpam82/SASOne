@@ -545,6 +545,8 @@ async def _upload(request):
             for key in (*NEW_VIYA_REQUIRED_KEYS, *NEW_VIYA_OPTIONAL_KEYS):
                 values = form.getlist(key) if hasattr(form, 'getlist') else [form.get(key)]
                 value = '\n'.join(str(item).strip() for item in values if item is not None and str(item).strip())
+                if key == 'deployment.environment':
+                    value = _other_answer(form, key)
                 if value:
                     try:
                         validate_web_answer('viya4', key, value, '')
@@ -576,11 +578,10 @@ async def _upload(request):
                         answers[key] = {'value': value, 'source': 'Initial portal questionnaire'}
         await optional_logo(form, folder, attachments)
         catalogue_values = {}
-        if platform == 'sas94':
-            catalogue_values = {
-                'customer': str(answers.get('customer.name', {}).get('value', '')).strip(),
-                'environment': str(answers.get('deployment.environment', {}).get('value', '')).strip(),
-            }
+        for field, column in (('customer.name', 'customer'), ('deployment.environment', 'environment')):
+            value = str(answers.get(field, {}).get('value', '')).strip()
+            if value:
+                catalogue_values[column] = value
         db.update_revision(ident, 0, owner_id=request.state.user['id'], answers=answers, attachments=attachments,
                            collections=collections, state='queued', stage='queued', **catalogue_values)
     except Exception:
@@ -637,6 +638,7 @@ def _simplified_editor(job, lang='pt'):
               'engagement.customer_contacts':'Intervenientes do cliente','engagement.sas_contacts':'Intervenientes SAS',
               'document.distribution':'Distribuição do documento'})
     fields, records = [], {}
+    schemas = {}
     keys = SAS94_PORTAL_KEYS
     for key in keys:
         answer = answers.get(key, {})
@@ -655,10 +657,12 @@ def _simplified_editor(job, lang='pt'):
             table_schema = None
             role_choices = []
         fields.append(field); records[key] = {'value': value or '', 'status':'provided' if value else 'missing', 'source': answer.get('source','') if isinstance(answer,dict) else ''}
+        schemas[key] = (table_schema, role_choices)
     groups = {}
     for field in fields:
         group = field.group
         descriptor = {**asdict(field), 'required': not field.optional, 'readonly': False, 'depends_visible': True, 'choices': []}
+        table_schema, role_choices = schemas.get(field.key, (None, []))
         if table_schema:
             descriptor['table_schema'] = table_schema
             descriptor['role_choices'] = role_choices
@@ -734,7 +738,7 @@ async def _edit_locked(request, ident, generate, append_schema=None):
         previous = answers.get(key, {})
         previous = deepcopy(previous) if isinstance(previous,dict) else {'value': previous}
         submitted_values = form.getlist(key) if hasattr(form, 'getlist') else []
-        if job['platform'] == 'sas94' and key == 'deployment.environment':
+        if job['platform'] in {'sas94', 'viya4'} and key == 'deployment.environment':
             submitted_values = [_other_answer(form, key)]
         if key in tabular:
             submitted_values = [tabular[key]]
@@ -742,7 +746,8 @@ async def _edit_locked(request, ident, generate, append_schema=None):
             value = tabular[key]
         else:
             value = ('\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
-                     if len(submitted_values) > 1 else str(form.get(key, previous.get('value',''))).strip())
+                     if len(submitted_values) > 1 else str(submitted_values[0]).strip()
+                     if key == 'deployment.environment' and submitted_values else str(form.get(key, previous.get('value',''))).strip())
         if getattr(field, 'input_type', '') == 'multiselect':
             value = '\n'.join(str(item).strip() for item in submitted_values if str(item).strip())
         note = str(form.get('note:'+key, previous.get('note',''))).strip()

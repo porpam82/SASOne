@@ -213,6 +213,21 @@ suggest() {
     if readable_dir "$sg" || readable_file "$sg"; then SUGGESTION=$sg; break; fi
   done
 }
+suggest_config_level() {
+  SUGGESTION=; SUGGESTED_LEVELS=
+  for sg_root in "$@"; do
+    [ -n "$sg_root" ] || continue
+    for sg_level in "$sg_root"/Lev[0-9]*; do
+      sas_level_directory "$sg_level" || continue
+      SUGGESTED_LEVELS=${SUGGESTED_LEVELS:+$SUGGESTED_LEVELS$NL}$sg_level
+    done
+  done
+  sg_count=0
+  while IFS= read -r sg_level; do [ -n "$sg_level" ] && sg_count=$((sg_count+1)); done <<EOF
+$SUGGESTED_LEVELS
+EOF
+  [ "$sg_count" -eq 1 ] && SUGGESTION=$SUGGESTED_LEVELS
+}
 suggest_executable() {
   SUGGESTION=
   for se in "$@"; do
@@ -333,10 +348,7 @@ selection_policy() {
 }
 grid_prompt_applicable() {
   case ,$ROLES, in *,grid,*|*,grid-control,*|*,grid-execution,*) return 0;; esac
-  for grid_hint in "${LSF_ENVDIR:-}" "${LSF_CONFDIR:-}" "${LSF_TOP:-}" "${JS_ENVDIR:-}" "${JS_TOP:-}"; do
-    [ -z "$grid_hint" ] || { readable_dir "$grid_hint" && return 0; }
-  done
-  has lsid || has bhosts || has jadmin
+  return 1
 }
 lsf_auto_detected() {
   for grid_hint in "${LSF_ENVDIR:-}" "${LSF_CONFDIR:-}"; do
@@ -438,7 +450,7 @@ SAS 9.4 — POSIX shell collector
 Default output: SAS94-RESULTADOS_<tiers> inside the collector directory.
 Customer, website and author: supplied by CLI or portal, never collected interactively.
 For other tiers, --client is optional in non-interactive mode.
-Para mudar a pasta: --output-root /caminho/absoluto/resultados
+To change the output directory: --output-root /absolute/path/results
 Options: --client --environment --server-label --roles --output-root
         --deployment-type auto|single|multi (complete environment, not local roles)
         --customer-website https://www.example.com/ (stored only; no network request)
@@ -459,10 +471,10 @@ Options: --client --environment --server-label --roles --output-root
         --skip-metadata (collect files and local SAS without a Metadata query)
         --include-additional yes|no (legacy non-interactive override)
         --file-content extracts|original (default: original; private sources for application analysis)
---sas-home e --config-root are repeatable; --roles guides but does not limit discovery.
-Limites: --max-files --max-depth --max-file-bytes --max-total-bytes
+--sas-home and --config-root are repeatable; --roles guides but does not limit discovery.
+Limits: --max-files --max-depth --max-file-bytes --max-total-bytes
          --sas-timeout --command-timeout --scan-seconds
-Legado: --logs searches configuration files; operational logs are excluded.
+Legacy: --logs searches configuration files; operational logs are excluded.
         --max-log-bytes --max-log-total --log-days accepted but have no effect here.
 Metadata: automatic connection from metaparms.sas on a Metadata tier.
 If unavailable, uses a hidden interactive input. No password option exists.
@@ -505,9 +517,8 @@ while [ "$#" -gt 0 ]; do
   shift 2
 done
 apply_single_machine_selection
-# Additional technical files are always retained. The legacy option remains
-# accepted for automation compatibility, but cannot narrow the evidence scope.
-INCLUDE_ADDITIONAL=yes
+# Preserve the caller's unattended --include-additional choice. Interactive
+# collection enables the complete technical scope below.
 for dep in awk sed grep cat wc mkdir chmod rm rmdir cp mv date uname tr sort dirname dd ls sleep find env; do has "$dep" || fail "Required command is unavailable: $dep"; done
 for resource in "$SCRIPT_DIR/protect_sas94_source.awk" "$JSON_AWK" "$SYSTEM_AWK" "$FILES_AWK" "$METAPARMS_AWK" "$RESULTS_AWK" "$HUMAN_AWK" "$CATALOG" "$COMPONENTS_AWK" "$DISCOVERY_LIB" "$ENVIRONMENT_LIB" "$TIERS_LIB" "$SCRIPT_DIR/Collect-SAS94-Runtime.sas" "$SCRIPT_DIR/Collect-SAS94-Metadata.sas"; do readable_file "$resource" || fail 'Incomplete package. Keep distributed files together.'; done
 . "$ENVIRONMENT_LIB" || fail 'Environment menu unavailable. Package is incomplete.'
@@ -534,7 +545,12 @@ if [ "$NONINTERACTIVE" = no ]; then
   section 'SAS paths'
   if [ -z "$SAS_HOME" ]; then suggest "$SAS_HOME_HINT" "${SASHOME:-}" /opt/sas/SASHome /opt/sas/sashome /opt/sas/sasbin /app/sas/SASHome /app/sas/sashome /opt/SASHome; sas_home_directory "$SUGGESTION" || SUGGESTION=; path_prompt 'SASHome' "$SUGGESTION" sas_home; SAS_HOME=$P_RESULT; fi
   if [ -z "$CONFIG_ROOT" ]; then
-    suggest "${SAS_CONFIG_ROOT:-}" /opt/sas/config /opt/sas/sascfg /app/sas/config
+    suggest_config_level "${SAS_CONFIG_ROOT:-}" /opt/sas/config /opt/sas/sascfg /app/sas/config
+    if [ -z "$SUGGESTION" ] && [ -n "$SUGGESTED_LEVELS" ]; then
+      while IFS= read -r detected_level; do [ -n "$detected_level" ] && say "Detected level: $detected_level" >&2; done <<EOF
+$SUGGESTED_LEVELS
+EOF
+    fi
     # Interactive mode requires a specific LevN path. Do not silently turn a
     # parent configuration folder into an arbitrary level.
     if [ -n "$SUGGESTION" ] && sas_level_directory "$SUGGESTION"; then :; else SUGGESTION=; fi
@@ -602,7 +618,8 @@ validate_extra_roots || fail 'Additional directories are unavailable, too broad,
 if [ "$NONINTERACTIVE" = no ] && [ "$YES" != yes ]; then
   section 'Collection summary'
   say "Server: $OBSERVED_HOST"
-  say "Tiers: $ROLES"
+  tier_labels "$SELECTED_ROLES"
+  say "Tiers: ${TIER_LABELS:-not identified}"
   say "SASHome: ${SAS_HOME:-not supplied}"
   say "SASConfig/LevX: ${CONFIG_ROOT:-not supplied}"
   if grid_prompt_applicable; then say "PSS/LSF/PM: ${PSS_DIR:-${GRID_ROOT:-not supplied}} / ${PM_ROOT:-auto-detect}"; fi
@@ -2237,14 +2254,16 @@ collect_process_manager() {
   else event process_manager partial status_command_not_advertised_by_jadmin; fi
 }
 write_identity() {
+  REPORT_IDENTITY_WRITE=$REPORT_IDENTITY_APPLICABLE
+  if [ -z "$CLIENT" ] && [ -z "$ENVIRONMENT" ]; then REPORT_IDENTITY_WRITE=no; fi
   S94_CLIENT=$CLIENT S94_ENVIRONMENT=$ENVIRONMENT S94_SERVER_LABEL=$SERVER_LABEL S94_ROLES=$ROLES S94_HOST=$OBSERVED_HOST S94_COLLECTED_AT=$STARTED \
-  S94_SELECTED_ROLES=$SELECTED_ROLES S94_REPORT_IDENTITY=$REPORT_IDENTITY_APPLICABLE S94_TIER_ID=$TIER_ID \
+  S94_SELECTED_ROLES=$SELECTED_ROLES S94_REPORT_IDENTITY=$REPORT_IDENTITY_WRITE S94_TIER_ID=$TIER_ID \
   S94_ID=$COLLECTION_ID S94_VERSION=$VERSION S94_HASH_TOOL=$HASH_TOOL S94_OFFLINE=$OFFLINE S94_ARCHIVE_KIND=$ARCHIVE_KIND S94_FILE_CONTENT=$FILE_CONTENT \
   awk -f "$JSON_AWK" -f - > "$OUT/collection.json" <<'AWK'
 BEGIN {
   n=split(ENVIRON["S94_ROLES"],roles,","); r=""; for(i=1;i<=n;i++) r=(r) (r!=""?",":"") jquote(roles[i])
   n=split(ENVIRON["S94_SELECTED_ROLES"],roles,","); selected=""; for(i=1;i<=n;i++) selected=(selected) (selected!=""?",":"") jquote(roles[i])
-  identity_scope=",\"selected_roles\":[" selected "],\"tier_identifier\":" jquote(ENVIRON["S94_TIER_ID"]) ",\"report_identity_applicable\":" (ENVIRON["S94_REPORT_IDENTITY"]=="yes"?"true":"false")
+  identity_scope=",\"selected_roles\":[" selected "],\"tier_identifier\":" jquote(ENVIRON["S94_TIER_ID"]) ",\"report_identity_applicable\":" (ENVIRON["S94_REPORT_IDENTITY"]=="yes"?"true":"false") ",\"report_identity_pending\":" (ENVIRON["S94_CLIENT"]=="" && ENVIRON["S94_ENVIRONMENT"]==""?"true":"false")
   hashed=ENVIRON["S94_HASH_TOOL"]!=""
   print "{\"schema\":\"sas94-shell-collection-v1\",\"file_content\":" jquote(ENVIRON["S94_FILE_CONTENT"]) ",\"collector_version\":" jquote(ENVIRON["S94_VERSION"]) ",\"collection_id\":" jquote(ENVIRON["S94_ID"]) ",\"client\":" (ENVIRON["S94_CLIENT"]!=""?s94_string(ENVIRON["S94_CLIENT"]):"null") identity_scope ",\"environment\":" s94_string(ENVIRON["S94_ENVIRONMENT"]) ",\"hostname\":" s94_string(host) ",\"server_label\":" s94_string(ENVIRON["S94_SERVER_LABEL"]) ",\"roles\":[" r "],\"collected_utc\":" jquote(collected_at) ",\"mode\":" jquote(ENVIRON["S94_OFFLINE"]=="yes"?"offline_files_only":"live_linux_host") ",\"hash_algorithm\":" (hashed?"\"sha256\"":"null") ",\"hash_status\":" jquote(hashed?"completed":"not_available") ",\"archive_format\":" jquote(ENVIRON["S94_ARCHIVE_KIND"]) "}"
 }

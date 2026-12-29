@@ -1264,7 +1264,8 @@ def load_collection(path, *, temp_parent=None, _package_origin=None):
         report = validate_bundle(collection)
         if not report['passed']:
             raise ValueError('Normalized package failed structural validation')
-        if collection.get('report_identity_applicable') is False and collection.get('client') is None:
+        if (collection.get('client') is None and not str(collection.get('environment') or '').strip()
+                ):
             collection['report_identity_pending'] = True
         collection['package_verification'] = {'verified': True, 'manifest_sha256': _hash(payloads['manifest.json'])}
         return collection
@@ -1272,8 +1273,9 @@ def load_collection(path, *, temp_parent=None, _package_origin=None):
         raise ValueError('Unsupported collection schema')
     source = {'path': str(path), 'sha256': _hash(payloads['collection.json']),
               'manifest_sha256': _hash(payloads['manifest.json']), 'integrity_verified': True,
-              'report_identity_deferred': (collection.get('report_identity_applicable') is False
-                                           and collection.get('client') is None)}
+              'report_identity_deferred': (collection.get('client') is None
+                                           and not str(collection.get('environment') or '').strip()
+                                           )}
     if _package_origin:
         source.update(_package_origin)
     return _adapt_collection(collection, source)
@@ -1320,12 +1322,17 @@ def consolidate(packages, *, copy_inputs=True):
     if not bundles:
         raise ValueError('At least one collection is required')
     validate_consolidation_identities(bundles)
-    environments = {str(b.get('environment', '')).strip().casefold() for b in bundles}
+    environments = {str(b.get('environment', '')).strip().casefold() for b in bundles
+                    if str(b.get('environment', '')).strip()}
     clients = {str(b['client']).strip().casefold() for b in bundles if b.get('client')}
-    if (len(environments) != 1 or not next(iter(environments)) or len(clients) > 1
-            or any(not b.get('client') and b.get('report_identity_pending') is not True for b in bundles)):
+    deferred = [b for b in bundles if not str(b.get('environment', '')).strip()
+                and not b.get('client')]
+    if (len(environments) > 1 or len(clients) > 1
+            or any((not b.get('client') or not str(b.get('environment', '')).strip())
+                   and b.get('report_identity_pending') is not True for b in bundles)):
         raise CollectionScopeError('Cannot consolidate different or unspecified client/environment identities')
-    owner = next((b for b in bundles if b.get('client')), bundles[0])
+    owner = next((b for b in bundles if b.get('client') and str(b.get('environment', '')).strip()),
+                 next((b for b in bundles if b.get('client')), bundles[0]))
     result = _blank_bundle(owner.get('client'), owner['environment'], allow_missing_client=not clients)
     if not clients:
         result['report_identity_pending'] = True

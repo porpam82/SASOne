@@ -647,6 +647,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             _meta = json.loads(_text.get(PROVENANCE_ATTR))
             for _part in _meta.get('parts', []):
                 _part['origin'] = CREATED
+            if 'parts' not in _meta:
+                _meta['origin'] = CREATED
             _text.set(PROVENANCE_ATTR, json.dumps(_meta))
 
     asset = extracted.get('kustomization', {})

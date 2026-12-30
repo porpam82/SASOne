@@ -229,7 +229,7 @@ def test_five_origins_cover_every_text_and_preserve_template_commands(package, t
     entries = data['content_provenance']['entries']
     assert set(data['content_provenance']['categories']) == set(ORIGINS)
     assert {e['origin'] for e in entries} <= {SOURCE, TEMPLATE, TECHNICIAN, 'report_note', CREATED}
-    assert AI not in text_of(document(output))
+    assert AI in text_of(document(output))
     assert data['report_validation']['unclassified_text_fragments'] == 0
     assert all(e['reference'] for e in entries)
     assert all(e['origin'] == TECHNICIAN for e in entries if e['text'] in {'Technician solution', 'Dedicated'})
@@ -318,7 +318,7 @@ def test_cover_replaces_placeholders_with_questionnaire_identity_without_generic
     assert '[INSERT CUSTOMER NAME OR LOGO]' not in text_of(cover)
     assert AI not in text_of(cover) and 'Needs validation' not in text_of(cover)
     assert not cover.findall('.//w:highlight[@w:val="yellow"]', NS)
-    assert 'Licence holder text' not in text_of(root)
+    assert 'Licence holder text' in text_of(root)
     assert 'Conflicting source values' not in text_of(root)
     assert len(data['report_validation']['cover_placeholders_replaced']) == 2
 

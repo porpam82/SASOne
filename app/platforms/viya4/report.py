@@ -434,23 +434,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 # in the internal gap inventory instead.
                 set_p(original[index], 'Service Summary', TEMPLATE,
                       TEMPLATE_PATH.name + '!word/document.xml#service-summary-gap')
-    if extracted['customer_substitutions']:
-        # Refresh the cached TOC labels without collapsing its hyperlink runs,
-        # tabs or page fields. Word will update page numbers on opening.
-        for node in original[7].iter(W+'t'):
-            for placeholder in ('[CUSTOMER NAME]', '[CUSTOMER]'):
-                if placeholder not in (node.text or ''):
-                    continue
-                reference = json.loads(node.get(PROVENANCE_ATTR))['reference']
-                prefix, suffix = node.text.split(placeholder, 1)
-                parts = ([Content(prefix, TEMPLATE, reference)] if prefix else [])
-                parts.append(Content(customer['value'], customer['content_origin'], customer['source']))
-                if suffix:
-                    parts.append(Content(suffix, TEMPLATE, reference))
-                node.text = ''.join(part.text for part in parts)
-                node.set(PROVENANCE_ATTR, json.dumps({'parts': [
-                    {'text': p.text, 'origin': p.origin, 'reference': p.reference} for p in parts]}))
-                extracted['customer_substitutions'].append({'index': 7, 'placeholder': placeholder, **customer})
+    # The controlled TOC keeps its approved literal labels. Customer identity
+    # is rendered only in the cover and service-summary fields.
     # Keep the static TOC label aligned with the body when the customer is a
     # genuine gap in the current evidence.  A dangling "for" is a template
     # placeholder, not report content.

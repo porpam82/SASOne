@@ -43,12 +43,19 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
         stdin=slave, stdout=slave, stderr=slave, cwd=tmp_path, env=env, start_new_session=True)
     received = bytearray()
     cursor = position = query_position = 0
-    try:
+        output_confirmed = False
+        try:
         deadline = time.monotonic() + 12
         while time.monotonic() < deadline:
             if select.select([master], [], [], 0.05)[0]:
                 received.extend(os.read(master, 65536))
             text = received.decode(errors='replace')
+                # Collector v5.2.68 introduces a mandatory output-directory
+                # confirmation before the environment selector.
+                output_prompt = text.find('Output directory [')
+                if output_prompt >= 0 and not output_confirmed:
+                    os.write(master, b'\r')
+                    output_confirmed = True
             query = text.find('\x1b[6n', query_position)
             if query >= 0:
                 if cursor_reply is not None:

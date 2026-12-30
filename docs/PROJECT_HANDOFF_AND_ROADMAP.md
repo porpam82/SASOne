@@ -242,3 +242,11 @@ The implementation checklist is:
 
 The collector must remain read-only against Kubernetes, preserve evidence and
 source boundaries, and never execute collected project files.
+
+## v1.2 planning pointers
+
+The warm-up workflow is documented in `docs/START_HERE_WARMUP.md`. World Access
+Map design is in `docs/ACCESS_WORLD_MAP_SPEC.md`. The private knowledge-base
+gap catalog and Tier A/Tier B boundary are in
+`docs/SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md`. Dependabot and Secret Scanning are
+active GitHub controls.

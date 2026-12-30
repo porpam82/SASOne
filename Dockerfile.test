@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/12/prod bookworm main' > /etc/apt/sources.list.d/microsoft.list \
     && apt-get update && apt-get install -y --no-install-recommends dotnet-sdk-8.0 \
     && rm -rf /var/lib/apt/lists/*
+COPY requirements/runtime.lock /tmp/requirements-runtime.lock
 COPY requirements/dev.lock /tmp/requirements-dev.lock
-RUN pip install --no-cache-dir -r /tmp/requirements-dev.lock
+RUN pip install --no-cache-dir -r /tmp/requirements-runtime.lock -r /tmp/requirements-dev.lock
 WORKDIR /workspace

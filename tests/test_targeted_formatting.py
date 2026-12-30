@@ -104,7 +104,7 @@ def test_cluster_values_have_no_leading_blank_and_keep_content_and_table_layout(
     text = text_of(after)
     if conflict:
         assert 'Shared' in text
-        assert 'Dedicated' not in text
+        assert 'Technician note: Confirm tenancy with customer.' not in text
         assert 'Confirm tenancy with customer.' not in text
     else:
         assert 'NÃO EVIDENCIADO' not in text

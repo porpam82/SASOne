@@ -844,10 +844,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                     node.set(PROVENANCE_ATTR, json.dumps(metadata))
     # Placeholder text may be split across Word runs. Remove any remaining
     # fragments deterministically when the real product table is present.
-    for paragraph_node in root.iter(W+'p'):
-        if 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER' in text_of(paragraph_node):
-            set_p(paragraph_node, '', TEMPLATE,
-                  TEMPLATE_PATH.name + '!word/document.xml#product-placeholder')
+        for paragraph_node in root.iter(W+'p'):
+            if ('LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER' in text_of(paragraph_node)
+                    and not paragraph_node.getparent().tag == W+'body'):
+                set_p(paragraph_node, '', TEMPLATE,
+                      TEMPLATE_PATH.name + '!word/document.xml#product-placeholder')
 
     extracted['report_review'] = report_review
     for i, xml in immutable.items():

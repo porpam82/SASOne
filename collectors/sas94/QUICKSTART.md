@@ -1,55 +1,22 @@
-# Começar — SAS 9.4 Collector v5.2.65
+# SAS 9.4 Collector v5.2.68 — Quick start
 
-Copie `SAS94_Collector_v5.2.65.tar.gz` para cada servidor SAS e execute na pasta
-onde colocou o arquivo:
+Copy `SAS94_Collector_v5.2.68.tar.gz` to the SAS server, then run:
 
 ```sh
-tar -xzf SAS94_Collector_v5.2.65.tar.gz &&
-cd SAS94_Collector_v5.2.65 &&
+tar -xzf SAS94_Collector_v5.2.68.tar.gz
+cd SAS94_Collector_v5.2.68
 sh collect_sas94.sh
 ```
 
-O comando de entrada continua a ser apenas `sh collect_sas94.sh`.
+1. Select the tiers installed on this server. Option 7 is exclusive for Single Machine.
+2. Accept or change the output directory.
+3. Enter SASHome and the exact configuration level, such as `/opt/sas/config/Lev1`.
+4. For Grid tiers, enter the PSS root when it is not auto-detected. LSF and Process Manager paths are resolved automatically.
+5. Review the summary and confirm `Start collection? [Y/n]`.
+6. Upload the generated `.tar.gz` package to SASOne.
 
-1. Confirme o servidor identificado e selecione os tiers; pode escolher vários.
-2. Selecione o ambiente, com o mesmo nome em todas as máquinas.
-3. Em Metadata ou Single Machine, indique cliente e, opcionalmente, website e autor.
-4. Confirme a pasta de resultados, proposta com os tiers no nome; pode alterá-la.
-5. Indique SASHome e SASConfig/SASCFG (pasta com LevN ou o próprio nível).
-6. Indique executável/configuração SAS apenas quando solicitados para o tier.
-7. O Depot e o Deployment Plan são opcionais e detetados automaticamente.
-   Grid/LSF e Process Manager são tratados separadamente quando aplicáveis.
-8. Aguarde a preparação, reveja o resumo e confirme `Iniciar a recolha? [S/n]:`.
-9. Entregue o pacote completo apresentado no fim.
+The default directory is `SAS94-RESULTS_<tiers>`. Readable reports are
+`reports/COLLECTION_REPORT.txt` and `reports/COMMANDS.txt`. Keep the package
+private and preserve the optional `.sha256` file when supplied.
 
-Por exemplo, Metadata propõe `SAS94-RESULTADOS_Metadata`; Compute + Grid Node
-propõe `SAS94-RESULTADOS_Compute_GridNode`. Single Machine só se aplica quando
-todo o ambiente está nessa máquina.
-
-Nos menus compatíveis pode usar o rato ou os números. Nos caminhos, Enter aceita
-uma sugestão; se não existir sugestão, salta o campo.
-
-O SAS é invocado como `sas driver.sas -log caminho`. O Collector chama os programas
-SAS necessários e gera o Deployment Registry automaticamente. Não precisa de
-executar os programas individualmente.
-
-No fim, abra `reports/RELATORIO_RECOLHA.txt` dentro da pasta de resultados.
-O modo padrão guarda fontes atuais autorizadas e saídas de comandos para
-análise na aplicação. Mantenha os arquivos privados, mesmo após a filtragem
-de credenciais. Consulte `reports/collected-files.txt` para distinguir originais,
-cópias filtradas, projeções restritas e omissões. Consulte `reports/COMANDOS.txt`
-para verificar comandos e saídas. O modo opcional `--file-content extracts`
-pode perder informação necessária para análises futuras.
-
-Carregue diretamente na aplicação o `.tar.gz` completo gerado (`.tar` quando
-gzip não está disponível). Uma recolha parcial pode conter informação
-útil, mas as consultas falhadas continuam identificadas como informação em falta.
-
-O ficheiro `.tar.gz.sha256` é opcional. Se o copiou, pode verificar o arquivo com:
-
-```sh
-sha256sum -c SAS94_Collector_v5.2.65.tar.gz.sha256
-```
-
-Não execute essa verificação se não tiver copiado o ficheiro `.sha256`.
-Consulte [README.md](README.md) para o âmbito, limites e comportamento detalhado.
+See [README.md](README.md) for collection scope, evidence handling, and limits.

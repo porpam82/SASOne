@@ -71,10 +71,10 @@ def test_explicit_original_mode_copies_exact_configs_including_unexported_local_
         assert str(config / name) not in by_source
     all_facts = [row for source in (path / 'collection').glob('*/*.jsonl') for row in records(source)]
     assert not any(row['key'] == 'collection.file_parse' for row in all_facts)
-    human = (path / 'reports/RELATORIO_RECOLHA.txt').read_text()
-    assert 'cópia integral original; análise posterior na aplicação' in human
+    human = (path / 'reports/COLLECTION_REPORT.txt').read_text()
+    assert 'full original copy; later analysis in the application' in human
     assert 'ficheiros' + str(local) in human
-    assert 'serão analisados na aplicação' in human
+    assert 'will be analysed in the application' in human
     assert SECRET not in collected.stdout + collected.stderr
     assert not any(SECRET in report.read_text() for report in (path / 'reports').glob('*.txt'))
     before = (path / ('ficheiros' + str(local))).read_bytes()
@@ -274,7 +274,7 @@ def test_renderer_lists_generated_artifacts_without_reading_their_raw_content(tm
     first = subprocess.run(command, env=env, text=True, capture_output=True, check=True)
     second = subprocess.run(command, env=env, text=True, capture_output=True, check=True)
     assert first.stdout == second.stdout
-    assert 'ARTEFACTOS GERADOS NESTA RECOLHA: 1' in first.stdout
+    assert 'GENERATED ARTIFACTS IN THIS COLLECTION: 1' in first.stdout
     assert relative in first.stdout
     assert SECRET not in first.stdout + first.stderr
     assert (output / relative).read_bytes() == raw

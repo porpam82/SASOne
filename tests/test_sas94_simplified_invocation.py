@@ -39,13 +39,13 @@ def test_default_invocation_inherits_site_environment_and_includes_each_query_on
     code, transcript, output, hidden = shell.interactive(
         tmp_path, fake=executable, bare=True)
     assert code == 0, transcript
-    assert hidden is True
+    assert hidden is None
     directory, archives, bundle = shell.package(output)
     assert bundle['package_verification']['verified']
     assert json.loads((directory / 'collection.json').read_text())['file_content'] == 'original'
-    assert 'Mantenha-o privado.' in transcript
-    assert Counter((trace / 'invocations.txt').read_text().splitlines()) == {'runtime': 1, 'metadata': 1}
-    for phase, name in [('runtime', 'Collect-SAS94-Runtime.sas'), ('metadata', 'Collect-SAS94-Metadata.sas')]:
+    assert 'Keep it private.' not in transcript
+    assert Counter((trace / 'invocations.txt').read_text().splitlines()) == {'runtime': 1}
+    for phase, name in [('runtime', 'Collect-SAS94-Runtime.sas')]:
         argv = argv_for(trace, phase)
         assert_positional_invocation(argv)
         assert not Path(argv[0]).exists(), 'The private driver must be cleaned after the collection'
@@ -59,16 +59,16 @@ def test_default_invocation_inherits_site_environment_and_includes_each_query_on
         assert len(includes) == 1 and '/query.sas' in includes[0]
         assert 'basic:info' not in driver.lower() and 'abort abend 12' not in driver.lower()
         assert (trace / (phase + '-query.sas')).read_bytes() == (shell.SCRIPT.parent / name).read_bytes()
-    assert (trace / 'metadata-secret-sha.txt').read_text().split()[0] == hashlib.sha256(shell.PASSWORD.encode()).hexdigest()
+    assert not (trace / 'metadata-secret-sha.txt').exists()
     assert_driver_not_exported(directory, archives)
     assert shell.PASSWORD not in transcript
     assert all(shell.PASSWORD not in path.read_text() for path in directory.rglob('*') if path.is_file())
     events = shell.events(directory)
     assert all(any(event.get('probe') == 'sas_' + phase and event['status'] == 'completed'
-                   for event in events) for phase in ('metadata', 'runtime'))
-    assert not any(event.get('probe') in ['sas_runtime_validation', 'sas_metadata_validation'] for event in events)
+                   for event in events) for phase in ('runtime',))
+    assert not any(event.get('probe') == 'sas_runtime_validation' for event in events)
     indexed = [json.loads(line) for line in (directory / 'evidence/original-files.jsonl').read_text().splitlines()]
-    for phase in ['runtime', 'metadata']:
+    for phase in ['runtime']:
         outputs = [row for row in indexed if row['parser'] == 'sas:' + phase]
         fixtures = list((tmp_path / 'sas-fixtures' / phase).iterdir())
         assert len(outputs) == len(fixtures)
@@ -79,7 +79,6 @@ def test_default_invocation_inherits_site_environment_and_includes_each_query_on
     collected, _ = read_shell_collection(directory)
     assert any(event.get('probe') == 'sas_runtime_validation' and event['status'] == 'completed'
                for event in collected['events'])
-    assert any(event.get('probe') == 'sas_metadata_validation' for event in collected['events'])
 
 
 def test_only_explicit_config_and_tls_overrides_are_added(tmp_path):
@@ -106,19 +105,19 @@ def test_exit17_preserves_startup_diagnostics_in_original_mode_without_the_drive
     code, transcript, output, hidden = shell.interactive(
         tmp_path, fake=executable, cli_args=('--file-content', 'original'))
     assert code == 0, transcript
-    assert hidden is True
+    assert hidden is None
     directory, archives, bundle = shell.package(output)
     assert bundle['package_verification']['verified']
     index = [json.loads(line) for line in (directory / 'evidence/original-files.jsonl').read_text().splitlines()]
     indexed = {row['path']: row for row in index}
     events = shell.events(directory)
-    assert Counter((trace / 'invocations.txt').read_text().splitlines()) == {'runtime': 1, 'metadata': 1}
+    assert Counter((trace / 'invocations.txt').read_text().splitlines()) == {'runtime': 1}
     expected = {
         'stdout.txt': 'Synthetic SAS startup ended before the query.\n',
         'stderr.txt': 'Unclassified synthetic stderr diagnostic (code 17).\n',
         'batch.log': 'Synthetic SAS batch startup message.\n',
     }
-    for phase in ('metadata', 'runtime'):
+    for phase in ('runtime',):
         assert_positional_invocation(argv_for(trace, phase))
         assert any(event.get('probe') == 'sas_' + phase and event.get('detail') == 'command_exit_17' for event in events)
         assert any(event.get('probe') == 'sas_' + phase and event.get('detail') == 'no_query_output_directory' for event in events)
@@ -137,7 +136,7 @@ def test_exit17_preserves_startup_diagnostics_in_original_mode_without_the_drive
     assert shell.PASSWORD not in transcript
     assert all(shell.PASSWORD not in path.read_text() for path in directory.rglob('*') if path.is_file())
     assert 'Unclassified synthetic stderr diagnostic' not in transcript
-    assert 'Unclassified synthetic stderr diagnostic' not in (directory / 'reports/RELATORIO_RECOLHA.txt').read_text()
+    assert 'Unclassified synthetic stderr diagnostic' not in (directory / 'reports/COLLECTION_REPORT.txt').read_text()
 
 
 def test_legacy_extracts_mode_keeps_license_diagnostic_category(tmp_path):

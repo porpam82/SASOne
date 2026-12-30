@@ -7,13 +7,13 @@ BEGIN {
   if(collection_dir==""){collection_dir=report_dir;sub(/\/reports$/, "", collection_dir)}
   tree_index=collection_dir "/evidence/source-tree.jsonl"
   printf "%s", "" > tree_index;close(tree_index)
-  domain_files["system"]="SISTEMA.txt";domain_files["hardware"]="HARDWARE.txt"
-  domain_files["network"]="REDE.txt";domain_files["services"]="SERVICOS.txt"
-  domain_files["sas_installation"]="PRODUTOS_E_CAMINHOS_SAS.txt"
-  domain_files["sas_session"]="RUNTIME_SAS.txt";domain_files["metadata"]="METADATA.txt"
-  domain_files["logs"]="LOGS.txt";domain_files["security"]="SEGURANCA.txt";domain_files["grid"]="GRID.txt"
-  registry_files["current"]="DEPLOYMENT_REGISTRY_GERADO.txt"
-  registry_files["all"]="DEPLOYMENT_REGISTRY_HISTORICO.txt"
+  domain_files["system"]="SYSTEM.txt";domain_files["hardware"]="HARDWARE.txt"
+  domain_files["network"]="NETWORK.txt";domain_files["services"]="SERVICES.txt"
+  domain_files["sas_installation"]="SAS_PRODUCTS_AND_PATHS.txt"
+  domain_files["sas_session"]="SAS_RUNTIME.txt";domain_files["metadata"]="METADATA.txt"
+  domain_files["logs"]="LOGS.txt";domain_files["security"]="SECURITY.txt";domain_files["grid"]="GRID.txt"
+  registry_files["current"]="DEPLOYMENT_REGISTRY_GENERATED.txt"
+  registry_files["all"]="DEPLOYMENT_REGISTRY_HISTORICAL.txt"
   for(argument=1;argument<ARGC;argument++)
     if(ARGV[argument]~/\/collection\/sas_configuration\/components(-[0-9]+)?[.]jsonl$/)component_input=1
   }
@@ -125,12 +125,25 @@ function outcome_counts(row,    counts,n,names,i,findings,diagnostics) {
   n=split("SUCCESS NOT_APPLICABLE SKIPPED WARNING FAILED",names," ")
   for(i=1;i<=n;i++)print names[i] ": " (get(counts,names[i])+0)
   diagnostics=get(row,"diagnostic_classes")
-  if(diagnostics!="")print "Informação: " (get(diagnostics,"expected_exclusion")+0) " exclusões previstas; " (get(diagnostics,"optional_omission")+0) " fontes opcionais ausentes; " (get(diagnostics,"operator_skip")+0) " omissões selecionadas."
+  if(diagnostics!="")print "Information: " (get(diagnostics,"expected_exclusion")+0) " expected exclusions; " (get(diagnostics,"optional_omission")+0) " optional sources missing; " (get(diagnostics,"operator_skip")+0) " selected omissions."
   findings=get(row,"evidence_findings")
   if(get(findings,"errors")+get(findings,"conflicts")+get(findings,"warnings")>0)
-    print "Limitações dos factos: " (get(findings,"errors")+0) " erros; " (get(findings,"conflicts")+0) " conflitos; " (get(findings,"warnings")+0) " avisos."
+    print "Evidence limitations: " (get(findings,"errors")+0) " errors; " (get(findings,"conflicts")+0) " conflicts; " (get(findings,"warnings")+0) " warnings."
 }
 function state(s) {
+  if(s=="SUCCESS")return "collected"
+  if(s=="NOT_APPLICABLE")return "not applicable"
+  if(s=="SKIPPED")return "not collected; reason recorded"
+  if(s=="WARNING")return "warning; review required"
+  if(s=="FAILED")return "failed"
+  if(s=="completed" || s=="confirmed")return "collected"
+  if(s=="partial" || s=="inferred")return "partial; review required"
+  if(s=="failed" || s=="error")return "failed"
+  if(s=="not_applicable")return "not applicable"
+  if(s=="not_available" || s=="not_found")return "not available"
+  return s
+}
+function archive_state(s) {
   if(s=="SUCCESS")return "recolhido"
   if(s=="NOT_APPLICABLE")return "não aplicável"
   if(s=="SKIPPED")return "não recolhido; motivo registado"
@@ -144,54 +157,54 @@ function state(s) {
   return s
 }
 function reason(s) {
-  if(s=="sas_diagnostic_license")return "O diagnóstico SAS refere um problema de licença/SETINIT; validar a licença instalada."
-  if(s=="sas_diagnostic_option")return "O diagnóstico SAS refere uma opção de arranque inválida ou não reconhecida."
-  if(s=="sas_diagnostic_config")return "O diagnóstico SAS refere que não conseguiu abrir uma configuração."
-  if(s=="sas_diagnostic_access")return "O diagnóstico SAS refere falta de acesso/permissões."
-  if(s=="sas_diagnostic_libraries")return "O diagnóstico SAS refere uma biblioteca do sistema indisponível."
-  if(s=="sas_diagnostic_disk")return "O diagnóstico SAS refere falta de espaço em disco."
-  if(s=="sas_diagnostic_initialization")return "O SAS assinalou falha na inicialização."
-  if(s=="sas_diagnostic_unidentified")return "Causa SAS não identificada pelas mensagens reconhecidas; requer diagnóstico local."
-  if(s~/^sas_diagnostic_error_/) {sub(/^sas_diagnostic_error_/,"",s);return "O SAS registou o erro " s "; requer análise do programa/configuração."}
-  if(s=="interpreted_allowlist_review_parse_status")return "Campos técnicos extraídos. Consulte o conteúdo legível indicado."
-  if(s=="parser_reports_incomplete_or_unavailable_fields")return "Alguns campos não puderam ser interpretados; o extrato não representa todo o ficheiro."
-  if(s=="metadata_only_not_read_or_executed")return "Apenas nome, localização e tamanho; conteúdo não copiado."
-  if(s=="structured_output_limit" || s=="structured_output_file_limit")return "Limite de tamanho dos resultados atingido; há conteúdo técnico por recolher."
-  if(s=="byte_limit_inventory_only")return "Limite de leitura atingido; apenas inventário do ficheiro."
-  if(s=="no_supported_parser_for_component_configuration")return "Ficheiro identificado, mas sem interpretação suportada."
-  if(s=="collected_content_export_limit_or_failure")return "Extrato incompleto ou não exportado; rever os limites de recolha."
-  if(s=="original_copy_complete_parse_in_application")return "Ficheiro copiado integralmente; o conteúdo será analisado na aplicação."
-  if(s=="original_copy_unavailable")return "Cópia integral não exportada; rever os eventos e limites da recolha."
-  if(s=="missing_or_unreadable")return "Ficheiro ausente ou sem permissão de leitura."
-  if(s=="operator_excluded_additional_component")return "Conteúdo excluído pela seleção do operador."
-  if(s=="entry_limit")return "Limite de entradas da pesquisa atingido."
-  if(s=="service_limit_256")return "Pesquisa limitada a 256 serviços Linux."
-  if(s=="public_chain_limit_20")return "Leitura limitada a 20 certificados públicos por cadeia."
-  if(s=="no_query_output_directory")return "O programa SAS não criou a pasta de resultados esperada."
-  if(s=="timeout_or_output_limit")return "Tempo ou volume máximo da consulta atingido."
-  if(s~/^command_exit_[0-9]+$/) {sub(/^command_exit_/,"",s);return "Comando terminou com código " s "."}
-  if(s~/^not_found_within_selected_roots/)return "Não encontrado nas pastas e nos limites pesquisados."
-  if(s~/outside_log_mtime/)return "Log fora da janela de datas, ou consulta de data indisponível."
-  if(s~/payload|reference|historical_candidate/)return "Inventariado como conteúdo auxiliar, modelo ou histórico; não interpretado como configuração ativa."
-  return "Rever o detalhe técnico: " s
+  if(s=="sas_diagnostic_license")return "SAS diagnostics report a licence/SETINIT issue; validate the installed licence."
+  if(s=="sas_diagnostic_option")return "SAS diagnostics report an invalid or unrecognised startup option."
+  if(s=="sas_diagnostic_config")return "SAS diagnostics report that a configuration could not be opened."
+  if(s=="sas_diagnostic_access")return "SAS diagnostics report an access or permissions issue."
+  if(s=="sas_diagnostic_libraries")return "SAS diagnostics report an unavailable system library."
+  if(s=="sas_diagnostic_disk")return "SAS diagnostics report insufficient disk space."
+  if(s=="sas_diagnostic_initialization")return "SAS reported an initialization failure."
+  if(s=="sas_diagnostic_unidentified")return "SAS cause was not identified by recognised messages; local diagnosis is required."
+  if(s~/^sas_diagnostic_error_/) {sub(/^sas_diagnostic_error_/,"",s);return "SAS recorded error " s "; program/configuration analysis is required."}
+  if(s=="interpreted_allowlist_review_parse_status")return "Technical fields were extracted. See the indicated readable content."
+  if(s=="parser_reports_incomplete_or_unavailable_fields")return "Some fields could not be interpreted; the extract does not represent the entire file."
+  if(s=="metadata_only_not_read_or_executed")return "Name, location, and size only; content was not copied."
+  if(s=="structured_output_limit" || s=="structured_output_file_limit")return "Result-size limit reached; technical content remains to be collected."
+  if(s=="byte_limit_inventory_only")return "Read limit reached; file inventory only."
+  if(s=="no_supported_parser_for_component_configuration")return "File identified, but no supported interpretation is available."
+  if(s=="collected_content_export_limit_or_failure")return "Extract incomplete or not exported; review collection limits."
+  if(s=="original_copy_complete_parse_in_application")return "File copied in full; content will be analysed in the application."
+  if(s=="original_copy_unavailable")return "Full copy was not exported; review collection events and limits."
+  if(s=="missing_or_unreadable")return "File is missing or cannot be read."
+  if(s=="operator_excluded_additional_component")return "Content was excluded by operator selection."
+  if(s=="entry_limit")return "Search entry limit reached."
+  if(s=="service_limit_256")return "Search limited to 256 Linux services."
+  if(s=="public_chain_limit_20")return "Read limited to 20 public certificates per chain."
+  if(s=="no_query_output_directory")return "The SAS program did not create the expected results directory."
+  if(s=="timeout_or_output_limit")return "Query time or output limit reached."
+  if(s~/^command_exit_[0-9]+$/) {sub(/^command_exit_/,"",s);return "Command ended with code " s "."}
+  if(s~/^not_found_within_selected_roots/)return "Not found within the searched directories and limits."
+  if(s~/outside_log_mtime/)return "Log is outside the date window, or date lookup is unavailable."
+  if(s~/payload|reference|historical_candidate/)return "Inventoried as auxiliary, template, or historical content; not interpreted as active configuration."
+  return "Review technical detail: " s
 }
 function title(s) {print "";print s;print "------------------------------------------------------------"}
 function phase(label,p,    s) {
   s=phase_status[p]
-  if(s=="")print label ": não executado nesta recolha."
+  if(s=="")print label ": not run in this collection."
   else {
     print label ": " state(s) "."
-    print "  Execuções: " phase_count[p] ". " (s=="completed"?"Processo terminou sem erro.":reason(phase_detail[p]))
-    if(get(identity,"file_content")=="original")print "  Os resultados completos serão analisados e validados na aplicação."
-    if(no_output[p])print "  Sem resultados da consulta. Esta informação falta para o documento."
-    if(query_validation[p]!="")print "  Validação dos resultados: " state(query_validation[p]) "."
+    print "  Executions: " phase_count[p] ". " (s=="completed"?"Process completed without error.":reason(phase_detail[p]))
+    if(get(identity,"file_content")=="original")print "  Complete results will be analysed and validated in the application."
+    if(no_output[p])print "  No query results. This information is missing for the document."
+    if(query_validation[p]!="")print "  Result validation: " state(query_validation[p]) "."
   }
 }
 function out(line,dest,    marker) {
   if(view_limited[dest])return
   if(view_bytes[dest]+length(line)+1>8388096 || readable_bytes+length(line)+1>134216704 ||
      (index(dest,collection_dir "/ficheiros/")==1 && tree_written+length(line)+1>67107840)) {
-    marker="[Limite do conteúdo legível atingido; consultar os registos técnicos para o restante conteúdo.]"
+    marker="[Readable content limit reached; see technical records for the remaining content.]"
     print marker >> dest;view_bytes[dest]+=length(marker)+1;readable_bytes+=length(marker)+1
     if(index(dest,collection_dir "/ficheiros/")==1)tree_written+=length(marker)+1
     view_limited[dest]=1;clipped++;return
@@ -204,7 +217,7 @@ function start_view(dest,line) {
   out(line,dest)
 }
 function pretty(raw,prefix,dest,depth,    p,k,v,t,idx) {
-  if(depth>12){out(prefix ": [estrutura profunda; consultar o extrato técnico]",dest);return}
+  if(depth>12){out(prefix ": [deep structure; see the technical extract]",dest);return}
   token(raw,1);t=jk
   if(t!="{" && t!="["){out(prefix ": " jt,dest);return}
   p=2;idx=0
@@ -236,17 +249,18 @@ function fact_text(line,dest,    k,s,src,v,path,command) {
   k=get(line,"key");s=get(line,"status");src=get(line,"source")
   out(k " [" state(s) "]",dest)
   path=get(src,"file");if(path=="")path=get(src,"path")
-  if(path!="")out("Origem: " path " " get(src,"locator") " | linha: " get(src,"line"),dest)
+  is_tree=index(dest,collection_dir "/ficheiros/")==1
+  if(path!="")out((is_tree?"Origem: ":"Source: ") path " " get(src,"locator") " | " "line: " get(src,"line"),dest)
   else {
     command=get(src,"command");if(command!="")command=command_text(jr)
-    if(command!="")out("Comando: " command,dest)
-    else out("Origem não registada.",dest)
-    out("Resultado: " get(src,"locator") " | linha: " get(src,"line"),dest)
+    if(command!="")out((is_tree?"Comando: ":"Command: ") command,dest)
+    else out((is_tree?"Origem não registada.":"Source not recorded."),dest)
+    out((is_tree?"Resultado: ":"Result: ") get(src,"locator") " | " "line: " get(src,"line"),dest)
   }
   get(line,"value");v=jr
   if(k=="sas.configuration.source_text" && tolower(get(v,"value"))~/password|passwd|metapass|secret|token|credential|private.?key|authorization.?code|installation.?key|access.?key/)
-    out("Texto integral excluído: conteúdo sensível.",dest)
-  else pretty(v,"Valor",dest,0)
+    out((is_tree?"Texto integral excluído: conteúdo sensível.":"Full text excluded: sensitive content."),dest)
+  else pretty(v,(is_tree?"Valor":"Value"),dest,0)
   out("",dest)
 }
 # Only collector-owned projections are read. Shell commands receive quoted
@@ -323,7 +337,7 @@ function snapshot_verified(dest,    command,digest,a,rc) {
 }
 function tree_finish(    kind,label,original_dest,original_path,idx,verified) {
   if(tree_projection=="")return
-  idx=source_n[tree_original];kind="not_exported";label="extrato não exportado; caminho indisponível ou limite de tamanho/pastas atingido"
+  idx=source_n[tree_original];kind="not_exported";label="extract not exported; path unavailable or size/directory limit reached"
   if(tree_dest!="") {
     kind=tree_useful?"partial_extract":"no_useful_content"
     label=tree_useful?"extrato parcial; campos selecionados":"sem valores úteis; apenas diagnóstico da leitura"
@@ -358,7 +372,7 @@ function registry_fact(line,    key,value,scope,src,command,home,status,dest) {
   if(key=="sas.registry_generation") {
     value=get(line,"value");scope=get(value,"scope")
     if(scope!="current" && scope!="all")return
-    home=get(value,"sas_home");if(home=="")home="SASHome não registada"
+    home=get(value,"sas_home");if(home=="")home="SASHome not recorded"
     status=get(value,"status");if(status=="")status=get(line,"status")
     if(!(home in registry_home_seen)) {
       registry_home_seen[home]=1;registry_home_order[++registry_home_count]=home
@@ -379,19 +393,19 @@ function registry_fact(line,    key,value,scope,src,command,home,status,dest) {
   if(command!="")registry_scope[command]=scope
   dest=report_dir "/" registry_files[scope]
   if(!registry_view_seen[scope]++) {
-    start_view(dest,scope=="current"?"DEPLOYMENT REGISTRY — EXTRATO GERADO":"DEPLOYMENT REGISTRY — EXTRATO HISTÓRICO GERADO")
-    out("Campos selecionados dos resultados do utilitário SAS nesta recolha.",dest)
-    out("Não é uma cópia de DeploymentRegistry.txt existente na instalação.",dest)
-    out(scope=="current"?"Âmbito: registo atual (execução sem -all).":"Âmbito: histórico devolvido por -all; não representa apenas os produtos atuais.",dest)
-    out("O estado e a origem de cada execução constam dos registos abaixo.\n",dest)
+    start_view(dest,scope=="current"?"DEPLOYMENT REGISTRY — GENERATED EXTRACT":"DEPLOYMENT REGISTRY — GENERATED HISTORICAL EXTRACT")
+    out("Fields selected from the SAS utility results in this collection.",dest)
+    out("This is not a copy of an existing DeploymentRegistry.txt from the installation.",dest)
+    out(scope=="current"?"Scope: current registry (run without -all).":"Scope: history returned by -all; does not represent current products only.",dest)
+    out("The status and source of each run are recorded below.\n",dest)
   }
   fact_text(line,dest);close(dest)
 }
 function registry_state(home,scope,    value) {
-  if(!((home SUBSEP scope) in registry_status))return "não executado"
+  if(!((home SUBSEP scope) in registry_status))return "not run"
   value=registry_status[home SUBSEP scope]
-  if(value=="conflict")return "estados divergentes; rever extrato"
-  if(value=="")return "estado não registado"
+  if(value=="conflict")return "divergent states; review extract"
+  if(value=="")return "status not recorded"
   return state(value)
 }
 function registry_summary(    i,home) {
@@ -401,21 +415,21 @@ function registry_summary(    i,home) {
   for(i=1;i<=registry_home_count && i<=50;i++) {
     home=registry_home_order[i]
     print "- SASHome: " home
-    print "  Atual: " registry_state(home,"current") " | Histórico (-all): " registry_state(home,"all")
+    print "  Current: " registry_state(home,"current") " | History (-all): " registry_state(home,"all")
   }
-  if(registry_home_count>50)print "Mostradas 50 de " registry_home_count " SASHome; restantes nos extratos."
-  if(!registry_home_count)print "Registo de geração indisponível; consultar a origem nos extratos."
-  if(registry_view_seen["current"])print (get(identity,"file_content")=="original"?"Detalhes da execução atual: reports/":"Extrato atual: reports/") registry_files["current"]
-  if(registry_view_seen["all"])print (get(identity,"file_content")=="original"?"Detalhes da execução histórica: reports/":"Extrato histórico: reports/") registry_files["all"]
-  print "Os extratos distinguem resultados gerados, falhas e campos parciais."
+  if(registry_home_count>50)print "Showing 50 of " registry_home_count " SASHomes; remaining entries are in the extracts."
+  if(!registry_home_count)print "Generation registry unavailable; see the source extracts."
+  if(registry_view_seen["current"])print (get(identity,"file_content")=="original"?"Current run details: reports/":"Current extract: reports/") registry_files["current"]
+  if(registry_view_seen["all"])print (get(identity,"file_content")=="original"?"Historical run details: reports/":"Historical extract: reports/") registry_files["all"]
+  print "Extracts distinguish generated results, failures, and partial fields."
 }
 function generated_summary(    i) {
   if(!generated_count)return
   print ""
-  print "ARTEFACTOS GERADOS NESTA RECOLHA: " generated_count
+  print "GENERATED ARTIFACTS IN THIS COLLECTION: " generated_count
   for(i=1;i<=generated_count && i<=50;i++)print "- " generated_path[i] " | " generated_bytes[i] " bytes"
-  if(generated_count>50)print "Mostrados 50 de " generated_count "; lista completa em evidence/original-files.jsonl."
-  print "Conteúdo integral gerado por comandos; as referências acima não são ficheiros da instalação."
+  if(generated_count>50)print "Showing 50 of " generated_count "; complete list is in evidence/original-files.jsonl."
+  print "Full content generated by commands; the references above are not installation files."
 }
 function remember_command(line,    path,folder,src,raw,p,command,stream) {
   path=get(line,"path");folder=path;sub(/\/[^\/]+$/,"",folder)
@@ -437,20 +451,20 @@ function remember_command(line,    path,folder,src,raw,p,command,stream) {
 }
 function commands_report(    dest,i,folder,j,stream,key) {
   if(!command_count)return
-  dest=report_dir "/COMANDOS.txt"
-  start_view(dest,"COMANDOS E RESULTADOS COMPLETOS")
-  out("Caminhos relativos à pasta da recolha. O conteúdo é analisado na aplicação.",dest)
-  out("Um ficheiro vazio pode ser um resultado válido; consulte o código de saída.",dest)
+  dest=report_dir "/COMMANDS.txt"
+  start_view(dest,"COMMANDS AND COMPLETE RESULTS")
+  out("Paths are relative to the collection directory. Content is analysed in the application.",dest)
+  out("An empty file can be a valid result; see the exit code.",dest)
   for(i=1;i<=command_count;i++) {
     folder=command_order[i]
     out("",dest);out(i ". " command_probe[folder],dest)
-    out("Comando: " command_invocation[folder],dest)
-    out("Diretoria de execução: " command_cwd[folder],dest)
-    out("Estado: " state(command_status[folder]) " | Código de saída: " command_exit[folder],dest)
+    out("Command: " command_invocation[folder],dest)
+    out("Working directory: " command_cwd[folder],dest)
+    out("Status: " state(command_status[folder]) " | Exit code: " command_exit[folder],dest)
     for(j=1;j<=2;j++) {
       stream=j==1?"stdout.txt":"stderr.txt";key=folder SUBSEP stream
       if(key in command_stream)out(stream ": " command_stream[key] " (" command_size[key] " bytes)",dest)
-      else out(stream ": não exportado; consultar os eventos da recolha.",dest)
+      else out(stream ": not exported; see collection events.",dest)
     }
   }
   close(dest)
@@ -472,17 +486,17 @@ function remember_component(line,    value,type,path,name,group,key,status) {
     return
   }
   if(name==""){name=path;sub(/^.*\//,"",name)}
-  component_name[key]=name!=""?name:"nome não registado"
-  component_path[key]=path!=""?path:"caminho não registado"
+  component_name[key]=name!=""?name:"name not recorded"
+  component_path[key]=path!=""?path:"path not recorded"
   component_status[key]=status
   component_count[group]++
   component_order[group SUBSEP component_count[group]]=key
 }
 function component_state(status) {
-  if(status=="identified")return "identificado"
-  if(status=="candidate")return "candidato; por confirmar"
-  if(status=="conflict")return "identificação divergente; rever evidências"
-  return "identificação não confirmada"
+  if(status=="identified")return "identified"
+  if(status=="candidate")return "candidate; confirmation required"
+  if(status=="conflict")return "identification differs; review evidence"
+  return "identification not confirmed"
 }
 function component_group(group,label,    i,key,count) {
   count=component_count[group]+0
@@ -491,16 +505,16 @@ function component_group(group,label,    i,key,count) {
     key=component_order[group SUBSEP i]
     print "- " component_name[key] " | " component_path[key] " | " component_state(component_status[key])
   }
-  if(count>50)print "  Mostrados 50 de " count "; restantes no inventário técnico de componentes."
+  if(count>50)print "  Showing 50 of " count "; remaining in the technical component inventory."
 }
 function component_summary() {
   if(!component_input)return
   print ""
-  print "COMPONENTES DE DADOS E CONTEXTOS SAS"
-  print "Cobertura: nas raízes analisadas, não levantamento completo."
-  component_group("data","Data servers encontrados (identificados ou candidatos)")
-  component_group("context","Contextos de aplicação SAS encontrados")
-  print "Número de bases internas não apurado. Serviços ativos não validados."
+  print "SAS DATA SERVERS AND APPLICATION CONTEXTS"
+  print "Coverage: the analysed roots do not constitute a complete survey."
+  component_group("data","Data servers found (identified or candidate)")
+  component_group("context","SAS application contexts found")
+  print "Number of internal databases was not determined. Active services were not validated."
 }
 
 FILENAME~/\/collection[.]json$/ {identity=$0;next}
@@ -532,11 +546,11 @@ FILENAME~/\/evidence\/files[.]jsonl$/ {
   original=get($0,"original_content");original_path=get(original,"path")
   if(original_path!="") {
     original_payload[original_path]=1;original_source[path]=original_path
-    human[n]=original_path;human_kind[n]="cópia integral original; análise posterior na aplicação"
+    human[n]=original_path;human_kind[n]="full original copy; later analysis in the application"
     copied++;original_count++
   } else if(get($0,"content_status")=="sanitized") {
     human[n]=get(get($0,"sanitized_content"),"path")
-    human_kind[n]="cópia sanitizada; análise posterior na aplicação"
+    human_kind[n]="sanitised copy; later analysis in the application"
     sanitized_count++
   } else if(projection!="") {
     projection_source[projection]=path
@@ -567,8 +581,8 @@ FILENAME~/\/collection\/[^\/]+\/facts(-[0-9]+)?[.]jsonl$/ {
   if(FNR==1 && dest!="")close(dest)
   dest=report_dir "/" domain_files[domain]
   if(!domain_count[domain]++) {
-    start_view(dest,"OBSERVAÇÕES RECOLHIDAS — " domain)
-    out("Cada valor mantém a origem e o estado. Valores parciais exigem revisão.\n",dest)
+    start_view(dest,"COLLECTED OBSERVATIONS — " domain)
+    out("Each value retains its source and status. Partial values require review.\n",dest)
   }
   fact_text($0,dest)
   if(domain=="sas_installation")registry_fact($0)
@@ -592,85 +606,85 @@ END {
   if(mode=="status_summary") {summary_json();exit}
   if(mode=="status_console") {
     print get(console_report,"status")=="completed"?"Collection completed.":"Collection completed with warnings. Review the detailed report before delivery."
-    print "Detailed outcome counters are available in validation/report.json and reports/RELATORIO_RECOLHA.txt."
+    print "Detailed outcome counters are available in validation/report.json and reports/COLLECTION_REPORT.txt."
     exit
   }
   tree_finish()
   commands_report()
-  print "RELATÓRIO DA RECOLHA SAS 9.4"
-  if(get(identity,"client")!="")print "Cliente: " get(identity,"client")
-  print "Ambiente: " get(identity,"environment")
-  print "Servidor registado pelo Collector: " get(identity,"hostname")
-  print "Data/hora UTC: " get(identity,"collected_utc")
+  print "SAS 9.4 COLLECTION REPORT"
+  if(get(identity,"client")!="")print "Customer: " get(identity,"client")
+  print "Environment: " get(identity,"environment")
+  print "Server recorded by the Collector: " get(identity,"hostname")
+  print "UTC date/time: " get(identity,"collected_utc")
   print "Collector: " get(identity,"collector_version")
-  print "Recolha: " get(identity,"collection_id")
+  print "Collection: " get(identity,"collection_id")
   print ""
-  print "RESULTADO: " (overall=="completed"?"CONCLUÍDA":"PARCIAL — rever as falhas e lacunas antes de gerar o documento.")
-  if(original_count || get(identity,"file_content")=="original")print "Os ficheiros originais serão analisados na aplicação após importar o pacote."
-  print "Este relatório descreve a extração de informação; não certifica o funcionamento do ambiente SAS."
+  print "RESULT: " (overall=="completed"?"COMPLETED":"PARTIAL — review failures and gaps before generating the document.")
+  if(original_count || get(identity,"file_content")=="original")print "Original files will be analysed in the application after the package is imported."
+  print "This report describes information extraction; it does not certify SAS environment operation."
   outcome_counts(summary_record)
-  print "Contagens de operações; limitações dos factos constam de validation/report.json."
-  title("1. CONSULTAS SAS")
-  if(connection!="")print "Ligação Metadata lida de: " connection "\nDriver de ligação privado; não incluído no pacote.\n"
-  phase("Metadata — servidores, bibliotecas e ligações","sas_metadata")
+  print "Operation counts; evidence limitations are recorded in validation/report.json."
+  title("1. SAS QUERIES")
+  if(connection!="")print "Metadata connection read from: " connection "\nPrivate connection driver; not included in the package.\n"
+  phase("Metadata — servers, libraries, and connections","sas_metadata")
   print ""
-  phase("Runtime — opções, bibliotecas locais e produtos SAS","sas_runtime")
-  if(command_count)print "\nComandos registados: " command_count ". Comando, pasta, estado e stdout/stderr: reports/COMANDOS.txt"
+  phase("Runtime — options, local libraries, and SAS products","sas_runtime")
+  if(command_count)print "\nRecorded commands: " command_count ". Command, directory, status, and stdout/stderr: reports/COMMANDS.txt"
   registry_summary()
   generated_summary()
   component_summary()
-  title("2. FICHEIROS DE ORIGEM")
-  print "Entradas com caminho de origem: " n
-  print "Com extrato técnico legível: " extracted
-  print "Com cópia integral: " copied
-  print "Sem valores úteis extraídos: " empty_extracts
-  print "Com cópia sanitizada: " sanitized_count+0
-  print "Sem extrato de conteúdo: " n-extracted-copied-sanitized_count
-  print "Entradas parciais, indisponíveis ou com falha: " file_gaps
-  print "Padrões de pesquisa sem ficheiro encontrado: " missing_patterns
-  print "Estes números referem-se ao inventário; não são a contagem dos marcadores internos."
+  title("2. SOURCE FILES")
+  print "Entries with source paths: " n
+  print "With a readable technical extract: " extracted
+  print "With a full copy: " copied
+  print "Without useful extracted values: " empty_extracts
+  print "With a sanitised copy: " sanitized_count+0
+  print "Without a content extract: " n-extracted-copied-sanitized_count
+  print "Partial, unavailable, or failed entries: " file_gaps
+  print "Search patterns with no file found: " missing_patterns
+  print "These numbers refer to the inventory, not the count of internal markers."
   print ""
-  print "A pasta ficheiros/ reproduz as pastas dos ficheiros de origem."
+  print "The ficheiros/ directory reproduces the source-file directories."
   if(original_count || get(identity,"file_content")=="original") {
-    print "Contém fontes autorizadas. Distinga originais, cópias sanitizadas e projeções restritas."
-    print "A secção 5 indica os ficheiros copiados e as lacunas. A análise é feita na aplicação."
+    print "Contains authorised sources. Distinguish originals, sanitised copies, and restricted projections."
+    print "Section 5 lists copied files and gaps. Analysis is performed in the application."
   } else {
-    print "*.extrato.txt contém campos selecionados; o nome original só é mantido para"
-    print "uma cópia integral verificada. A secção 5 indica a correspondência e as lacunas."
+    print "*.extrato.txt contains selected fields; the original name is retained only for"
+    print "a verified full copy. Section 5 lists the match and gaps."
   }
-  print "Um ficheiro inventariado pode ter apenas nome/tamanho, sem conteúdo extraído."
+  print "An inventoried file may have only name/size, without extracted content."
   print ""
-  print "Outras observações legíveis (ficheiros nesta mesma pasta):"
+  print "Other readable observations (files in this directory):"
   split("system hardware network services sas_installation sas_session metadata logs security grid",order," ")
-  for(i=1;i<=10;i++) {domain=order[i];if(domain_count[domain])print "- " domain_files[domain] ": " domain_count[domain] " observações; os estados constam do ficheiro."}
-  title("3. FALHAS E LIMITES")
-  if(!failures)print "Sem comandos/leituras assinalados como falhados nos eventos."
+  for(i=1;i<=10;i++) {domain=order[i];if(domain_count[domain])print "- " domain_files[domain] ": " domain_count[domain] " observations; statuses are recorded in the file."}
+  title("3. FAILURES AND LIMITS")
+  if(!failures)print "No commands or reads were marked as failed in the events."
   for(i=1;i<=failures;i++)print "- " failure[i]
-  if(failures)print "O código de saída, isoladamente, não identifica a causa do erro."
-  for(i=1;i<=limits;i++){k=limit_order[i];print "- " limit_label[k] " Ocorrências: " limit_count[k] "."}
-  if(clipped)print "- " clipped " vistas em texto atingiram o limite de conteúdo legível; estão assinaladas nos respetivos ficheiros."
-  title("4. COMO USAR ESTES RESULTADOS")
-  print "- Configurações SAS/Web: consultar ficheiros/ e o índice abaixo."
-  if(original_count || get(identity,"file_content")=="original")print "- Importar o pacote completo na aplicação para interpretar os ficheiros originais."
-  print "- Localizações de logs: provêm de configurações e do inventário; não são logs completos."
-  print "- Metadata/Runtime: usar apenas os resultados efetivamente produzidos e validados."
-  if(command_count)print "- Linux/hardware e restantes comandos: reports/COMANDOS.txt indica os resultados completos."
-  else print "- Linux/hardware e restantes observações: consultar os ficheiros legíveis acima."
-  print "- Produtos/licenças/plano dependem das fontes encontradas; presença não prova utilização."
-  print "- Não foram copiados dados das tabelas nem alteradas configurações ou serviços SAS."
-  print "- Conservar o pacote original para a geração do documento e rastreabilidade."
-  title("5. ÍNDICE: FICHEIRO ORIGINAL → RESULTADO LEGÍVEL")
+  if(failures)print "The exit code alone does not identify the cause of the error."
+  for(i=1;i<=limits;i++){k=limit_order[i];print "- " limit_label[k] " Occurrences: " limit_count[k] "."}
+  if(clipped)print "- " clipped " text views reached the readable-content limit; they are marked in their respective files."
+  title("4. HOW TO USE THESE RESULTS")
+  print "- SAS/Web configuration: see ficheiros/ and the index below."
+  if(original_count || get(identity,"file_content")=="original")print "- Import the complete package into the application to interpret original files."
+  print "- Log locations come from configuration and inventory; they are not complete logs."
+  print "- Metadata/Runtime: use only results actually produced and validated."
+  if(command_count)print "- Linux/hardware and remaining commands: reports/COMMANDS.txt contains the complete results."
+  else print "- Linux/hardware and remaining observations: see the readable files above."
+  print "- Products, licences, and plans depend on the sources found; presence does not prove use."
+  print "- No table data was copied, and no SAS configuration or service was changed."
+  print "- Retain the original package for document generation and traceability."
+  title("5. INDEX: ORIGINAL FILE → READABLE RESULT")
   for(i=1;i<=n;i++) {
     index_bytes+=length(paths[i])+length(reasons[i])+512
-    if(index_bytes>7340032){print "Índice limitado; consulte reports/collected-files.txt para as restantes entradas.";break}
+    if(index_bytes>7340032){print "Index limited; see reports/collected-files.txt for remaining entries.";break}
     print ""
     directory=paths[i];sub(/\/[^\/]*$/,"",directory)
     filename=paths[i];sub(/^.*\//,"",filename)
-    print i ". Pasta original: " (directory!=""?directory:"/")
-    print "   Ficheiro original: " filename
-    print "   Estado da leitura: " state(states[i])
+    print i ". Original directory: " (directory!=""?directory:"/")
+    print "   Original file: " filename
+    print "   Read status: " state(states[i])
     print "   " reason(reasons[i])
-    print "   Conteúdo: " (human_kind[i]!=""?human_kind[i]:"apenas inventário; sem conteúdo exportado")
-    print "   Resultado (a partir da pasta da recolha): " (human[i]!=""?human[i]:"não exportado")
+    print "   Content: " (human_kind[i]!=""?human_kind[i]:"inventory only; no content exported")
+    print "   Result (from the collection directory): " (human[i]!=""?human[i]:"not exported")
   }
 }

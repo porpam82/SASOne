@@ -26,7 +26,7 @@ async def lifespan(app):
     worker.close()
 
 
-app = FastAPI(title='Viya Installation Reports', lifespan=lifespan,
+app = FastAPI(title='SASOne', lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.state.worker = worker
 app.mount('/static', StaticFiles(directory=Path(__file__).resolve().parent/'static'), name='static')

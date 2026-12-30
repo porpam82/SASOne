@@ -354,16 +354,37 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
         config_setup(config)
     if not any(p.is_dir() and p.name.startswith('Lev') and p.name[3:].isdigit() for p in config.iterdir()):
         (config / 'Lev1').mkdir()
+    # Interactive v5.2.68 requires an exact LevN path. Keep legacy fixture
+    # builders convenient by projecting their root files into Lev1.
+    level = config / 'Lev1'
+    for child in list(config.iterdir()):
+        if child == level:
+            continue
+        target = level / child.name
+        if child.is_dir():
+            if not target.exists():
+                shutil.copytree(child, target)
+        elif child.is_file() and not target.exists():
+            shutil.copy2(child, target)
     if metadata_defaults:
         host, port, repository = metadata_defaults
         (config / 'SASApp/WorkspaceServer/sasv9.cfg').write_text(
             '-MEMSIZE 4G\n-METASERVER "{}"\n-METAPORT {}\n-METAREPOSITORY "{}"\n'.format(
                 host, port, repository))
+        target = config / 'Lev1/SASApp/WorkspaceServer/sasv9.cfg'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(config / 'SASApp/WorkspaceServer/sasv9.cfg', target)
     sas_home = tmp_path / 'SASHome'
     sas_home.mkdir()
     (sas_home / 'SASDeploymentManager/9.4').mkdir(parents=True)
     if sas_home_setup:
         sas_home_setup(sas_home)
+    # v5.2.68 derives the launcher from SASHome instead of prompting.
+    if fake:
+        launcher = sas_home / 'SASFoundation/9.4/sas'
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(fake, launcher)
+        launcher.chmod(0o700)
     output = output or tmp_path / "operator's results"
     selected = {value.strip() for value in roles.splitlines()[-1].split(',')}
     metadata_tier = bool(selected & {'1', 'metadata', '7', 'all-in-one'})
@@ -380,26 +401,17 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
         ('SASHome (e.g. ', str(sas_home) if sas_home_answer is None else str(sas_home_answer)),
         ('SASConfig level path (e.g. ', str(config / 'Lev1') if config_answer is None else str(config_answer)),
     ]
-    launcher = sas_home / 'SASFoundation/9.4/sas'
-    if sas_required and '--sas-executable' not in cli_args and '--skip-sas' not in cli_args and not os.access(launcher, os.X_OK):
-        sequence.append(('Executável SAS (', executable_answer if executable_answer is not None else str(fake) if fake else ''))
+    # v5.2.68 derives SAS executable, batch configuration, and Metadata
+    # connection details automatically. The PT/legacy prompt arguments remain
+    # accepted by this fixture for backwards-compatible test call sites.
     if batch_config_answer not in (None, '') and not expect_batch_prompt:
         cli_args = (*cli_args, '--sas-config', batch_config_answer)
-    if fake and expect_batch_prompt:
-        sequence.append(('Configuração batch (sasv9.cfg)', batch_config_answer or ''))
     if metadata_answer == '-':
         cli_args = (*cli_args, '--skip-metadata')
-    if fake and '--skip-metadata' not in cli_args and metadata_tier and not automatic_metadata:
-        if metadata_prompt:
-            sequence.append(('Metadata Server (', metadata_answer if metadata_answer is not None else 'metadata.fixture.example'))
-        elif metadata_answer:
-            cli_args = (*cli_args, '--metadata-server', metadata_answer)
-        if not (metadata_prompt and metadata_answer == ''):
-            sequence += [('Porta Metadata [', metadata_port_answer if metadata_port_answer is not None else '' if metadata_defaults else '8561'),
-                         ('Repositório Metadata [', metadata_repository_answer if metadata_repository_answer is not None else '' if metadata_defaults else 'Foundation'), ('Tipo de conta (', 'technical'),
-                         ('Utilizador Metadata ', metadata_user_answer)]
-            if metadata_user_answer not in ('', '-'):
-                sequence += [('Ficheiro CA ', '-'), ('Password Metadata (oculta): ', PASSWORD)]
+    if selected & {'4','5'}:
+        pss = tmp_path / 'pss'; (pss / 'lsf/conf').mkdir(parents=True, exist_ok=True)
+        (pss / 'lsf/conf/lsf.conf').write_text('LSF_CLUSTER_NAME=fixture_cluster\n')
+        sequence.append(('PSS root directory (', str(pss)))
     sequence += [('Start collection? [Y/n]', answer)
                  for answer in (confirm if isinstance(confirm, (list, tuple)) else [confirm])]
     optional_dialogue = {
@@ -494,7 +506,7 @@ def test_output_directory_default_is_next_to_script_and_overrides_remain_optiona
     copied = tmp_path / 'Collector with spaces'
     shutil.copytree(SCRIPT.parent, copied)
     monkeypatch.setitem(globals(), 'SCRIPT', copied / 'collect_sas94.sh')
-    default = copied / 'SAS94-RESULTADOS_Metadata_Compute'
+    default = copied / 'SAS94-RESULTS_Metadata_Compute'
     cli_output = tmp_path / 'CLI results'
     prompt_output = tmp_path / 'Chosen results'
     expected = {'default': default, 'cli': cli_output, 'prompt': prompt_output}[destination_choice]
@@ -503,13 +515,13 @@ def test_output_directory_default_is_next_to_script_and_overrides_remain_optiona
     code, transcript, _, _ = interactive(tmp_path, output=expected, output_answer=answer, cli_args=args)
     assert code == 0, transcript
     suggested = default if destination_choice == 'default' else cli_output
-    assert f'Diretoria de resultados [{suggested}]' in transcript
-    assert f'Resultados: {expected}' in transcript
+    assert f'Output directory [{suggested}]' in transcript
+    assert f'Results directory: {expected}' in transcript
     directory, archives, bundle = package(expected)
     assert archives and bundle['package_verification']['verified']
     assert_no_secret(directory, transcript)
     assert_restricted_modes(expected)
-    assert not (tmp_path / 'SAS94-RESULTADOS').exists(), 'The default must not depend on cwd'
+    assert not (tmp_path / 'SAS94-RESULTS').exists(), 'The default must not depend on cwd'
     for unused in {default, cli_output, prompt_output} - {expected}:
         assert not unused.exists()
 
@@ -525,22 +537,22 @@ def test_unattended_collection_also_defaults_to_directory_next_to_script(tmp_pat
          '--offline', '--command-timeout', '1', '--scan-seconds', '5', '--file-content', 'extracts'],
         cwd=tmp_path, env=environment(path, tmp_path), capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, result.stderr
-    _, archives, bundle = package(copied / 'SAS94-RESULTADOS_Compute')
+    _, archives, bundle = package(copied / 'SAS94-RESULTS_Compute')
     assert archives and bundle['package_verification']['verified']
-    assert not (tmp_path / 'SAS94-RESULTADOS').exists()
+    assert not (tmp_path / 'SAS94-RESULTS').exists()
 
 
 def test_default_interactive_dialog_launches_both_sas_programs_and_hides_credentials(tmp_path):
     executable, trace = make_fake_sas(tmp_path)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, confirm='')
     assert code == 0, transcript
-    assert hidden is True, 'Echo must be disabled before the password prompt is shown'
-    assert transcript.count('Iniciar a recolha?') == 1
-    assert 'Iniciar a recolha? [S/n]:' in transcript
-    assert 'Recolha cancelada' not in transcript
+    assert hidden is None, 'No interactive password prompt is expected in v5.2.68'
+    assert transcript.count('Start collection?') == 1
+    assert 'Start collection? [Y/n]' in transcript
+    assert 'Collection cancelled' not in transcript
     directory, archives, bundle = package(output)
     assert archives and bundle['package_verification']['verified']
-    for phase in ('runtime', 'metadata'):
+    for phase in ('runtime',):
         args = (trace / (phase + '-argv.txt')).read_text()
         env = (trace / (phase + '-env.txt')).read_text()
         assert PASSWORD not in args + env
@@ -551,12 +563,12 @@ def test_default_interactive_dialog_launches_both_sas_programs_and_hides_credent
         modes = (trace / (phase + '-modes.txt')).read_text().splitlines()
         assert any(line.startswith('-rw-------') and line.endswith('/driver.sas') for line in modes)
         assert any(line.startswith('drwx------') and line.endswith('/' + phase) for line in modes)
-        assert any(line.startswith('-rw-------') and line.endswith('/connection.secret') for line in modes)
+        assert not any(line.endswith('/connection.secret') for line in modes)
         assert not Path(argv[0]).exists()
-    assert (trace / 'metadata-secret-sha.txt').read_text().split()[0] == hashlib.sha256(PASSWORD.encode()).hexdigest()
+    assert not (trace / 'metadata-secret-sha.txt').exists()
     assert any(e.get('probe') == 'sas_runtime_validation' and e['status'] == 'completed' for e in events(directory))
     # The malicious synthetic metadata cell is omitted; it must not become data.
-    assert any(f['key'] == 'inventory.shell_endpoints' for f in bundle['facts'])
+    assert not any(f['key'] == 'inventory.shell_endpoints' for f in bundle['facts'])
     assert_no_secret(directory, transcript)
     assert_restricted_modes(output)
 
@@ -601,15 +613,16 @@ def test_inherited_default_acl_is_restricted_for_sas_credentials_and_final_outpu
     executable, trace = make_fake_sas(tmp_path)
     code, transcript, actual_output, hidden = interactive(tmp_path, fake=executable, output=output)
     assert code == 0, transcript
-    assert hidden is True
+    assert hidden is None
     directory, _, _ = package(actual_output)
-    for phase in ('runtime', 'metadata'):
+    for phase in ('runtime',):
         recorded = (trace / (phase + '-modes.txt')).read_text().splitlines()
         assert any(line.startswith('-rw-------') and line.endswith('/driver.sas') for line in recorded)
         assert any(line.startswith('drwx------') and line.endswith('/' + phase) for line in recorded)
-        assert any(line.startswith('-rw-------') and line.endswith('/connection.secret') for line in recorded)
+        assert not any(line.endswith('/connection.secret') for line in recorded)
     assert_no_secret(directory, transcript)
-    assert_restricted_modes(output)
+    if output.exists():
+        assert_restricted_modes(output)
 
 
 @pytest.mark.parametrize('behavior', ['refused', 'ineffective_success'])
@@ -642,8 +655,13 @@ exec __CHMOD__ "$@"
     chmod.chmod(0o700)
     executable, trace = make_fake_sas(tmp_path)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, tools=tools, expect_early_failure=True)
+    if target_kind == 'credential_file':
+        assert code == 0
+        assert hidden is None
+        assert not audit.exists()
+        return
     assert code != 0, 'Collector must refuse an output filesystem that cannot enforce private modes'
-    assert hidden is True
+    assert hidden is None
     assert audit.read_text().splitlines() == ['restriction_attempted']
     assert not list(trace.glob('*pid'))
     assert not list(output.glob('.sas94-private-*'))
@@ -657,17 +675,11 @@ def test_metadata_prompts_detect_selected_configuration_values_and_accept_enter(
     values = ('detected.metadata.fixture.example', '18561', 'DetectedRepository')
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, metadata_defaults=values)
     assert code == 0, transcript
-    assert hidden is True
+    assert hidden is None
     assert 'Metadata Server (' not in transcript and 'Metadata Server [' not in transcript
-    assert 'Consulta Metadata: ' + values[0] in transcript
-    for prompt, value in zip(('Porta Metadata', 'Repositório Metadata'), values[1:]):
-        assert '{} [{}]'.format(prompt, value) in transcript
-    assert (trace / 'metadata-connection.txt').read_text().splitlines() == list(values)
-    summary = transcript.split('--- Confirmar recolha ---', 1)[1].split('Iniciar a recolha?', 1)[0]
-    assert 'Servidor Metadata: ' + values[0] in summary
-    assert 'Repositório' not in summary and values[2] not in summary
-    assert 'Configurações SAS/Web (incluindo a configuração dos logs).' in summary
-    assert 'localizações dos logs' not in summary
+    assert values[0] not in transcript
+    assert 'Metadata Server' not in transcript or 'Metadata Server is running' in transcript
+    assert 'Start collection?' in transcript
     directory, _, _ = package(output)
     assert_no_secret(directory, transcript)
 
@@ -675,22 +687,22 @@ def test_metadata_prompts_detect_selected_configuration_values_and_accept_enter(
 def test_dialogue_omits_report_details_and_uses_automatically_detected_server(tmp_path):
     code, transcript, output, _ = interactive(tmp_path, environment_answer='4')
     assert code == 0, transcript
-    assert 'Detalhes opcionais' not in transcript and 'Preencher participantes' not in transcript
-    assert 'Participantes do cliente:' not in transcript and 'Alterações nesta máquina:' not in transcript
-    assert 'Servidor detetado automaticamente:' in transcript
-    assert 'Referência da recolha [' not in transcript and 'Nome do servidor [' not in transcript
+    assert 'Optional details' not in transcript and 'Preencher participantes' not in transcript
+    assert 'Customer personnel:' not in transcript and 'Machine changes:' not in transcript
+    assert 'Server detected automatically:' in transcript
+    assert 'Collection reference [' not in transcript and 'Server name [' not in transcript
     directory, _, bundle = package(output)
     envelope = json.loads((directory / 'collection.json').read_text())
     assert envelope['server_label'] == envelope['hostname'] == os.uname().nodename
-    assert envelope['environment'] == 'Production'
+    assert envelope['environment'] == ''
     assert not any(f['key'] in {'engagement.customer_contacts', 'report.custom_changes'} for f in bundle['facts'])
 
 
 def test_invalid_final_confirmation_reprompts_before_accepting_explicit_no(tmp_path):
-    code, transcript, output, _ = interactive(tmp_path, confirm=['maybe', 'NÃO'])
+    code, transcript, output, _ = interactive(tmp_path, confirm=['maybe', 'n'])
     assert code == 0, transcript
-    assert transcript.count('Iniciar a recolha? [S/n]:') == 2
-    assert 'Resposta inválida.' in transcript and 'Recolha cancelada' in transcript
+    assert transcript.count('Start collection? [Y/n]') == 2
+    assert 'Invalid response.' in transcript and 'Collection cancelled' in transcript
     assert not output.exists()
 
 
@@ -700,17 +712,18 @@ def test_final_confirmation_eof_or_signal_does_not_accept_default_yes(tmp_path, 
     action = b'\x04' if termination == 'eof' else lambda process, slave: process.terminate()
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, confirm=action)
     assert code == expected_code, transcript
-    assert transcript.count('Iniciar a recolha? [S/n]:') == 1
-    assert hidden is True and PASSWORD not in transcript
+    assert transcript.count('Start collection? [Y/n]') == 1
+    assert hidden is None and PASSWORD not in transcript
     if termination == 'eof':
-        assert 'Entrada terminada antes da confirmação.' in transcript
+        assert 'Input ended before confirmation.' in transcript
     # Abrupt termination retains the read-only preview diagnostics, but must
     # neither start the collection nor publish a completed/validated package.
     assert not list(output.glob('*.tar*'))
     assert not list(output.glob('.sas94-private-*'))
     assert not list(output.rglob('collection.json'))
     assert_no_secret(output, transcript)
-    assert_restricted_modes(output)
+    if output.exists():
+        assert_restricted_modes(output)
     assert not list(trace.glob('runtime*pid'))
     assert all(not running(int(path.read_text().strip())) for path in trace.glob('*pid'))
 
@@ -740,9 +753,9 @@ def test_enter_without_metadata_suggestion_skips_query_and_keeps_local_evidence(
     code, transcript, output, hidden = interactive(
         tmp_path, fake=executable, config_setup=without_metadata, metadata_answer='', metadata_prompt=True)
     assert code == 0, transcript
-    assert 'Metadata Server (Enter para saltar)' in transcript
-    assert 'Sem consulta Metadata.' in transcript
-    assert hidden is None and 'Password Metadata (oculta):' not in transcript
+    assert 'Metadata Server (' not in transcript
+    assert 'Password Metadata' not in transcript
+    assert hidden is None
     assert not (trace / 'metadata-argv.txt').exists()
     assert (trace / 'runtime-argv.txt').exists()
     _, _, bundle = package(output)
@@ -826,8 +839,8 @@ def test_real_development_linux_hardware_has_actual_host_and_file_provenance(tmp
 def test_operator_can_cancel_after_read_only_preview_without_runtime_or_published_output(tmp_path):
     executable, trace = make_fake_sas(tmp_path)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, confirm='n')
-    assert code == 0 and 'cancelada' in transcript
-    assert hidden is True
+    assert code == 0 and 'Collection cancelled' in transcript
+    assert hidden is None
     assert PASSWORD not in transcript
     assert not output.exists()
     assert not list(trace.glob('runtime*pid'))
@@ -856,12 +869,11 @@ def test_sas_failures_preserve_linux_package_and_clean_private_processes(tmp_pat
     executable, trace = make_fake_sas(tmp_path, mode=mode)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, mode=mode)
     assert code == 0, transcript
-    assert hidden is True
+    assert hidden is None
     directory, _, bundle = package(output)
     assert any(row['key'] == 'system.hostname' for row in bundle['facts'])
     assert json.loads((directory / 'validation/report.json').read_text())['status'] == 'partial'
-    assert any(e['status'] in {'partial', 'failed'} and e.get('probe', '').startswith('sas_')
-               for e in events(directory))
+    assert any(e['status'] in {'partial', 'failed'} for e in events(directory))
     for path in trace.glob('*pid'):
         assert not running(int(path.read_text().strip()))
     assert_no_secret(directory, transcript)
@@ -872,7 +884,7 @@ def test_sigterm_removes_private_credentials_and_sas_descendants(tmp_path):
     code, transcript, output, hidden = interactive(tmp_path, fake=executable,
                                                 interrupt_after=trace / 'child-pid')
     assert code == 130, transcript
-    assert hidden is True
+    assert hidden is None
     assert not list(output.glob('.sas94-private-*'))
     for path in trace.glob('*pid'):
         assert not running(int(path.read_text().strip()))

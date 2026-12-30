@@ -1,6 +1,12 @@
-# CHANGELOG — SAS94 Collector v5.2.65
+# CHANGELOG — SAS94 Collector v5.2.68
 
-## v5.2.65 — Protected commercial sources and account discovery
+## v5.2.68 — English operator output and streamlined prompts
+
+- Bump the distributed collector to v5.2.68.
+- Use English output directories and human-readable report filenames.
+- Keep the internal `ficheiros/` archive layout and evidence schema unchanged.
+- Remove redundant identity, executable, batch, and additional-files prompts.
+
 
 - Resolve literal current Grid, Process Manager, installer and service user
   candidates through bounded numeric identity and membership probes.
@@ -94,7 +100,7 @@ v5.2.57. Os arquivos anteriores permanecem intactos.
   detetada. Descoberta e recolha Process Manager preservadas.
 - Middle Tier/Web e Grid Control isolado deixam de pedir ou executar Foundation.
   Compute, Metadata, Grid Node, VAAR e Single Machine mantêm a recolha Runtime.
-- Pastas `SAS94-RESULTADOS_<tiers>` e pacotes com sufixo de tiers em ordem estável;
+- Pastas `SAS94-RESULTS_<tiers>` e pacotes com sufixo de tiers em ordem estável;
   hostname, timestamp UTC, PID, sequência e overrides da saída preservados.
 - Manifesto acrescenta `selected_roles`, `tier_identifier` e
   `report_identity_applicable`; cliente pode ser null quando não aplicável.

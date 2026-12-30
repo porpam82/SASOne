@@ -11,8 +11,9 @@ branch. The same source supports the following controlled workflows.
 
 ### SAS 9.4 Linux
 
-- The `/collectors` portal builds and serves the dynamic `SAS94_Collector_v5.2.67`
-  package from `collectors/sas94/`.
+- The `/collectors` portal builds and serves the dynamic `SAS94_Collector_v5.2.68`
+  package from `collectors/sas94/`. Human-readable output directories and reports
+  are English while the internal `ficheiros/` archive contract is unchanged.
 - Interactive collection supports Single Machine, Multi-Tier, Grid, additional
   nodes, and combined roles while preserving the evidence schema, archive layout,
   read-only probes, hashes, and legacy command-line compatibility.
@@ -101,47 +102,39 @@ application deploys from `feature/viya4-support-recovered`. Switch it to `main`
 only after owner approval in the Coolify UI and after the two branches have been
 verified at the same commit.
 
-## Phase 2 backlog
+## Phase 1 completed
 
-Priorities below are engineering work for a future approved change window.
+The Phase 1 hardening baseline is complete. SASOne now includes Collector `v5.2.68`
+with English human-facing output, case-insensitive login lookup, constant-work
+checks for disabled accounts, Argon2 hashing outside SQLite write transactions,
+an explicit `ADMIN_USERS` override, complementary browser security headers, and a
+CSP-safe installation Delete workflow. Failed pre-queue uploads are cleaned up,
+status polling follows the selected language, authentication errors are translated,
+Admin settings show a bounded global audit view, and secondary JSON downloads use
+English filenames.
 
-### High priority security and authentication
+## Phase 2 backlog: legacy cleanup and CI alignment
 
-1. Make login username matching explicitly case-insensitive with a database
-   `COLLATE NOCASE` policy and migration-safe indexes.
-2. Use a dummy KDF verification for disabled or missing accounts to keep response
-   timing comparable.
-3. Move expensive Argon2 `HASHER.hash` work outside `BEGIN IMMEDIATE` transactions
-   while retaining atomic account updates.
-4. Review the `ADMIN_USERS` bootstrap override and document its operational limits.
-5. Add `X-Frame-Options: DENY` and a restrictive `Permissions-Policy` where the
-   browser compatibility review permits it.
-6. Verify `FORWARDED_ALLOW_IPS` operationally against the actual Coolify proxy
-   peer, including a trusted-header and spoofed-header check.
+1. Remove unused Excel `.xlsx` routes and code after confirming no supported
+   questionnaire workflow depends on them.
+2. Separate legacy `collect_sas94.py` and `Collect-SAS94.ps1` from the Linux
+   distribution path without breaking documented compatibility interfaces.
+3. Align the remaining legacy tests and Portuguese collector expectations with the
+   current English UI and collector output so the full suite is green.
 
-### Medium priority portal UX and reliability
+## Phase 3 backlog: native SAS Viya 4 collector
 
-1. Add an explicit installation Delete action with confirmation and immediate
-   cleanup of failed-upload files.
-2. Pass `request.state.lang` through `/status` so asynchronous errors use the
-   selected language.
-3. Align remaining Portuguese and English error messages and validation strings.
-4. Add an Admin audit-log view with bounded retention and redaction.
+Build `collectors/viya4/collect_viya4.sh`, distribute it through
+`/collectors/viya4/download` with a checksum, and keep the complete 18-path input
+contract and 17-step implementation/test checklist below intact.
 
-### Medium priority tests and CI
+## Phase 4 final backlog: automated quality and security CI
 
-1. Update legacy Viya and Portuguese collector expectations to the current English
-   collector and portal rules.
-2. Bring the full approximately 5,035-test suite to zero failures in GitHub
-   Actions, keeping private-fixture skips explicit and documented.
-
-### SAS 9.4 deferred engineering
-
-1. Complete the `configuration_baseline.REFERENCES` implementation and its
-   evidence contract.
-2. Integrate the host-identity multi-machine gate into the final delivery check.
-3. Measure and improve extraction and consolidation performance without changing
-   evidence semantics or source isolation.
+Add Ruff, ShellCheck, Bandit, and pip-audit to CI. Enable Dependabot and secret
+scanning, and evaluate CodeRabbit review automation. Complete the deferred SAS 9.4
+engineering items for `configuration_baseline.REFERENCES`, host-identity
+multi-machine gate integration, and extraction/consolidation performance without
+changing evidence semantics.
 
 ## Official Phase 2 TODO: native SAS Viya 4 collector
 

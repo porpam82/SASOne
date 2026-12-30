@@ -101,14 +101,14 @@ def test_command_streams_preserve_argv_cwd_bytes_failure_empty_missing_and_no_st
         assert 'output_file' not in row['source']
     original = {row['path']: (output / row['path']).read_bytes() for row in indexed}
     main = render_raw(output)
-    view = (output / 'reports/COMANDOS.txt').read_text()
-    assert 'Comandos registados: 3' in main
+    view = (output / 'reports/COMMANDS.txt').read_text()
+    assert 'Recorded commands: 3' in main
     assert first['source']['command'][0] in view and str(cwd) in view
-    assert 'Código de saída: 7' in view and 'Código de saída: 127' in view
+    assert 'Exit code: 7' in view and 'Exit code: 127' in view
     assert all(row['path'] in view for row in indexed)
     assert 'RAW_STDERR_SENTINEL' not in main + view + completed.stdout + completed.stderr
     render_raw(output)
-    assert view == (output / 'reports/COMANDOS.txt').read_text()
+    assert view == (output / 'reports/COMMANDS.txt').read_text()
     assert original == {path: (output / path).read_bytes() for path in original}
 
 
@@ -132,7 +132,7 @@ def test_long_failed_command_keeps_both_streams_and_imports_with_exact_argv(tmp_
     assert (output / indexed[0]['path']).read_bytes() == b'long stdout\n'
     assert (output / indexed[1]['path']).read_bytes() == b'long stderr\n'
     render_raw(output)
-    assert indexed[0]['source']['command'][0] in (output / 'reports/COMANDOS.txt').read_text()
+    assert indexed[0]['source']['command'][0] in (output / 'reports/COMMANDS.txt').read_text()
     data = payloads(host='fixture.example', facts=[], inventory=[])
     for file in output.rglob('*'):
         if file.is_file() and (file.is_relative_to(output / 'gerados') or file.name == 'original-files.jsonl'):
@@ -252,7 +252,7 @@ def test_sas_all_results_and_diagnostics_are_raw_even_on_failure(tmp_path, exit_
     assert 'RAW_SAS_STDOUT_SENTINEL' not in reports
     assert 'RAW_SAS_STDERR_SENTINEL' not in reports
     assert 'RAW_CREDENTIAL_FILE_SENTINEL' not in reports + completed.stdout + completed.stderr
-    assert 'analisados e validados na aplicação' in reports
+    assert 'analysed and validated in the application' in reports
     parsed, provenance = read_shell_collection(output)
     assert provenance['verification']['verified']
 

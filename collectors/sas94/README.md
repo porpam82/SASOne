@@ -1,33 +1,30 @@
-# SAS 9.4 Collector — v5.2.65
+# SAS 9.4 Collector — v5.2.68
 
-Copie `SAS94_Collector_v5.2.65.tar.gz` para o servidor SAS. Na pasta do arquivo:
+Copy `SAS94_Collector_v5.2.68.tar.gz` to each SAS server and run:
 
 ```sh
-tar -xzf SAS94_Collector_v5.2.65.tar.gz &&
-cd SAS94_Collector_v5.2.65 &&
+tar -xzf SAS94_Collector_v5.2.68.tar.gz &&
+cd SAS94_Collector_v5.2.68 &&
 sh collect_sas94.sh
 ```
 
-A recolha normal mantém as fontes autorizadas e protege os dados de
-ativação. A aplicação interpreta os produtos e datas de tletter.txt
-separadamente da autorização técnica e da validade operacional.
+The collector preserves authorised sources, read-only probes, hashes, provenance,
+and the established archive schema. Human-facing output is English. The internal
+`ficheiros/` archive layout remains unchanged for importer compatibility.
 
-Na execução local, referências explícitas de utilizadores nos ficheiros
-atuais de LSF, Process Manager, instalação e serviços complementam a seleção
-existente. O Collector consulta id -u, -g e -G e resolve os GID numéricos
-com getent group. Limites totais de 32 utilizadores, 256 grupos e 60 segundos.
-Não enumera contas nem usa seletores de filas ou grupos como utilizadores.
-Uma referência de aplicação não comprova uma conta do sistema operativo.
+Interactive mode asks only for server tiers, output directory, SASHome, the exact
+`SASConfig/LevN` directory, and a PSS root when a Grid tier needs one. It rejects
+a parent `sasconfig` directory and never asks for customer identity, environment,
+SAS executable, batch configuration, or the additional-files choice. Metadata
+connection details are read from `metaparms.sas` when available.
 
-Responda às perguntas. Enter em `Iniciar a recolha? [S/n]:` inicia; `n` cancela.
-Os resultados ficam, por omissão, em `SAS94-RESULTADOS_<tiers>` dentro da pasta do
-Collector. Por exemplo, `SAS94-RESULTADOS_Metadata` ou `SAS94-RESULTADOS_Compute_GridNode`. Pode indicar outra pasta no diálogo. O ficheiro `.sha256` é opcional;
-só execute a verificação se também o tiver copiado.
+Select all roles present on the server. `Single Machine (All-in-One)` is exclusive.
+The default output directory is `SAS94-RESULTS_<tiers>`. At the end, upload the
+`.tar.gz` package and keep `reports/COLLECTION_REPORT.txt` and
+`reports/COMMANDS.txt` with the package for review.
 
-Em ambientes com várias máquinas, execute em cada servidor, usando o mesmo
-nome de ambiente. Cliente, website e autor são pedidos apenas em Metadata ou Single Machine. Selecione todos os tiers desse servidor. A opção
-Single Machine aplica-se apenas quando todo o ambiente está nessa máquina.
-Não exige Python, jq, dialog ou instalação de dependências no servidor SAS.
+The package remains confidential. It does not modify SAS, execute discovered
+programs, or include passwords, tokens, private keys, or metadata credentials.
 
 ## Fontes privadas e interpretação na aplicação
 
@@ -139,8 +136,9 @@ O driver define o destino dos resultados e chama o programa distribuído:
   Middle Tier/Web e Grid Control sem Compute não pedem nem executam Foundation.
 
 Em ambos os modos, as consultas SAS correm após a confirmação da recolha.
-As credenciais da ligação são lidas de `metaparms.sas` quando disponível no tier
-Metadata, ou pedidas no diálogo; não entram nos argumentos do comando.
+As credenciais da ligação são lidas exclusivamente de um `metaparms.sas` inequívoco
+quando disponível no tier Metadata. Se a fonte não estiver disponível, a consulta é
+registada como indisponível sem abrir um diálogo de credenciais.
 O Collector não executa diretamente os scripts encontrados durante o inventário.
 
 As saídas completas ficam guardadas tanto no sucesso como na falha: CSV, logs
@@ -223,8 +221,8 @@ Opções documentadas na [SAS Usage Note 35968](https://support.sas.com/kb/35/96
 
 ## Ler e entregar os resultados
 
-Abra `reports/RELATORIO_RECOLHA.txt` para o resumo e eventuais limitações.
-`reports/COMANDOS.txt` mostra os comandos, diretoria de execução, códigos de saída
+Abra `reports/COLLECTION_REPORT.txt` para o resumo e eventuais limitações.
+`reports/COMMANDS.txt` mostra os comandos, diretoria de execução, códigos de saída
 e caminhos de stdout/stderr. `reports/collected-files.txt` lista ficheiros e
 artefactos. Estes relatórios são índices; o conteúdo completo está nas pastas
 `ficheiros/` e `gerados/`.

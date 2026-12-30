@@ -108,16 +108,15 @@ def _login_attempt(username, password, address):
                 window_start=excluded.window_start,blocked_until=excluded.blocked_until''', (key, failures, start, blocked))
         conn.execute('DELETE FROM login_throttles WHERE window_start < ? AND blocked_until < ?',
                      (timestamp - config.AUTH_LOGIN_WINDOW_SECONDS * 2, timestamp))
-        row = conn.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
-    if row and not row['is_active']:
-        return None, None, 0
+        row = conn.execute('SELECT * FROM users WHERE username=? COLLATE NOCASE', (username,)).fetchone()
     verified = False
     try:
-        # Exercise the same password KDF for unknown users; cap malicious inputs.
-        verified = HASHER.verify(row['password_hash'] if row else _DUMMY_HASH, password if len(password) <= 1024 else '')
+        # Exercise the same password KDF for unknown and disabled users.
+        candidate_hash = row['password_hash'] if row and row['is_active'] else _DUMMY_HASH
+        verified = HASHER.verify(candidate_hash, password if len(password) <= 1024 else '')
     except (VerificationError, InvalidHashError):
         pass
-    if not row or not verified:
+    if not row or not row['is_active'] or not verified:
         return None, None, 0
     token = secrets.token_urlsafe(32)
     with db.connect() as conn:
@@ -225,13 +224,14 @@ def create_user(username, role, actor_id, password=None):
     if not _valid_password(temporary):
         raise ValueError('Password does not meet the configured length policy.')
     user_id = secrets.token_urlsafe(24)
+    hashed = HASHER.hash(temporary)
     with db.connect() as conn:
         try:
             conn.execute('BEGIN IMMEDIATE')
             if conn.execute('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', (username,)).fetchone():
                 raise ValueError('That username is already in use.')
             conn.execute('''INSERT INTO users (id,username,password_hash,must_change_password,session_epoch,role,is_active,created_at)
-                VALUES (?,?,?,?,?,?,?,?)''', (user_id, username, HASHER.hash(temporary), 1, 0, role, 1, db.now()))
+                VALUES (?,?,?,?,?,?,?,?)''', (user_id, username, hashed, 1, 0, role, 1, db.now()))
             db.audit('user.created', actor=actor_id, details={'target_username': username, 'role': role}, conn=conn)
         except Exception:
             conn.rollback()
@@ -243,12 +243,13 @@ def create_user(username, role, actor_id, password=None):
 
 def admin_reset_password(target_user_id, actor_id):
     temporary = _temporary_password()
+    hashed = HASHER.hash(temporary)
     with db.connect() as conn:
         conn.execute('BEGIN IMMEDIATE')
         row = conn.execute('SELECT username FROM users WHERE id=?', (target_user_id,)).fetchone()
         if not row:
             raise ValueError('User does not exist.')
-        conn.execute('UPDATE users SET password_hash=?,must_change_password=1,session_epoch=session_epoch+1 WHERE id=?', (HASHER.hash(temporary), target_user_id))
+        conn.execute('UPDATE users SET password_hash=?,must_change_password=1,session_epoch=session_epoch+1 WHERE id=?', (hashed, target_user_id))
         conn.execute('DELETE FROM sessions WHERE user_id=?', (target_user_id,))
         db.audit('user.password_reset', actor=actor_id, details={'target_username': row['username']}, conn=conn)
     return row['username'], temporary
@@ -290,12 +291,13 @@ def recover_password(username, password):
     """Operator-only local recovery, not an HTTP endpoint or bootstrap reset."""
     if not _valid_password(password):
         raise ValueError('Recovery password does not meet the configured length policy.')
+    hashed = HASHER.hash(password)
     with db.connect() as conn:
-        user = conn.execute('SELECT id FROM users WHERE username=?', (username,)).fetchone()
+        user = conn.execute('SELECT id FROM users WHERE username=? COLLATE NOCASE', (username,)).fetchone()
         if not user:
             raise ValueError('User does not exist.')
         conn.execute('UPDATE users SET password_hash=?,must_change_password=1,session_epoch=session_epoch+1,password_changed_at=? WHERE id=?',
-                     (HASHER.hash(password), db.now(), user['id']))
+                     (hashed, db.now(), user['id']))
         conn.execute('DELETE FROM sessions WHERE user_id=?', (user['id'],))
         conn.execute('DELETE FROM login_throttles')
         db.audit('account.recovered', actor=user['id'], conn=conn)

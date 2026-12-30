@@ -50,7 +50,7 @@ def render(path, command=None):
     run = subprocess.run([*(command or ['awk']), '-f', str(RENDERER), *map(str, files)], check=True,
           env={**os.environ, 'LC_ALL': 'C', 'S94_REPORT_DIR': str(path / 'reports'),
                'S94_COLLECTION_DIR': str(path)}, text=True, capture_output=True, timeout=60)
-    (path / 'reports/RELATORIO_RECOLHA.txt').write_text(run.stdout)
+    (path / 'reports/COLLECTION_REPORT.txt').write_text(run.stdout)
     return run.stdout
 
 
@@ -206,8 +206,8 @@ def test_domain_fact_shards_append_to_one_readable_view(tmp_path):
     report = render(path)
     view = (path / 'reports/HARDWARE.txt').read_text()
     assert 'system.memory_bytes' in view and 'system.cores' in view
-    assert view.count('OBSERVAÇÕES RECOLHIDAS') == 1
-    assert 'HARDWARE.txt: 3 observações' in report
+    assert view.count('COLLECTED OBSERVATIONS — hardware') == 1
+    assert 'HARDWARE.txt: 3 observations' in report
     reseal(path)
     shell_collection.read_shell_collection(path)
 
@@ -221,7 +221,7 @@ def test_dispersed_source_tree_stays_inside_importer_member_limit(tmp_path):
     rows = index(path)
     assert any(row['kind'] == 'partial_extract' for row in rows)
     assert any(row['kind'] == 'not_exported' for row in rows)
-    assert 'limite de tamanho/pastas atingido' in report
+    assert 'size/directory limit reached' in report
     assert len(list(path.rglob('*'))) < shell_collection.MAX_FILES
     reseal(path)
     shell_collection.read_shell_collection(path)

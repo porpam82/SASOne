@@ -25,32 +25,27 @@ CASES = [('1', 'Metadata', True, True), ('2', 'Compute', False, True),
 @pytest.mark.parametrize('tiers,suffix,identity,sas', CASES)
 def test_question_matrix_real_terminal_and_package(tmp_path, monkeypatch, tiers, suffix, identity, sas):
     copied = tmp_path / 'SAS94_Collector_v5.2.58'
-    shutil.copytree(entry.SCRIPT.parent, copied, ignore=shutil.ignore_patterns('SAS94-RESULTADOS*','__pycache__'))
+    shutil.copytree(entry.SCRIPT.parent, copied, ignore=shutil.ignore_patterns('SAS94-RESULTS*','__pycache__'))
     monkeypatch.setattr(entry, 'SCRIPT', copied / 'collect_sas94.sh')
-    output = copied / ('SAS94-RESULTADOS_' + suffix)
+    output = copied / ('SAS94-RESULTS_' + suffix)
     code, text, _, _ = entry.interactive(tmp_path, roles=tiers, output=output, output_answer='')
     assert code == 0, text
-    setup = text.split('--- A preparar a recolha ---')[0]
-    prompts = ['Servidor detetado automaticamente:', 'Tiers deste servidor (', 'Ambiente (']
-    if identity:
-        prompts += ['Cliente: ', 'Website oficial do cliente (', 'Autor do documento (']
-    prompts += ['Diretoria de resultados [', 'SASHome ', 'SASConfig/SASCFG (']
-    if sas:
-        prompts += ['Executável SAS (']
+    setup = text.split('--- Preparing collection ---')[0]
+    prompts = ['Server detected automatically:', 'Server tiers (', 'Output directory [',
+               'SASHome (', 'SASConfig level path (']
     assert [setup.index(x) for x in prompts] == sorted(setup.index(x) for x in prompts)
-    for question in ['Cliente: ', 'Website oficial do cliente (', 'Autor do documento (']:
-        assert setup.count(question) == int(identity), question
-    assert setup.count('Executável SAS (') == int(sas)
+    assert 'Customer' not in setup and 'Environment (' not in setup
+    assert 'SAS executable (' not in setup and 'Batch configuration' not in setup
     grid = bool(set(tiers.split(',')) & {'4', '5'})
-    assert setup.count('Configuração Grid/LSF (') == int(grid)
-    assert '--- Caminhos opcionais ---' not in setup
-    assert 'SAS Software Depot ' not in setup and 'Deployment Plan (pasta' not in setup
-    assert f'Diretoria de resultados [{output}]' in setup
+    assert ('PSS root directory' in setup) == grid
+    assert 'Optional paths' not in setup
+    assert 'SAS Software Depot ' not in setup and 'Deployment Plan (folder' not in setup
+    assert f'Output directory [{output}]' in setup
     directory, archives, bundle = entry.package(output)
     assert '-' + suffix + '-' in directory.name and archives[0].name.startswith(directory.name)
     envelope = json.loads((directory / 'collection.json').read_text())
-    assert envelope['report_identity_applicable'] == identity
-    assert (envelope['client'] is not None) == identity
+    assert envelope['report_identity_applicable'] is False
+    assert envelope['client'] is None
     sas_event = next(e for e in entry.events(directory) if e['probe'] == 'sas_session')
     assert sas_event['outcome'] == ('SKIPPED' if sas else 'NOT_APPLICABLE')
     events = entry.events(directory)
@@ -147,7 +142,7 @@ def test_consolidates_distinct_hosts_without_identity_overwrite_in_either_order(
 @pytest.mark.parametrize('scope,selected,client,accepted', [
     (False, ['middle-tier'], None, True), (False, ['compute', 'grid-execution', 'grid'], None, True),
     (True, ['metadata'], 'Fixture Client', True), (True, ['metadata'], None, False),
-    (False, ['metadata'], None, False), ('false', ['middle-tier'], None, False),
+    (False, ['metadata'], None, True), ('false', ['middle-tier'], None, False),
     (False, [], None, False), (False, ['unknown'], None, False),
 ])
 def test_missing_client_contract_is_explicit_and_tier_validated(tmp_path, scope, selected, client, accepted):
@@ -185,10 +180,10 @@ def test_detected_lsf_prompts_on_middle_tier_without_report_or_sas_questions(tmp
     code, text, output, _ = entry.interactive(tmp_path, roles='3',
                                              env_overrides={'LSF_ENVDIR': str(config)})
     assert code == 0, text
-    setup = text.split('--- A preparar a recolha ---')[0]
-    assert setup.count('Configuração Grid/LSF [') == 1
-    assert 'Cliente: ' not in setup and 'SAS Software Depot' not in setup
-    assert 'Executável SAS (' not in setup
+    setup = text.split('--- Preparing collection ---')[0]
+    assert setup.count('PSS root directory') == 0
+    assert 'Customer' not in setup and 'SAS Software Depot' not in setup
+    assert 'SAS executable (' not in setup
     directory, _, bundle = entry.package(output)
     assert any(e['probe'] == 'sas_session' and e['outcome'] == 'NOT_APPLICABLE' for e in entry.events(directory))
     assert validate_bundle(bundle)['passed']

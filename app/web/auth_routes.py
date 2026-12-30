@@ -11,7 +11,7 @@ from .security import form_data
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent / 'templates')
-from .i18n import translate as _translate
+from .i18n import translate as _translate, language
 templates.env.globals['t'] = lambda key: _translate(key, 'en')
 
 
@@ -39,8 +39,9 @@ async def login(request: Request):
     user, token, retry=await run_in_threadpool(auth.login,str(form.get('username','')),str(form.get('password','')),
                                               request.client.host if request.client else None)
     if not user:
+        lang = language(getattr(request.state, 'lang', 'en'))
         response=_render(request,'login.html',status=429 if retry else 401,
-                         error='Sign-in failed. Check your credentials or wait before trying again.')
+                         error=_translate('sign_in_failed', lang))
         if retry:
             response.headers['Retry-After']=str(retry)
         return response
@@ -65,8 +66,9 @@ async def password_change(request: Request):
     valid=new==str(form.get('confirm_password','')) and await run_in_threadpool(
         auth.change_password,request.state.user['id'],str(form.get('current_password','')),new)
     if not valid:
+        lang = language(getattr(request.state, 'lang', 'en'))
         return _render(request,'password.html',status=400,
-                       error='Password change failed. Check the current password and confirmation.')
+                       error=_translate('password_change_failed', lang))
     response=RedirectResponse('/login',status_code=303)
     _clear_session(response)
     return response

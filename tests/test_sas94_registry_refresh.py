@@ -241,7 +241,7 @@ def test_original_registry_outputs_are_parsed_on_application_and_keep_complete_b
     historical = [row for row in collected['facts'] if row['key'].startswith('inventory.registry_history')]
     assert historical and all(row['status'] != 'conflict' for row in historical)
     assert SECRET not in json.dumps(bundle)
-    assert SECRET not in (directory / 'reports/RELATORIO_RECOLHA.txt').read_text()
+    assert SECRET not in (directory / 'reports/COLLECTION_REPORT.txt').read_text()
     stale = directory / ('ficheiros' + str(fixture['stale']))
     original = fixture['stale'].read_bytes()
     protected = stale.read_bytes()

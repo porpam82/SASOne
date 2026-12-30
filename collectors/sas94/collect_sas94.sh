@@ -8,7 +8,7 @@ ulimit -c 0 2>/dev/null || :
 unset S94_PASSWORD S94_SECRET_FILE S94_CERT_REFERENCES S94_COMPONENT_OBSERVATIONS S94_SOURCE S94_SOURCE_SHA S94_SOURCE_KIND S94_HOST S94_COLLECTED_AT S94_PROCESS_LINKS S94_LINKS_FILE S94_CERT_INDEX S94_DISCOVERY_OUTCOMES S94_LOCAL_HOST S94_LOCAL_FQDN S94_CAPTURE_CWD S94_CAPTURE_PROBE S94_CAPTURE_STATUS S94_CAPTURE_EXIT_CODE S94_CAPTURE_OUTPUT_FILE ENV BASH_ENV CDPATH
 LC_ALL=C
 export LC_ALL
-VERSION=5.2.67
+VERSION=5.2.68
 SAS_HOME_HINT=${SAS_HOME:-}
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" 2>/dev/null && pwd -P) || exit 2
 JSON_AWK=$SCRIPT_DIR/sas94_json.awk
@@ -54,7 +54,7 @@ NL='
 '
 
 say() { printf '%s\n' "$*"; }
-fail() { printf 'Erro: %s\n' "$*" >&2; exit 2; }
+fail() { printf 'Error: %s\n' "$*" >&2; exit 2; }
 has() { command -v "$1" >/dev/null 2>&1; }
 os_accounts_valid() {
   clean_text "$1" || return 1
@@ -312,8 +312,8 @@ tier_labels() {
       grid) case ,$1, in *,grid-control,*|*,grid-execution,*) continue;; esac; tl_label='SAS Grid';;
       visual-analytics|vaar) tl_label='Visual Analytics/VAAR';;
       lasr) tl_label=LASR;;
-      auto) [ "${2:-}" != observed ] || continue; tl_label='A identificar pelos ficheiros';;
-      all) [ "${2:-}" != observed ] || continue; tl_label='Todos os componentes deste servidor';;
+      auto) [ "${2:-}" != observed ] || continue; tl_label='To be identified from files';;
+      all) [ "${2:-}" != observed ] || continue; tl_label='All components on this server';;
       *) continue;;
     esac
     case "|$tl_seen|" in *"|$tl_label|"*) continue;; esac
@@ -357,7 +357,7 @@ selection_policy() {
       [ "$policy_match" != yes ] || TIER_ID=${TIER_ID:+$TIER_ID\_}$policy_id
     done
   fi
-  if [ "$OUTPUT_ROOT_SET" = no ]; then OUTPUT_ROOT=$SCRIPT_DIR/SAS94-RESULTADOS_$TIER_ID; fi
+  if [ "$OUTPUT_ROOT_SET" = no ]; then OUTPUT_ROOT=$SCRIPT_DIR/SAS94-RESULTS_$TIER_ID; fi
 }
 grid_prompt_applicable() {
   case ,$ROLES, in *,grid-control,*|*,grid-execution,*) return 0;; esac
@@ -460,7 +460,7 @@ usage() {
   cat <<'EOF'
 SAS 9.4 — POSIX shell collector
   sh collect_sas94.sh
-Default output: SAS94-RESULTADOS_<tiers> inside the collector directory.
+Default output: SAS94-RESULTS_<tiers> inside the collector directory.
 Customer, website and author: supplied by CLI or portal, never collected interactively.
 For other tiers, --client is optional in non-interactive mode.
 To change the output directory: --output-root /absolute/path/results
@@ -490,7 +490,7 @@ Limits: --max-files --max-depth --max-file-bytes --max-total-bytes
 Legacy: --logs searches configuration files; operational logs are excluded.
         --max-log-bytes --max-log-total --log-days accepted but have no effect here.
 Metadata: automatic connection from metaparms.sas on a Metadata tier.
-If unavailable, uses a hidden interactive input. No password option exists.
+If unavailable, metadata collection is skipped and recorded as unavailable.
 EOF
 }
 while [ "$#" -gt 0 ]; do
@@ -2317,7 +2317,7 @@ Facts may span facts-0002.jsonl, etc. Source commands are provenance, never exec
 by the importer. No scripts collected from the installation are run by the parser.
 Both modes include reports/command-audit.json: sanitized command/cwd, exit status,
 wall-clock duration and stream byte counts. The audit contains no stream content.
-See reports/RELATORIO_RECOLHA.txt for copies, omissions, failures and generated files.
+See reports/COLLECTION_REPORT.txt for copies, omissions, failures and generated files.
 EOF
   cat > "$OUT/reports/startup-services.txt" <<'EOF'
 Section 4.1.10 service scope: sas.servers membership and Deployment Agent.
@@ -2347,10 +2347,10 @@ EOF
     [ ! -f "$human_projection" ] || set -- "$@" "$human_projection"
   done
   mkdir -p -m 700 "$OUT/ficheiros" || fail 'Unable to create the collected-files directory.'
-  if ! S94_REPORT_DIR="$OUT/reports" S94_COLLECTION_DIR="$OUT" awk -f "$HUMAN_AWK" "$@" > "$OUT/reports/RELATORIO_RECOLHA.txt"; then
+  if ! S94_REPORT_DIR="$OUT/reports" S94_COLLECTION_DIR="$OUT" awk -f "$HUMAN_AWK" "$@" > "$OUT/reports/COLLECTION_REPORT.txt"; then
     fail 'Unable to create the readable report. Results remain in the directory.'
   fi
-  printf '%s\n' 'Open RELATORIO_RECOLHA.txt in this directory. It contains results, failures, and the collected-files index.' > "$OUT/reports/collection-report.txt"
+  printf '%s\n' 'Open COLLECTION_REPORT.txt in this directory. It contains results, failures, and the collected-files index.' > "$OUT/reports/collection-report.txt"
   # Source-shaped paths are validated by the renderer before creation.
   (cd "$OUT" && { printf 'collection.json\n'; find collection evidence validation reports ficheiros -type f -print; if [ -d gerados ]; then find gerados -type f -print; fi; }) | sort > "$S94_PRIVATE/payloads"
   : > "$OUT/manifest/files.jsonl"
@@ -2536,10 +2536,10 @@ if [ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ]; then
   say ''
   say "Package to upload: $ARCHIVE"
   say "Results directory: $OUT"
-  say "Detailed log:      $OUT/reports/RELATORIO_RECOLHA.txt"
+  say "Detailed log:      $OUT/reports/COLLECTION_REPORT.txt"
 else
   say 'Collection package could not be created.' >&2
   say "Results directory: $OUT" >&2
-  say "Detailed log:      $OUT/reports/RELATORIO_RECOLHA.txt" >&2
+  say "Detailed log:      $OUT/reports/COLLECTION_REPORT.txt" >&2
 fi
 exit 0

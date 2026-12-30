@@ -103,7 +103,10 @@ def render(request, name, **values):
 async def http_error(request, exc):
     if request.url.path.endswith('/status') or request.url.path == '/health' or 'application/json' in request.headers.get('accept',''):
         return JSONResponse({'detail': exc.detail}, status_code=exc.status_code)
-    response = render(request, 'error.html', message=exc.detail, status=exc.status_code)
+    message = exc.detail
+    if exc.status_code == 403 and message == 'The request origin is not valid.':
+        message = 'A origem do pedido não é válida.'
+    response = render(request, 'error.html', message=message, status=exc.status_code)
     response.status_code = exc.status_code
     return response
 
@@ -419,7 +422,16 @@ def settings(request: Request):
     users = auth.list_users() if auth.is_admin(request.state.user) else []
     active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
     with db.connect() as conn:
-        events = [dict(row) for row in conn.execute('SELECT created_at,event,installation_id FROM audit_events WHERE actor=? ORDER BY id DESC LIMIT 25', (request.state.user['id'],))]
+        if auth.is_admin(request.state.user):
+            query = '''SELECT a.created_at,a.event,a.installation_id,u.username AS actor_username
+                       FROM audit_events a LEFT JOIN users u ON u.id=a.actor
+                       ORDER BY a.id DESC LIMIT 30'''
+            events = [dict(row) for row in conn.execute(query)]
+        else:
+            query = '''SELECT a.created_at,a.event,a.installation_id,u.username AS actor_username
+                       FROM audit_events a LEFT JOIN users u ON u.id=a.actor
+                       WHERE a.actor=? ORDER BY a.id DESC LIMIT 30'''
+            events = [dict(row) for row in conn.execute(query, (request.state.user['id'],))]
     return render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count)
 
 
@@ -427,7 +439,16 @@ def _settings_response(request, *, notice=None, error=None, status=200):
     users = auth.list_users() if auth.is_admin(request.state.user) else []
     active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
     with db.connect() as conn:
-        events = [dict(row) for row in conn.execute('SELECT created_at,event,installation_id FROM audit_events WHERE actor=? ORDER BY id DESC LIMIT 25', (request.state.user['id'],))]
+        if auth.is_admin(request.state.user):
+            query = '''SELECT a.created_at,a.event,a.installation_id,u.username AS actor_username
+                       FROM audit_events a LEFT JOIN users u ON u.id=a.actor
+                       ORDER BY a.id DESC LIMIT 30'''
+            events = [dict(row) for row in conn.execute(query)]
+        else:
+            query = '''SELECT a.created_at,a.event,a.installation_id,u.username AS actor_username
+                       FROM audit_events a LEFT JOIN users u ON u.id=a.actor
+                       WHERE a.actor=? ORDER BY a.id DESC LIMIT 30'''
+            events = [dict(row) for row in conn.execute(query, (request.state.user['id'],))]
     error_keys = {
         'Username must be 1–80 printable characters without whitespace.': 'username_validation',
         'Invalid user role.': 'invalid_user_role', 'That username is already in use.': 'username_in_use',
@@ -585,7 +606,12 @@ async def _upload(request):
         db.update_revision(ident, 0, owner_id=request.state.user['id'], answers=answers, attachments=attachments,
                            collections=collections, state='queued', stage='queued', **catalogue_values)
     except Exception:
-        db.update(ident, state='error', error='The upload did not complete. Correct the sources and try again.')
+        current = db.get(ident, include_extracted=False)
+        if current and current.get('state') != 'queued' and not current.get('versions'):
+            db.update(ident, state='error', lifecycle='deleted', error='The upload did not complete. Correct the sources and try again.')
+            shutil.rmtree(config.DATA_DIR / ident, ignore_errors=True)
+        else:
+            db.update(ident, state='error', error='The upload did not complete. Correct the sources and try again.')
         raise
     db.audit('installation.created',actor=request.state.user['id'],installation_id=ident,
              details={'platform':platform,'source_count':len(collections)})
@@ -683,6 +709,26 @@ def _detail(request, job, *, submitted=None, conflict=False, validation_error=No
     return response
 
 
+@router.post('/installations/{ident}/delete')
+async def delete_installation(request: Request, ident: str):
+    async with request.app.state.write_lock:
+        job = own_job(request, ident, include_extracted=False)
+        await form_data(request)
+        if job.get('state') in BUSY:
+            raise HTTPException(409, 'This installation is still being processed.')
+        with db.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            current = conn.execute("SELECT state,lifecycle FROM installations WHERE id=? AND owner_id=? AND lifecycle='active'", (ident, request.state.user['id'])).fetchone()
+            if not current:
+                raise HTTPException(404, 'This installation is not available for your account.')
+            if current['state'] in BUSY:
+                raise HTTPException(409, 'This installation is still being processed.')
+            conn.execute("UPDATE installations SET lifecycle='deleted',updated_at=? WHERE id=?", (db.now(), ident))
+            db.audit('installation.deleted', actor=request.state.user['id'], installation_id=ident, conn=conn)
+        shutil.rmtree(config.DATA_DIR / ident, ignore_errors=True)
+    return RedirectResponse('/installations', status_code=303)
+
+
 @router.get('/installations/{ident}', response_class=HTMLResponse)
 def detail(request: Request, ident: str):
     return _detail(request, own_job(request, ident))
@@ -692,7 +738,7 @@ def detail(request: Request, ident: str):
 def status(request: Request, ident: str):
     job = own_job(request, ident, include_extracted=False)
     return {**{key: job.get(key) for key in ('state','generation','error','stage','heartbeat','revision')},
-            **_processing_progress(job)}
+            **_processing_progress(job, getattr(request.state, 'lang', 'en'))}
 
 
 async def _edit(request, ident, generate):
@@ -876,7 +922,7 @@ def answers_json(request: Request, ident: str):
         'installation_id':ident,'revision':job['revision'],
         'context': context,
         'answers':job['answers']},
-        headers={'Content-Disposition':'attachment; filename="respostas.json"'})
+        headers={'Content-Disposition':'attachment; filename="answers.json"'})
 
 
 @router.get('/installations/{ident}/complement.xlsx')
@@ -1055,7 +1101,7 @@ def download_provenance(request: Request, ident: str, version: int):
     headers = {'X-Artifact-Policy':'restricted-evidence-not-a-sanitized-delivery'}
     if path.suffix == '.gz':
         headers['Content-Encoding'] = 'gzip'
-    return FileResponse(path, filename=f'proveniencia-v{version}.json', media_type='application/json', headers=headers)
+    return FileResponse(path, filename=f'provenance-v{version}.json', media_type='application/json', headers=headers)
 
 
 @router.get('/installations/{ident}/collections/{collection_id}')

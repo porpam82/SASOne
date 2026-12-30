@@ -65,6 +65,8 @@ async def browser_context(request,call_next):
         response.set_cookie(auth.LOGIN_CSRF_COOKIE,login_token,max_age=3600,httponly=True,secure=config.COOKIE_SECURE,samesite='lax')
     response.headers['Cache-Control']='no-store'
     response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['X-Frame-Options']='DENY'
+    response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
     # A no-referrer policy makes Chromium send Origin: null on native form
     # navigations. Preserve the origin for same-site forms; omit it externally.
     response.headers['Referrer-Policy']='same-origin'
@@ -78,7 +80,7 @@ async def form_data(request):
     form=await request.form(max_files=config.MAX_UPLOAD_FILES,max_fields=config.MAX_FORM_FIELDS,max_part_size=64*1024)
     origin=request.headers.get('origin')
     if origin and (urlsplit(origin).netloc != request.url.netloc or urlsplit(origin).scheme != request.url.scheme):
-        raise HTTPException(403,'The request origin is not valid.')
+        raise HTTPException(403, 'A origem do pedido não é válida.' if getattr(request.state, 'lang', 'en') == 'pt' else 'The request origin is not valid.')
     if not hmac.compare_digest(str(form.get('csrf','')).encode(),request.state.csrf.encode()):
         raise HTTPException(403,'The session changed. Refresh the page and try again.')
     return form

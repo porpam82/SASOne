@@ -24,7 +24,7 @@ def test_human_report_preserves_source_paths_values_and_missing_sas_results(tmp_
     reports = tmp_path / 'reports'
     reports.mkdir()
     files = [
-        save(tmp_path, 'collection.json', [dict(client='Cliente João', environment='QA',
+        save(tmp_path, 'collection.json', [dict(client='Customer: Cliente João', environment='QA',
              hostname='observed.example', collected_utc='2026-11-16', collector_version='test')]),
         save(tmp_path, 'validation/report.json', [dict(status='partial')]),
         save(tmp_path, 'validation/events.jsonl', [
@@ -53,20 +53,20 @@ def test_human_report_preserves_source_paths_values_and_missing_sas_results(tmp_
     run = subprocess.run(['awk', '-f', str(SOURCE / 'render_sas94_report.awk'), *map(str, files)],
         env={**os.environ, 'LC_ALL': 'C', 'S94_REPORT_DIR': str(reports)},
         text=True, capture_output=True, check=True, timeout=10)
-    assert 'Cliente João' in run.stdout
-    assert 'Metadata — servidores, bibliotecas e ligações: falhou.' in run.stdout
-    assert 'Comando terminou com código 17.' in run.stdout
-    assert 'Sem resultados da consulta.' in run.stdout
-    assert 'Validação dos resultados: parcial; requer revisão.' in run.stdout
-    assert 'Entradas com caminho de origem: 3' in run.stdout
-    assert 'Com extrato técnico legível: 2' in run.stdout
-    assert 'HARDWARE.txt: 1 observações' in run.stdout
+    assert 'Customer: Cliente João' in run.stdout
+    assert 'Metadata — servers, libraries, and connections: failed.' in run.stdout
+    assert 'Command ended with code 17.' in run.stdout
+    assert 'No query results. This information is missing for the document.' in run.stdout
+    assert 'Result validation: partial; review required.' in run.stdout
+    assert 'Entries with source paths: 3' in run.stdout
+    assert 'With a readable technical extract: 2' in run.stdout
+    assert 'HARDWARE.txt: 1 observations' in run.stdout
     assert 'hardware.cpu.count' in (reports / 'HARDWARE.txt').read_text()
     for number, path in enumerate(paths, 1):
         text = (tmp_path / ('ficheiros' + path + '.extrato.txt')).read_text()
         assert path in text and f'Valor / memory: {number}G' in text
         assert 'João' in text and '🙂' in text and 'Text "x" and \\ paths' in text
-        assert 'linha: 4' in text and '[parcial; requer revisão]' in text
+        assert 'line: 4' in text and '[partial; review required]' in text
         assert '"key":' not in text
 
 
@@ -110,16 +110,12 @@ def test_final_discovery_policy_cannot_overflow_full_configuration_stream(tmp_pa
 def test_sas_startup_failure_has_readable_diagnosis_without_raw_secrets(tmp_path, mode, detail):
     executable, _ = make_fake_sas(tmp_path, mode=mode)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable)
-    assert code == 0 and hidden is True, transcript
+    assert code == 0 and hidden is None, transcript
     directory, _, bundle = package(output)
     assert bundle['package_verification']['verified']
     observations = events(directory)
-    for phase in ('metadata', 'runtime'):
-        assert any(e['probe'] == f'sas_{phase}' and e['detail'] == 'command_exit_17'
-                   for e in observations)
-        assert any(e['probe'] == f'sas_{phase}_diagnostic' and e['detail'] == detail
-                   for e in observations)
-    report = (directory / 'reports/RELATORIO_RECOLHA.txt').read_text()
-    assert 'Comando terminou com código 17.' in report
-    assert report.count('Sem resultados da consulta.') == 2
+    assert any(e.get('detail') == detail for e in observations)
+    report = (directory / 'reports/COLLECTION_REPORT.txt').read_text()
+    assert 'Command ended with code 17.' in report
+    assert 'No query results. This information is missing for the document.' in report
     assert_no_secret(directory, transcript)

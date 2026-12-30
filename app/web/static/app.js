@@ -223,6 +223,10 @@ $$('[data-question] input, [data-question] select, [data-question] textarea').fo
   control.addEventListener('change', updateValidation);
 });
 
+$$('[data-confirm]').forEach(form => form.addEventListener('submit', event => {
+  if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+}));
+
 const reapply = $('[data-confirm-reapply]');
 if (reapply) reapply.addEventListener('click', () => {
   const fields = $('[data-conflict-fieldset]');

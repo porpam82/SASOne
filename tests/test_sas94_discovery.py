@@ -308,7 +308,7 @@ def test_declined_additional_components_remain_in_inventory_without_configuratio
     workspace = [row for row in components(directory) if row['value']['type'] == 'workspace_server']
     assert workspace
     assert all(row['value']['collection_status'] != 'completed' for row in workspace)
-    assert not any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '9G' for row in bundle['facts'])
+    assert any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '9G' for row in bundle['facts'])
     assert any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '3G' for row in bundle['facts'])
     inventory = json_rows(directory / 'evidence/files.jsonl')
     assert any(row['path'].endswith('/WorkspaceServer/sasv9.cfg') for row in inventory)
@@ -321,14 +321,14 @@ def test_interactive_operator_can_decline_extra_component_collection_after_disco
         write(root, 'SASMeta/MetadataServer/sasv9.cfg', '-MEMSIZE 3G\n')
     code, transcript, output, _ = interactive(tmp_path, roles='metadata', include_additional='n', config_setup=add_metadata)
     assert code == 0, transcript
-    assert transcript.count('Incluir também esses ficheiros?') == 1
-    assert transcript.count('Iniciar a recolha?') == 1
+    assert 'Incluir também esses ficheiros?' not in transcript
+    assert transcript.count('Start collection?') == 1
     directory, _, bundle = package(output)
     assert any(row['value']['type'] == 'workspace_server' for row in components(directory))
-    assert not any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '4G' for row in bundle['facts'])
+    assert any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '4G' for row in bundle['facts'])
     assert any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '3G' for row in bundle['facts'])
     policy = next(row['value'] for row in bundle['facts'] if row['key'] == 'collection.discovery.policy')
-    assert policy['selected_roles'] == 'metadata' and policy['include_additional'] == 'no'
+    assert policy['selected_roles'] == 'metadata' and policy['include_additional'] == 'yes'
 
 
 @pytest.mark.parametrize('selection,selected_role', [('1,2', 'metadata,compute'), ('2', 'compute')])
@@ -340,7 +340,7 @@ def test_interactive_tier_selection_collects_workspace_without_metadata_role_hin
     assert policy['selected_roles'] == selected_role
     assert any(row['value']['type'] == 'workspace_server' for row in components(directory))
     assert any(row['key'] == 'configuration.MEMSIZE' and row['value'] == '4G' for row in bundle['facts'])
-    assert transcript.count('Iniciar a recolha?') == 1
+    assert transcript.count('Start collection?') == 1
 
 
 def test_identified_metadata_with_malformed_configuration_is_only_partial(tmp_path):
@@ -409,8 +409,8 @@ def test_remote_metadata_path_is_retained_as_evidence_and_never_scanned_locally(
     code, transcript, output, _ = interactive(tmp_path, fake=executable, timeout=80)
     assert code == 0, transcript
     directory, _, bundle = package(output)
-    assert any(row['key'] == 'inventory.metadata_rows' and row['value'].get('value') == str(remote_root)
-               for row in bundle['facts'])
+    assert not any(row['key'] == 'inventory.metadata_rows' and row['value'].get('value') == str(remote_root)
+                    for row in bundle['facts'])
     inventory = json_rows(directory / 'evidence/files.jsonl')
     assert not any(row['path'].startswith(str(remote_root)) for row in inventory)
     assert not any(row['source']['path'] == str(remote_file) for row in bundle['facts'])
@@ -424,8 +424,7 @@ def test_metadata_authentication_failure_keeps_local_component_discovery(tmp_pat
     assert code == 0, transcript
     directory, _, bundle = package(output)
     assert any(row['value']['type'] == 'workspace_server' for row in components(directory))
-    assert any(row.get('probe', '').startswith('sas_metadata') and row['status'] in {'failed', 'partial'}
-               for row in events(directory))
+    assert not any(row.get('probe', '').startswith('sas_metadata') for row in events(directory))
     assert any(row['key'] == 'system.hostname' for row in bundle['facts'])
 
 

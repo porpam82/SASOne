@@ -14,8 +14,8 @@ from tests.test_sas94_source_tree import reseal
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDERER = ROOT / 'collectors/sas94/render_sas94_report.awk'
-CURRENT = 'reports/DEPLOYMENT_REGISTRY_GERADO.txt'
-HISTORY = 'reports/DEPLOYMENT_REGISTRY_HISTORICO.txt'
+CURRENT = 'reports/DEPLOYMENT_REGISTRY_GENERATED.txt'
+HISTORY = 'reports/DEPLOYMENT_REGISTRY_HISTORICAL.txt'
 
 
 def invocation(home, scope):
@@ -63,7 +63,7 @@ def render(path, command=None):
         check=True, capture_output=True, text=True, timeout=10,
         env={**os.environ, 'LC_ALL': 'C', 'S94_COLLECTION_DIR': str(path),
              'S94_REPORT_DIR': str(path / 'reports')})
-    (path / 'reports/RELATORIO_RECOLHA.txt').write_text(result.stdout)
+    (path / 'reports/COLLECTION_REPORT.txt').write_text(result.stdout)
     return result.stdout
 
 
@@ -90,13 +90,13 @@ def test_registry_extracts_preserve_commands_and_separate_current_and_history(tm
     assert 'HISTORICAL-PRODUCT' not in current_text and 'HISTORICAL-HOTFIX' not in current_text
     assert 'HISTORICAL-PRODUCT' in history_text and 'HISTORICAL-HOTFIX' in history_text
     assert 'CURRENT-PRODUCT' not in history_text and 'CURRENT-HOTFIX' not in history_text
-    assert 'não representa apenas os produtos atuais' in history_text
-    assert 'Não é uma cópia de DeploymentRegistry.txt existente na instalação.' in current_text
-    assert 'Comando: ' in current_text and '-out /private/generated-current' in current_text
+    assert 'does not represent current products only' in history_text
+    assert 'This is not a copy of an existing DeploymentRegistry.txt from the installation.' in current_text
+    assert 'Command: ' in current_text and '-out /private/generated-current' in current_text
     assert '-all -out /private/generated-all' in history_text
     assert 'collection.file_parse' in current_text and 'collection.file_parse' in history_text
     assert 'SASHome: ' + home in text
-    assert 'Atual: recolhido | Histórico (-all): recolhido' in text
+    assert 'Current: collected | History (-all): collected' in text
     assert CURRENT in text and HISTORY in text
     assert not (path / 'ficheiros').exists()
     reseal(path)
@@ -112,10 +112,10 @@ def test_old_registry_files_and_other_commands_are_not_labelled_generated(tmp_pa
     path = package(tmp_path, [old, unrelated])
     text = render(path)
     assert not (path / CURRENT).exists() and not (path / HISTORY).exists()
-    general = (path / 'reports/PRODUTOS_E_CAMINHOS_SAS.txt').read_text()
+    general = (path / 'reports/SAS_PRODUCTS_AND_PATHS.txt').read_text()
     assert 'OLD-EXISTING' in general and 'RUNTIME-PRODUCT' in general
-    assert 'Origem: /sas/deploymntreg/DeploymentRegistry.txt' in general
-    assert 'Comando: sas -sysin runtime.sas' in general
+    assert 'Source: /sas/deploymntreg/DeploymentRegistry.txt' in general
+    assert 'Command: sas -sysin runtime.sas' in general
     assert 'DEPLOYMENT REGISTRY\n' not in text
 
 
@@ -123,8 +123,8 @@ def test_failures_and_multiple_sashomes_keep_separate_generation_statuses(tmp_pa
     path = package(tmp_path, [generation('/opt/first', 'current'), generation('/opt/first', 'all', 'failed'),
                              generation('/opt/second', 'current', 'not_available')])
     text = render(path)
-    assert 'SASHome: /opt/first\n  Atual: recolhido | Histórico (-all): falhou' in text
-    assert 'SASHome: /opt/second\n  Atual: não disponível | Histórico (-all): não executado' in text
+    assert 'SASHome: /opt/first\n  Current: collected | History (-all): failed' in text
+    assert 'SASHome: /opt/second\n  Current: not available | History (-all): not run' in text
     assert 'utility_failed_or_unavailable' in (path / HISTORY).read_text()
     assert 'sas.products' not in (path / CURRENT).read_text()
     assert 'sas.registry_history.products' not in (path / HISTORY).read_text()
@@ -141,7 +141,7 @@ def test_generated_views_are_idempotent_and_accept_fact_shards(tmp_path):
     before = {name: (path / name).read_bytes() for name in [CURRENT, HISTORY]}
     assert render(path) == first
     assert before == {name: (path / name).read_bytes() for name in [CURRENT, HISTORY]}
-    assert (path / CURRENT).read_text().count('DEPLOYMENT REGISTRY — EXTRATO GERADO') == 1
+    assert (path / CURRENT).read_text().count('DEPLOYMENT REGISTRY — GENERATED EXTRACT') == 1
     reseal(path)
     read_shell_collection(path)
 
@@ -154,10 +154,10 @@ def test_legacy_command_strings_remain_visible_and_missing_origin_is_not_invente
     path = package(tmp_path, [generated, missing])
     text = render(path)
     assert command in (path / CURRENT).read_text()
-    general = (path / 'reports/PRODUTOS_E_CAMINHOS_SAS.txt').read_text()
-    assert 'Origem não registada.\nResultado: only-a-locator' in general
-    assert 'Comando: 2026-11-16' not in general
-    assert 'Registo de geração indisponível' in text
+    general = (path / 'reports/SAS_PRODUCTS_AND_PATHS.txt').read_text()
+    assert 'Source not recorded.\nResult: only-a-locator' in general
+    assert 'Command: 2026-11-16' not in general
+    assert 'Generation registry unavailable' in text
 
 
 def test_duplicated_generation_status_conflict_is_not_reported_as_success(tmp_path):
@@ -166,5 +166,5 @@ def test_duplicated_generation_status_conflict_is_not_reported_as_success(tmp_pa
     conflicting['value']['status'] = 'failed'
     path = package(tmp_path, [first, conflicting])
     text = render(path)
-    assert 'Atual: estados divergentes; rever extrato' in text
+    assert 'Current: divergent states; review extract' in text
     assert text.count('- SASHome: /sas') == 1

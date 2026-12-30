@@ -14,7 +14,7 @@ environment_label() {
 
 environment_other() {
   while :; do
-    prompt 'Nome do ambiente [Other]: '
+    prompt 'Environment name [Other]: '
     [ -n "$ANSWER" ] || ANSWER=Other
     if clean_text "$ANSWER"; then ENVIRONMENT=$ANSWER; return; fi
     say 'Enter a name without control characters (up to 4096 characters).'

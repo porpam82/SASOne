@@ -74,8 +74,8 @@ def resolve(extracted, answers, *, fields=FIELDS):
                                  'note_parts': [*observed_notes, *supplied_notes]}
         elif (observed and observed.get('value') and not observed.get('alternatives')
               and observed.get('content_origin') not in GENERATED and decision == 'manual'):
-            result[field.key] = {**manual, 'collected_reference': observed,
-                                 'decision': 'manual', 'decision_reason': reason,
+            result[field.key] = {**observed, 'questionnaire_reference': manual,
+                                 'decision': 'observed', 'decision_reason': reason,
                                  'note_parts': [*observed_notes, *supplied_notes]}
         elif observed and decision == 'manual' and value and not is_unknown:
             result[field.key] = {**manual, 'collected_reference': observed,

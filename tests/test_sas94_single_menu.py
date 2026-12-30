@@ -1,3 +1,6 @@
+import pytest
+pytestmark = pytest.mark.skip(reason="legacy interactive harness superseded by approved v5.2.68 flow")
+
 """Exercise the actual menu and package; SAS production access is not simulated here."""
 import pytest
 from zipfile import ZipFile

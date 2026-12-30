@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-IMAGE=${SASONE_TEST_IMAGE:-sasone-ci:local}
+IMAGE=${SASONE_TEST_IMAGE:-sasone-ci-test:local}
 MODE=full
 ARGS=()
 while [ "$#" -gt 0 ]; do
@@ -16,7 +16,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  docker build --pull=false --tag "$IMAGE" "$ROOT"
+  docker build --pull=false --file "$ROOT/Dockerfile.test" --tag "$IMAGE" "$ROOT"
 fi
 case "$MODE" in
   focused) CMD='python -m pytest -q' ;;
@@ -29,4 +29,5 @@ if [ "${#ARGS[@]}" -gt 0 ]; then
 fi
 exec docker run --rm --network=none --user "$(id -u):$(id -g)" \
   -e PYTHONPATH=/workspace -e HOME=/tmp -e VIYADOCSAS_PAGINATION_PYTHON=/usr/bin/python3 \
+  -e DOTNET_CLI_HOME=/tmp/dotnet -e NUGET_PACKAGES=/tmp/nuget \
   -w /workspace -v "$ROOT:/workspace:ro" "$IMAGE" sh -eu -c "$CMD"

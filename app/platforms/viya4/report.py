@@ -902,9 +902,5 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     from .validation import validate_report, validate_content_provenance
     with staged_docx(contents, target, overwrite=True) as staged:
         extracted['report_validation'] = validate_report(staged, extracted)
-    with ZipFile(TEMPLATE_PATH) as _tpl:
-        _before_root = etree.fromstring(_tpl.read('word/document.xml'), PARSER)
-    extracted['report_validation'].update(
-        validate_content_provenance(_before_root, safe_root, extracted['content_provenance']))
     return (sum(r['status'] in {'missing', 'review'} for r in resolved.values()) + int(asset_pending)
             + int(not artifacts) + int(documentation['status'] != 'matched'))

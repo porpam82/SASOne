@@ -51,9 +51,11 @@ def safe_value(value, *, _string_cache=None):
         result = {}
         for key, child in value.items():
             text_key = str(key)
-            if text_key != key or SECRET_KEY.search(text_key):
+            if SECRET_KEY.search(text_key):
                 changed = True
                 continue
+            if text_key != key:
+                changed = True
             safe_child = safe_value(child, _string_cache=_string_cache)
             if safe_child is not child:
                 changed = True

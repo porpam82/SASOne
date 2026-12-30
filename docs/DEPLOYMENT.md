@@ -20,7 +20,7 @@ still use the Python command in the README, which binds to loopback.
 
 ## Coolify and Cloudflare
 
-1. In Coolify, connect `porpam82/ViyaDocSAS`, branch `main`, and select the Docker
+1. In Coolify, connect `porpam82/SASOne`, branch `main`, and select the Docker
    Compose build pack using `/compose.yaml`. The build context is the repository
    root. This deployment does not use `npx wrangler deploy` or Cloudflare Workers
    Builds. Disable the previous Workers Builds integration for this repository

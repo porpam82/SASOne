@@ -15,8 +15,8 @@ Release branch `release/sas94-5.2.65` and fast-forwarded main deployed
 `4543f592e06791a9817dfdebf7f29693a60ebc45`. The subsequent release record
 changes documentation only. See [production status](docs/release/RELEASE_STATUS.md).
 
-* [Release CI](https://github.com/porpam82/ViyaDocSAS/actions/runs/49908520606)
-  and [main CI](https://github.com/porpam82/ViyaDocSAS/actions/runs/49920187808)
+* [Release CI](https://github.com/porpam82/SASOne/actions/runs/49908520606)
+  and [main CI](https://github.com/porpam82/SASOne/actions/runs/49920187808)
   passed. Each ran 4,918 passing cases with 9 skipped and 3 deselected.
   All 63 specification requirements passed, including all 50 mandatory Word
   integrity selectors without skips. Microsoft Open XML checked 12 synthetic
@@ -853,8 +853,8 @@ Nothing staged, committed, pushed or deployed.
 
 ## Release and working tree
 
-- Before this release, production ran `7b61707` on `main` (processing progress). Coolify webhook deployment `tr0sfr8c0hgdivrp6gcc4cus` finished. Health returned HTTP 200 with `{"status":"ok"}`. CI **failed** with 2 failures and 4,602 passes. The Open XML SDK step was skipped. [Run 49037024466](https://github.com/porpam82/ViyaDocSAS/actions/runs/49037024466)
-- Successful baseline on `2bfda4a` in 32m 44s. Pytest had **4,600 passed, 9 skipped, 3 deselected**. Microsoft Open XML SDK passed **20/20** checks on untouched SAS 9.4 and Viya DOCX outputs. Node.js deprecation maintenance is deferred. [Run 49033657742](https://github.com/porpam82/ViyaDocSAS/actions/runs/49033657742)
+- Before this release, production ran `7b61707` on `main` (processing progress). Coolify webhook deployment `tr0sfr8c0hgdivrp6gcc4cus` finished. Health returned HTTP 200 with `{"status":"ok"}`. CI **failed** with 2 failures and 4,602 passes. The Open XML SDK step was skipped. [Run 49037024466](https://github.com/porpam82/SASOne/actions/runs/49037024466)
+- Successful baseline on `2bfda4a` in 32m 44s. Pytest had **4,600 passed, 9 skipped, 3 deselected**. Microsoft Open XML SDK passed **20/20** checks on untouched SAS 9.4 and Viya DOCX outputs. Node.js deprecation maintenance is deferred. [Run 49033657742](https://github.com/porpam82/SASOne/actions/runs/49033657742)
 - Release commits on `main` cover logo fallback (`11e38a9`), alias lookup performance (`a0139a8`), architecture and Grid roles (`c9b4dd7`), hostname identity (`61f8b42`) and focused CI fixes (`f30ceee`).
 - Private inputs are the three original archives under `<private-collection-root>/` (owner-supplied directory, name redacted) and the untracked `<local-collector-output>/`. Keep both read-only, local and out of staging. Never put customer content, extracted values, configuration or reports in Git, tests or this handover.
 
@@ -937,4 +937,4 @@ Owner authorised evidence-backed corrections on 12 December. Preserve `docs/sas9
 ## Working boundaries
 
 - Single agent, scoped changes and focused tests only. Reuse existing evidence. Keep SAS read-only and runtime AI-independent. Preserve CLI/web, templates, SAS 9.4 Single Machine, Multi-Tier, Grid and Viya 4. Collector execution, redesign, service controls, broad audits and report regeneration require authorisation.
-- Explicit approval is required for commit, push or deployment. Preserve authentication, Cloudflare routing, SQLite, external `/data`, installations, collections and immutable versions. Coolify app `viyadocsas`, UUID `7leouze9pnqm7txkcdxs9qkb`, service `viya-reports`. Use the existing webhook and verify deployed SHA, health and CI separately. Rollback tag `backup-before-uat-20261212`. [Health](https://viyadocsas.porpamtech.com/health)
+- Explicit approval is required for commit, push or deployment. Preserve authentication, Cloudflare routing, SQLite, external `/data`, installations, collections and immutable versions. Coolify app `viyadocsas`, UUID `7leouze9pnqm7txkcdxs9qkb`, service `viya-reports`. Use the existing webhook and verify deployed SHA, health and CI separately. Rollback tag `backup-before-uat-20261212`. [Health](https://sasone.porpamtech.com/health)

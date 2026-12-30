@@ -16,7 +16,7 @@ deployed from `main`, backed by the isolated `sasone-prod-data` volume and its
 R2 backup policy. Staging and QA will use `https://sasone-staging.porpamtech.com`
 from the `staging` branch and the separate `sasone-staging-data` volume, with
 Cloudflare Access enabled when the owner requires an additional gate. The GitHub
-repository rename from `porpam82/ViyaDocSAS` to `porpam82/SASOne` remains an
+repository rename from `porpam82/SASOne` to `porpam82/SASOne` remains an
 interactive owner-approved cutover. Until then, the existing repository name and
 Coolify branch configuration remain unchanged.
 

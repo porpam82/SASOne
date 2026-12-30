@@ -738,11 +738,6 @@ def _detail_notices(job, lang):
                     result.add(normalized)
                     result.add(normalized.split('.', 1)[0])
             return result
-        observed = {}
-        for item in extracted.get('hosts', []):
-            display = str(item.get('fqdn') or item.get('hostname') or '').strip().rstrip('.')
-            for alias in aliases(item.get('hostname'), item.get('fqdn')):
-                observed[alias] = display
         uploaded = set()
         for package in extracted.get('collection_packages') or []:
             uploaded.update(aliases(package.get('hostname'), package.get('fqdn'), package.get('collection_host')))
@@ -751,8 +746,13 @@ def _detail_notices(job, lang):
         # Older archives can lack package/source host metadata. There is no
         # defensible missing-server claim in that case.
         if uploaded:
-            missing = {display for alias, display in observed.items() if alias not in uploaded}
-            result['missing_hosts'] = sorted(missing)
+            missing = []
+            for item in extracted.get('hosts', []):
+                host_aliases = aliases(item.get('hostname'), item.get('fqdn'))
+                display = str(item.get('fqdn') or item.get('hostname') or '').strip().rstrip('.')
+                if display and host_aliases and not (host_aliases & uploaded):
+                    missing.append(display)
+            result['missing_hosts'] = sorted(set(missing))
     return result
 
 

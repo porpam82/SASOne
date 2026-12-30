@@ -33,6 +33,20 @@ def test_missing_hosts_matches_short_name_to_fqdn(monkeypatch):
     assert _detail_notices(job, 'en')['missing_hosts'] == []
 
 
+def test_missing_hosts_matches_uploaded_short_hostname(monkeypatch):
+    monkeypatch.setattr('app.collector_download.package', lambda: ('SAS94_Collector_v5.2.68.tar.gz', b'', ''))
+    job = {'platform': 'sas94', 'state': 'ready', 'versions': [{'number': 1}], 'extracted': {
+        'hosts': [{'hostname': 'sasserver01', 'fqdn': 'sasserver01.engage.sas.com'}],
+        'collection_packages': [{'hostname': 'sasserver01'}],
+    }}
+    assert _detail_notices(job, 'en')['missing_hosts'] == []
+
+
+def test_safe_value_preserves_non_string_keys_as_strings():
+    from app.platforms.sas94.parsers import safe_value
+    assert safe_value({1: 'ok', 'password': 'secret'}) == {'1': 'ok'}
+
+
 def test_legacy_bundle_without_collection_host_metadata_has_no_missing_claim(monkeypatch):
     monkeypatch.setattr('app.collector_download.package', lambda: ('SAS94_Collector_v5.2.68.tar.gz', b'', ''))
     job = {'platform': 'sas94', 'state': 'ready', 'versions': [{'number': 1}], 'extracted': {

@@ -75,7 +75,7 @@ def _throttle_keys(username, address):
     return [_hash('account:' + username.casefold()), _hash('address:' + (address or 'unknown'))]
 
 
-def login(username, password, address):
+def login(username, password, address, country_code='UNKNOWN'):
     """Return (user, token, retry_after). Credentials never appear in exceptions."""
     if not _KDF_SLOTS.acquire(blocking=False):
         return None, None, _KDF_BUSY_RETRY_SECONDS
@@ -133,7 +133,7 @@ def _login_attempt(username, password, address):
                      (timestamp, timestamp - config.AUTH_SESSION_IDLE_SECONDS))
         conn.execute('INSERT INTO sessions VALUES (?,?,?,?,?,?)',
                      (_hash(token), row['id'], timestamp, timestamp, timestamp + config.AUTH_SESSION_ABSOLUTE_SECONDS, row['session_epoch']))
-        db.audit('session.login', actor=row['id'], conn=conn)
+        db.audit('session.login', actor=row['id'], details={'country': country_code}, conn=conn)
     return _public_user(fresh), token, 0
 
 

@@ -172,7 +172,7 @@ def audit(event, *, actor=None, installation_id=None, details=None, conn=None):
         'installation.created','installation.saved','installation.deleted','report.queued','report.published','report.failed','retention.claimed'}
     if event not in allowed:
         raise ValueError('Unsupported audit event.')
-    safe_keys = {'revision','version','platform','stage','source_count','policy','reason_code','target_username','role'}
+    safe_keys = {'revision','version','platform','stage','source_count','policy','reason_code','target_username','role','country'}
     if event == 'report.failed':
         safe_keys.update({'substage', 'elapsed_ms', 'stage_elapsed_ms', 'substage_elapsed_ms',
                           'exception_class', 'exception_detail', 'traceback', 'worker_exit_status'})

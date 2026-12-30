@@ -7,6 +7,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from .. import auth, config
+from ..preferences import country
 from .security import form_data
 
 router = APIRouter()
@@ -37,7 +38,7 @@ def login_form(request: Request):
 async def login(request: Request):
     form=await form_data(request)
     user, token, retry=await run_in_threadpool(auth.login,str(form.get('username','')),str(form.get('password','')),
-                                              request.client.host if request.client else None)
+                                              request.client.host if request.client else None, country(request.headers.get('CF-IPCountry')))
     if not user:
         lang = language(getattr(request.state, 'lang', 'en'))
         response=_render(request,'login.html',status=429 if retry else 401,

@@ -335,11 +335,9 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 width = int(size.get(W+'w')) - sum(int(margins.get(W+k, '0')) for k in ('left', 'right', 'gutter'))
                 reference = rec.get('source') or ('Explicitly generated value' if rec['content_origin'] in GENERATED else '')
                 table = product_table(rec['value'], rec['content_origin'], reference, width)
-                heading = copy.deepcopy(anchor)
-                set_p(heading, 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', SOURCE,
+                set_p(anchor, 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', SOURCE,
                       'app/platforms/viya4/report.py: product section heading')
-                anchor.addnext(heading)
-                heading.addnext(table)
+                anchor.addnext(table)
                 anchor = table
             else:
                 anchor = supported(anchor, rec['value'], rec['content_origin'], rec.get('source'))
@@ -524,7 +522,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     for placeholder, key in summary_fields.items():
         anchor = annotations(anchor, key, resolved[key]) if key in mapped else present(anchor, key, placeholder)
     products = resolved['software.products']
-    present(original[54], 'software.products')
+    if products.get('value'):
+        present(original[54], 'software.products')
+    else:
+        set_p(original[54], '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', TEMPLATE,
+              TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):

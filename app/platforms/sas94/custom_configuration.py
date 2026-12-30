@@ -290,10 +290,18 @@ def grid_spawner_evidence(model, host, change, text):
            or ref.get('hash_basis') != 'source_content' for ref in refs):
         return []
     normalized_source = {**refs[0], 'source_id': next(iter(source_ids))}
-    return [component_reference(row) for row in model.r.inventory.get('discovered_components', [])
+    components = [component_reference(row) for row in model.r.inventory.get('discovered_components', [])
             if row.get('type') in {'lsf_cluster', 'lsf_control', 'lsf_execution', 'sas_grid_server'}
             and model.scope.belongs(row.get('scope', {}).get('host'), host)
             and identified_component(row, model.scope.accepted)
+            and same_capture(row, {'source': normalized_source}, catalog)]
+    if components:
+        return components
+    return [component_reference(row) for row in model.r.inventory.get('products', [])
+            if row.get('status') in model.scope.accepted
+            and row.get('evidence_class') == 'installation_registry'
+            and re.search(r'(?i)\bSAS\s+(?:Grid\s+Manager|Threaded\s+Kernel\s+Grid)\b', str(row.get('name') or ''))
+            and model.scope.belongs(row.get('scope', {}).get('host'), host)
             and same_capture(row, {'source': normalized_source}, catalog)]
 
 

@@ -68,6 +68,20 @@ def test_unverified_missing_remote_or_reference_observation_does_not_clear_highl
         assert all(r['path']['file_status_observations'] for r in rows)
 
 
+def test_inferred_collection_file_with_valid_runtime_hash_confirms_custom_context():
+    bundle = observed_contexts()
+    path = '/custom/node-a/Finance/sasv9_usermods.cfg'
+    bundle['facts'].append({
+        'key': 'inventory.collection_files', 'status': 'inferred',
+        'scope': {'host': 'node-a'},
+        'value': {'path': path, 'status': 'partial', 'content_status': 'sanitized_fields',
+                  'lifecycle': 'runtime', 'sha256': 'c' * 64},
+        'source': {'path': path, 'sha256': 'c' * 64}, 'fact_id': 'custom-file',
+    })
+    row = next(r['path'] for r in usermods(bundle) if r['path']['value'] == path)
+    assert row['status'] == 'confirmed' and not row.get('highlight')
+
+
 def test_configured_path_and_observed_existence_remain_distinct():
     bundle = observed_contexts(digest=False)
     row = bundle['inventories']['metadata_configuration_components'][0]

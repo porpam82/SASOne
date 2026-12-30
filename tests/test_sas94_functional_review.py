@@ -140,6 +140,34 @@ def test_grid_purpose_accepts_source_reference_with_legacy_id_only():
     assert not reason['highlight']
 
 
+def test_grid_purpose_accepts_same_capture_grid_product_only():
+    directory = '/vol/cfg/Lev7/ObjectSpawner'
+    script = source(directory + '/ObjectSpawner.sh', 'spawner')
+    product_source = source('/registry.xml', 'registry')
+    product_source['package'] = script['package']
+    product = dict(name='SAS Threaded Kernel Grid', status='confirmed',
+                   evidence_class='installation_registry', scope={'host': 'compute4'},
+                   source=product_source)
+    model = SimpleNamespace(r=SimpleNamespace(
+        bundle={'sources': [script, product_source]},
+        same_host=str.__eq__,
+        inventory={'discovered_components': [], 'products': [product]}),
+        scope=SimpleNamespace(belongs=str.__eq__, accepted={'confirmed'}))
+    text = 'SPWNNAME="Object Spawner - grid"\nCMD_OPTIONS="-hostKnownBy $HOSTNAME.engage.sas.com -sspi"'
+    reason = {'status': 'not_found'}
+    technical_purpose(({}, dict(value=directory), dict(value='ObjectSpawner.sh'),
+                       dict(value=text, sources=[script], status='confirmed'), reason),
+                      model, 'compute4')
+    assert reason['value'] == 'Enable SAS Object Spawner for Grid operation.'
+    assert not reason['highlight']
+    product['scope']['host'] = 'other-host'
+    reason = {'status': 'not_found'}
+    technical_purpose(({}, dict(value=directory), dict(value='ObjectSpawner.sh'),
+                       dict(value=text, sources=[script], status='confirmed'), reason),
+                      model, 'compute4')
+    assert reason['value'] == 'Custom configuration' and reason['highlight']
+
+
 def test_grid_assignments_require_original_current_unambiguous_declarations():
     cluster = b'Begin ClusterAdmins\n Administrators = op_one op_two # local\nEnd ClusterAdmins\n'
     assert list(cluster_admins(cluster)) == [('op_one op_two',2)]

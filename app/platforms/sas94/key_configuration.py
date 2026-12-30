@@ -243,7 +243,7 @@ class ConfigurationData:
                 for fact in self.r.facts_by_key({'inventory.collection_files'}):
                     item = fact.get('value') or {}
                     path = item.get('path') if isinstance(item, dict) else None
-                    if (fact.get('status') in self.accepted and self.belongs(fact.get('scope', {}).get('host'), host)
+                    if (fact.get('status') in self.accepted | {'inferred'} and self.belongs(fact.get('scope', {}).get('host'), host)
                             and isinstance(path, str) and path.endswith(suffix)
                             and item.get('status') in {'completed', 'partial'} and item.get('sha256')):
                         aliases.append(path)
@@ -254,14 +254,23 @@ class ConfigurationData:
             # observed path/hash; do not demote that evidence to a guessed path.
             from .component_scope import (identified_component, metadata_snapshot_root,
                                           simulation_workspace_template_root, runtime_binding)
+            def valid_inventory_fact(fact, item):
+                if (fact.get('status') not in self.accepted | {'inferred'}
+                        or item.get('status') not in {'completed', 'partial'}
+                        or item.get('lifecycle') not in (None, 'runtime')
+                        or item.get('content_status') not in {'original', 'sanitized', 'sanitized_fields', 'not_exported', None}
+                        or not re.fullmatch(r'[0-9a-f]{64}', item.get('sha256') or '')):
+                    return False
+                boundary = metadata_snapshot_root(item.get('path')) or simulation_workspace_template_root(item.get('path'))
+                return not boundary
             for fact in self.r.facts_by_key({'inventory.collection_files'}):
                 item = fact.get('value') or {}
-                if (fact.get('status') not in self.accepted or not self.belongs(fact.get('scope', {}).get('host'), host)
+                if (fact.get('status') not in self.accepted | {'inferred'} or not self.belongs(fact.get('scope', {}).get('host'), host)
                         or not isinstance(item, dict) or item.get('path') != candidate
-                        or item.get('status') not in {'completed', 'partial'} or item.get('content_status') not in {'original', 'sanitized'}
-                        or not re.fullmatch(r'[0-9a-f]{64}', item.get('sha256') or '')):
+                        or not valid_inventory_fact(fact, item)):
                     continue
-                refs.append(fact)
+                refs.append({'status': 'confirmed', 'evidence_class': 'filesystem_inventory',
+                             'source': fact['source'], 'fact_id': fact.get('fact_id', fact.get('id'))})
                 inventoried_files.append({'file': item, 'inventory_source': fact.get('source'),
                                          'inventory_fact_id': fact.get('fact_id'),
                                          'content_parse_status': item.get('status'),
@@ -434,6 +443,7 @@ class ConfigurationData:
                 groups.setdefault('Additional Configuration files', []).extend(
                     self.postgresql_files(component, host, components))
                 continue
+            component_rows = []
             for spec in data['specifications']:
                 if spec['kind'] != component['kind']:
                     continue
@@ -459,8 +469,17 @@ class ConfigurationData:
                 if signature in seen:
                     continue
                 seen.add(signature)
-                groups.setdefault(spec['group'], []).append({'product': product, 'path': path, 'component': component,
-                                                              'required_file': spec['relative_file'], 'origin_table': spec['origin_table']})
+                component_rows.append((spec, {'product': product, 'path': path, 'component': component,
+                                              'required_file': spec['relative_file'], 'origin_table': spec['origin_table']}))
+            synthesized_parent = (component.get('kind') == 'application_context'
+                                  and component.get('selection') in {'local_application_context',
+                                                                     'recorded_metadata_command_parent'})
+            if synthesized_parent and component_rows and all(row['path'].get('status') == 'inferred'
+                                                             and not row['path'].get('existence_verified')
+                                                             for _, row in component_rows):
+                component_rows = []
+            for spec, row in component_rows:
+                groups.setdefault(spec['group'], []).append(row)
         paths={row['path'].get('value') for rows in groups.values() for row in rows}
         for product,record in self.selected_files(host):
             if record.get('value') in paths or not record.get('value'):

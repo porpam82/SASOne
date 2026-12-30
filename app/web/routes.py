@@ -530,12 +530,6 @@ def health(request: Request):
     return {'status': 'ok' if worker.thread and worker.thread.is_alive() else 'starting'}
 
 
-@router.get('/modelo.xlsx')
-def workbook_template():
-    return Response(export_workbook(), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': 'attachment; filename="informacao-complementar.xlsx"'})
-
-
 @router.post('/installations')
 async def upload(request: Request):
     async with request.app.state.write_lock:

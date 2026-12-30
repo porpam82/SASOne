@@ -194,7 +194,8 @@ def test_collector_download_is_complete_authenticated_and_matches_checksum(isola
         import tarfile
         with tarfile.open(fileobj=BytesIO(package.content),mode='r:gz') as archive:
             names={Path(name).name for name in archive.getnames()}
-        assert {'collect_sas94.sh','collect_sas94.py','Collect-SAS94.ps1','sas94_json.awk','README.md'}<=names
+        assert {'collect_sas94.sh','sas94_json.awk','README.md'}<=names
+        assert not {'collect_sas94.py','Collect-SAS94.ps1'} & names
 
 
 def test_new_form_shows_initial_viya_questions_and_keeps_sas94_upload(isolated_data, tmp_path, monkeypatch):

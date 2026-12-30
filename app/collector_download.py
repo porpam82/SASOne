@@ -1,4 +1,4 @@
-"""Deterministic distribution of the unchanged bundled SAS94 Collector."""
+"""Deterministic distribution of the Linux SAS 9.4 collector."""
 from functools import lru_cache
 import gzip
 import hashlib
@@ -17,10 +17,18 @@ def package():
         raise ValueError('A versão do Collector não está identificada.')
     name = 'SAS94_Collector_v' + match.group(1)
     output = BytesIO()
+    # The repository retains the historical Python and PowerShell collectors
+    # for compatibility and source review. The portal package is deliberately
+    # limited to the supported Linux shell distribution.
+    linux_names = {
+        path.name for path in root.iterdir()
+        if path.is_file() and not path.is_symlink() and not path.name.startswith('.')
+        and (path.suffix in {'.sh', '.awk', '.sas', '.tsv', '.md'} or path.name == 'file_catalog.tsv')
+    }
     with gzip.GzipFile(filename='', fileobj=output, mode='wb', mtime=0) as zipped:
         with tarfile.open(fileobj=zipped, mode='w') as archive:
             for path in sorted(root.iterdir()):
-                if not path.is_file() or path.is_symlink() or path.name.startswith('.'):
+                if path.name not in linux_names:
                     continue
                 raw = path.read_bytes()
                 info = tarfile.TarInfo(name + '/' + path.name)

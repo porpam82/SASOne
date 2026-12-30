@@ -10,7 +10,7 @@ untouched during this sprint.
 |---|---|---|---|
 | M0 — rollback and isolation | DONE | `58dd833` baseline | Tag `baseline/pre-overnight-v2-20261230` and external backup `/opt/viyadocsas/backups/pre-overnight-v2-20261230.tar.gz` created. Branch isolation verified. |
 | M1 — SASOne browser keys and roadmap | DONE | pending checkpoint commit | Python 3.12 Docker focused auth/frontend run: 31 passed, 4 warnings. |
-| M2 — legacy cleanup and Linux package | NEXT | — | Not started. |
+| M2 — legacy cleanup and Linux package | PARTIAL | pending checkpoint commit | Linux package and route checks pass. Mixed selector: 106 passed, 18 skipped, 4 pre-existing expectation mismatches recorded below. |
 | M3 — full regression and CI alignment | NEXT | — | Not started. |
 | M4 — extraction/consolidation performance | NEXT | — | Not started. |
 | M5 — installer UX polish | NEXT | — | Not started. |
@@ -28,3 +28,18 @@ untouched during this sprint.
 
 No production branch, deployment, live data volume, or Coolify setting was
 changed by M0 or M1.
+
+## M2 findings
+
+- The portal package now contains only Linux shell collector assets (`.sh`,
+  `.awk`, `.sas`, `file_catalog.tsv`, and Markdown documentation). The legacy
+  Python and PowerShell collectors remain tracked in the repository but are not
+  distributed by `/collectors/sas94/download`.
+- The unused `/modelo.xlsx` web route was removed. The Viya compatibility
+  workbook route and CLI/workflow Excel support remain because supported Viya
+  and CLI paths still use them.
+- Collector and package-focused checks pass. The mixed selector also reports
+  four pre-existing failures for M3 triage: two legacy Viya manual-answer
+  expectation mismatches, one old Portuguese duplicate-deployment assertion,
+  and one catalogue fixture expecting customer/environment values absent from
+  its current evidence. No M2 code change caused those four failures.

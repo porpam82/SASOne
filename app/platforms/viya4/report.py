@@ -899,8 +899,12 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     extracted['content_provenance'] = collect_provenance(safe_root)
     contents['word/document.xml'] = etree.tostring(safe_root, xml_declaration=True, encoding='UTF-8', standalone=True)
     validate_docx_confidentiality(contents)
-    from .validation import validate_report
+    from .validation import validate_report, validate_content_provenance
     with staged_docx(contents, target, overwrite=True) as staged:
         extracted['report_validation'] = validate_report(staged, extracted)
+    with ZipFile(TEMPLATE_PATH) as _tpl:
+        _before_root = etree.fromstring(_tpl.read('word/document.xml'), PARSER)
+    extracted['report_validation'].update(
+        validate_content_provenance(_before_root, safe_root, extracted['content_provenance']))
     return (sum(r['status'] in {'missing', 'review'} for r in resolved.values()) + int(asset_pending)
             + int(not artifacts) + int(documentation['status'] != 'matched'))

@@ -653,6 +653,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             'text': 'Needs validation: some application URLs were not found in the supplied sources.',
             'suggested_command': command,
         })
+        after(tables[8], command, CREATED, 'app/platforms/viya4/report.py: deterministic URL probe')
 
     asset = extracted.get('kustomization', {})
     asset_pending = asset.get('status') != 'observed'
@@ -817,6 +818,10 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
         todos.append(('deployment.server', 'deployment.server'))
     extracted['report_todos'] = [*extracted.get('report_todos', []),
                                  *({'key': key, 'text': label} for key, label in todos)]
+    if extracted['report_todos']:
+        anchor = original[tail + 3]
+        after(anchor, 'TODOs — informação pendente', REPORT_NOTE,
+              'app/platforms/viya4/report.py: consolidated TODO list')
     if deployment_report and not deployment:
         # Legacy caller-supplied text is retained as technician input, never proof of HTML inclusion.
         anchor = after(anchor, 'Supplied deployment text:\n' + deployment_report, TECHNICIAN, 'Technician-supplied deployment text')

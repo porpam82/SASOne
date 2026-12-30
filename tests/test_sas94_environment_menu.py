@@ -36,6 +36,7 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
     original = termios.tcgetattr(slave)
     env = entry.environment(path, tmp_path)
     (tmp_path / 'SASHome').mkdir(parents=True, exist_ok=True)
+    (tmp_path / 'SASHome' / 'SASFoundation' / '9.4').mkdir(parents=True, exist_ok=True)
     (tmp_path / 'SASConfig' / 'Lev1').mkdir(parents=True, exist_ok=True)
     env['TERM'] = term
     proc = subprocess.Popen(

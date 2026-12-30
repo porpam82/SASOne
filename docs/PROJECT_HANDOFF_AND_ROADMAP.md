@@ -173,10 +173,10 @@ reader contract. The 18 input contract entries are:
 17. Supplementary `project.zip` uploads containing validated `site.yaml`,
     `kustomization.yaml`, and `license.jwt` members. The server treats rendered
     projects as review candidates until an operator selects a compatible one.
-18. Supplementary PROC SETINIT text and paired Viya ARK report/data attachments
-    (`viya4-ark` HTML report and JSON data) for separately retained licence and
-    deployment summaries. These sources are never executed and are bounded and
-    sanitised before report use.
+18. Supplementary `proc setinit` text plus paired Viya ARK attachments named
+    `viya_deployment_report_*.html` and `viya_deployment_report_data_*.json` for
+    separately retained licence and deployment summaries. These sources are never
+    executed and are bounded and sanitised before report use.
 
 The implementation checklist is:
 

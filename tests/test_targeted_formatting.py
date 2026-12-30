@@ -7,7 +7,7 @@ from app.platforms.viya4.collector import extract
 from app.config import TEMPLATE_PATH
 from app.platforms.viya4.product_table import template_tables
 from app.provenance import TECHNICIAN
-from app.platforms.viya4.report import W, generate, text_of
+from app.platforms.viya4.report import W, NS, generate, text_of
 from app.platforms.viya4.validation import validate_report
 
 

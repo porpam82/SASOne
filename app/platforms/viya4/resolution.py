@@ -69,11 +69,11 @@ def resolve(extracted, answers, *, fields=FIELDS):
         reason = redact(supplied.get('decision_reason', '')).strip()
         if (observed and observed.get('value') and not observed.get('alternatives')
                 and observed.get('content_origin') not in GENERATED and decision != 'manual'):
-            result[field.key] = {**observed, ('collected_reference' if field.key == 'customer.name' else 'questionnaire_reference'): (observed if field.key == 'customer.name' else manual),
+            result[field.key] = {**observed, **({'collected_reference': observed} if field.key == 'customer.name' else {}),
                                  'decision': 'observed', 'decision_reason': reason,
                                  'note_parts': [*observed_notes, *supplied_notes]}
         elif (observed and observed.get('value') and not observed.get('alternatives')
-              and observed.get('content_origin') not in GENERATED and decision == 'manual'):
+              and observed.get('content_origin') not in GENERATED and decision == 'manual' and not reason):
             result[field.key] = {**observed, 'questionnaire_reference': manual,
                                  'decision': 'observed', 'decision_reason': reason,
                                  'note_parts': [*observed_notes, *supplied_notes]}

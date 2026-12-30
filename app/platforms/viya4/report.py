@@ -525,6 +525,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     if products.get('value'):
         present(original[54], 'software.products')
     else:
+        record('software.products', text_of(original[54]))
         set_p(original[54], '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', TEMPLATE,
               TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),

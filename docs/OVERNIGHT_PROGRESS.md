@@ -12,8 +12,8 @@ untouched during this sprint.
 | M1 — SASOne browser keys and roadmap | DONE | pending checkpoint commit | Python 3.12 Docker focused auth/frontend run: 31 passed, 4 warnings. |
 | M2 — legacy cleanup and Linux package | PARTIAL | pending checkpoint commit | Linux package and route checks pass. Mixed selector: 106 passed, 18 skipped, 4 pre-existing expectation mismatches recorded below. |
 | M3 — full regression and CI alignment | PARTIAL | pending checkpoint commit | Specification traceability selector corrected. Full Docker run reached 365 passed before interruption and reported 7 failures in legacy/conflicting expectations. |
-| M4 — extraction/consolidation performance | NEXT | — | Not started. |
-| M5 — installer UX polish | NEXT | — | Not started. |
+| M4 — extraction/consolidation performance | PARTIAL | pending checkpoint commit | Read-only baseline load timing completed. Consolidation/report profiling exceeded 5 minutes in validation and was stopped with no code changes. |
+| M5 — installer UX polish | DONE | pending checkpoint commit | 12 focused frontend/UX tests passed in Python 3.12 Docker. Display-only readiness, stale-collector, and missing-server notices added. |
 
 ## M1 changes
 
@@ -55,3 +55,25 @@ changed by M0 or M1.
 - The confidentiality assertion now accepts the current explicit
   unrecognized-binary rejection while retaining the required `ValueError` gate.
   The other six failures remain for owner review.
+
+## M4 findings
+
+- Inputs were copied read-only to `/tmp/perf-qa-overnight`.
+- Client baseline: 3 archives, 3 hosts, 175,854 facts, load time 189.999 s.
+- Single-server baseline: 1 archive, 1 host, 263,422 facts, load time 168.350 s.
+- `consolidate()` entered the existing `validate_bundle`/secret-safety walk and
+  exceeded five minutes on these large inputs. It was interrupted before any
+  generated output or code change. No optimization is claimed without a golden
+  output-equivalence proof.
+
+## M5 findings
+
+- Ready installations can now show a compact readiness summary from persisted
+  coverage metadata without rerunning report generation.
+- SAS 9.4 details show a non-blocking stale-collector notice when persisted
+  package metadata predates the bundled collector version.
+- SAS 9.4 details show a non-blocking warning for observed hosts that have no
+  uploaded collection package in the current installation.
+- The notices are translated in English and Portuguese and use existing CSP-safe
+  server-rendered markup. No inline scripts, styles, or event handlers were
+  introduced.

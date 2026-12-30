@@ -692,15 +692,45 @@ def _simplified_editor(job, lang='pt'):
 
 def _detail(request, job, *, submitted=None, conflict=False, validation_error=None):
     groups, records, fields = _simplified_editor(job, getattr(request.state, 'lang', 'en'))
+    notices = _detail_notices(job, getattr(request.state, 'lang', 'en'))
     response = render(request, 'detail.html', job=job, progress=_processing_progress(job, getattr(request.state, 'lang', 'en')), groups=groups, records=records, fields=fields,
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
         validation_error=validation_error, environment_choices=ENVIRONMENT_CHOICES,
-        pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items))
+        pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items),
+        notices=notices)
     if conflict:
         response.status_code = 409
     elif validation_error:
         response.status_code = 400
     return response
+
+
+def _detail_notices(job, lang):
+    """Derive non-blocking readiness notices from persisted metadata only."""
+    result = {'readiness': None, 'stale_collector': None, 'missing_hosts': []}
+    extracted = job.get('extracted') or {}
+    if job.get('state') == 'ready' and job.get('versions'):
+        fields = (extracted.get('_web_coverage') or {}).get('fields', [])
+        pending = [row for row in fields if row.get('status') in {'missing', 'review', 'not_found', 'conflict'}]
+        result['readiness'] = {'confirmed': max(0, len(fields) - len(pending)), 'pending': len(pending),
+                               'fields': [row.get('normalized_field') or row.get('field') for row in pending[:5]]}
+    if job.get('platform') == 'sas94':
+        from ..collector_download import package as collector_package
+        current_name = collector_package()[0]
+        current_version = tuple(int(part) for part in current_name.rsplit('_v', 1)[1][:-7].split('.'))
+        versions = []
+        for package in (extracted.get('collection_packages') or []):
+            value = str(package.get('collector_version') or '')
+            match = __import__('re').search(r'\d+\.\d+\.\d+', value)
+            if match:
+                versions.append((tuple(int(part) for part in match.group().split('.')), value))
+        older = sorted({value for version, value in versions if version < current_version})
+        if older:
+            result['stale_collector'] = {'current': current_name.rsplit('_v', 1)[1][:-7], 'versions': older}
+        observed = {str(item.get('hostname') or '').strip().casefold().rstrip('.') for item in extracted.get('hosts', []) if item.get('hostname')}
+        collected = {str(item.get('hostname') or '').strip().casefold().rstrip('.') for item in extracted.get('collection_packages', []) if item.get('hostname')}
+        result['missing_hosts'] = sorted(host for host in observed - collected if host)
+    return result
 
 
 @router.post('/installations/{ident}/delete')

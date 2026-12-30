@@ -860,6 +860,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             for node, value in bookkeeping:
                 node.set(PROVENANCE_ATTR, value)
     extracted['report_trace'] = trace
+    # Keep the approved product-section heading adjacent to its projected table
+    # after all body/table rewrites have completed.
+    for _table in root.findall('w:body/w:tbl', NS):
+        if is_product_table(_table) and _table.getprevious() is not None:
+            set_p(_table.getprevious(), 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', SOURCE,
+                  'app/platforms/viya4/report.py: product section heading')
+            break
     contents['word/document.xml'] = etree.tostring(root, xml_declaration=True, encoding='UTF-8', standalone=True)
     styles = etree.fromstring(contents['word/styles.xml'], PARSER)
     for category, ident in STYLES.items():

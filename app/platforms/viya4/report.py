@@ -335,7 +335,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 width = int(size.get(W+'w')) - sum(int(margins.get(W+k, '0')) for k in ('left', 'right', 'gutter'))
                 reference = rec.get('source') or ('Explicitly generated value' if rec['content_origin'] in GENERATED else '')
                 table = product_table(rec['value'], rec['content_origin'], reference, width)
-                anchor.addnext(table)
+                heading = copy.deepcopy(anchor)
+                set_p(heading, 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', TEMPLATE,
+                      TEMPLATE_PATH.name + '!word/document.xml#' + template_locations.get(anchor, 'product-heading'))
+                anchor.addnext(heading)
+                heading.addnext(table)
                 anchor = table
             else:
                 anchor = supported(anchor, rec['value'], rec['content_origin'], rec.get('source'))
@@ -520,15 +524,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     for placeholder, key in summary_fields.items():
         anchor = annotations(anchor, key, resolved[key]) if key in mapped else present(anchor, key, placeholder)
     products = resolved['software.products']
-    # The template marker is an input prompt, never report content.  The real
-    # product table is inserted by ``present`` when evidence is available.  A
-    # missing list is retained only in the internal gap inventory.
     present(original[54], 'software.products')
-    if products.get('value'):
-        set_p(original[54], 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
-    else:
-        set_p(original[54], '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', TEMPLATE,
-              TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):

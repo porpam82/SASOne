@@ -57,11 +57,11 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if output_prompt >= 0 and not output_confirmed:
                 os.write(master, b'\r')
                 output_confirmed = True
-                for marker, value in (('SASHome (e.g. ', str(tmp_path / 'SASHome')),
-                                      ('SASConfig level path (e.g. ', str(tmp_path / 'SASConfig' / 'Lev1'))):
-                    if marker in text and marker not in path_prompts:
-                        os.write(master, (value + '\r').encode())
-                        path_prompts[marker] = True
+            for marker, value in (('SASHome (e.g. ', str(tmp_path / 'SASHome')),
+                                  ('SASConfig level path (e.g. ', str(tmp_path / 'SASConfig' / 'Lev1'))):
+                if marker in text and marker not in path_prompts:
+                    os.write(master, (value + '\r').encode())
+                    path_prompts[marker] = True
             query = text.find('\x1b[6n', query_position)
             if query >= 0:
                 if cursor_reply is not None:

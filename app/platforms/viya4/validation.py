@@ -212,6 +212,7 @@ def validate_report(path, extracted):
             assert reference['source_id'] not in text or reference['source_id'] in text
         if not artifacts:
             assert 'HTML Deployment Report was not provided' in text, 'Missing HTML action.'
+    origin_audit = validate_content_provenance(before, after, extracted.get('content_provenance', {}))
     return {'passed': True, 'static_tables_preserved': [0, 9, 10, 12, 13],
             'documentation_release_links_checked': True,
             'additional_resources_table_preserved_except_documentation_links': True,

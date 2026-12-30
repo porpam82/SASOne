@@ -862,8 +862,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     extracted['report_trace'] = trace
     # Keep the approved product-section heading adjacent to its projected table
     # after all body/table rewrites have completed.
-        for _table in root.findall('w:body/w:tbl', NS):
-            if _table.find('w:tblPr/w:tblCaption[@w:val="ViyaFormatting:software.products"]', NS) is not None and _table.getprevious() is not None:
+    for _table in root.findall('w:body/w:tbl', NS):
+        if _table.find('w:tblPr/w:tblCaption[@w:val="ViyaFormatting:software.products"]', NS) is not None and _table.getprevious() is not None:
             set_p(_table.getprevious(), 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', SOURCE,
                   'app/platforms/viya4/report.py: product section heading')
             break

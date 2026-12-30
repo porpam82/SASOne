@@ -1,4 +1,13 @@
-# ViyaDocSAS handover · SAS94 Collector 5.2.65
+# SASOne project handover · verified production baseline
+
+## Current verified baseline · 2026-12-30
+
+- Platform baseline: SASOne with SAS 9.4 Linux collector `v5.2.67` and SAS Viya 4 portal/report workflows.
+- Portal capabilities include deferred identity, deterministic DOCX/PDF generation with SHA-256 verification, Backup Option B, generic Application Server Context matching, and same-host/same-capture Grid `ObjectSpawner.sh` corroboration.
+- Web baseline includes Migration 5 Admin/Installer roles, EN/PT UI, Light/Dark themes, and the Admin-only business-case workflow.
+- Current deployment branch: `feature/viya4-support-recovered`.
+- Verified backup coordinate: `backup/sasone-verified-20261230`.
+- This handover contains operational guidance and historical release notes. Do not place customer data, private evidence, credentials, or diagnostics in Git.
 
 ## Published implementation · 16 December 2026 UTC
 
@@ -29,7 +38,7 @@ changes documentation only. See [production status](docs/release/RELEASE_STATUS.
 
 ## Production release approval · 16 December 2026
 
-The owner accepted the Lloyds V10 implementation report and authorised
+The owner accepted the historical customer V10 implementation report and authorised
 release through the existing GitHub Actions and Coolify gates. The owner
 opened the original V10 in native Microsoft Word without unreadable content,
 recovery, a field-update prompt, repair or resaving. The earlier V7/V8
@@ -119,7 +128,7 @@ selection, services, automatic resources and synthetic comparison checks.
 See private `review62-RnSmOKUm/restore_final`. Direct mixed-line checks
 agreed on default AWK, GNU AWK and BusyBox AWK. Both shell syntax checks
 and `git diff --check` passed. These local checks excluded full regression and customer
-acceptance. The earlier Lloyds evidence gaps remain open.
+acceptance. The earlier historical customer evidence gaps remain open.
 
 ## Collector 5.2.63 · published 15 December 2026 UTC
 
@@ -847,7 +856,7 @@ Nothing staged, committed, pushed or deployed.
 - Before this release, production ran `7b61707` on `main` (processing progress). Coolify webhook deployment `tr0sfr8c0hgdivrp6gcc4cus` finished. Health returned HTTP 200 with `{"status":"ok"}`. CI **failed** with 2 failures and 4,602 passes. The Open XML SDK step was skipped. [Run 49037024466](https://github.com/porpam82/ViyaDocSAS/actions/runs/49037024466)
 - Successful baseline on `2bfda4a` in 32m 44s. Pytest had **4,600 passed, 9 skipped, 3 deselected**. Microsoft Open XML SDK passed **20/20** checks on untouched SAS 9.4 and Viya DOCX outputs. Node.js deprecation maintenance is deferred. [Run 49033657742](https://github.com/porpam82/ViyaDocSAS/actions/runs/49033657742)
 - Release commits on `main` cover logo fallback (`11e38a9`), alias lookup performance (`a0139a8`), architecture and Grid roles (`c9b4dd7`), hostname identity (`61f8b42`) and focused CI fixes (`f30ceee`).
-- Private inputs are the three original archives under `/home/sas/private-collections/<customer>/` (owner-supplied directory, name redacted) and the untracked `collectors/sas94/SAS94-RESULTADOS_SingleMachine/`. Keep both read-only, local and out of staging. Never put customer content, extracted values, configuration or reports in Git, tests or this handover.
+- Private inputs are the three original archives under `<private-collection-root>/` (owner-supplied directory, name redacted) and the untracked `<local-collector-output>/`. Keep both read-only, local and out of staging. Never put customer content, extracted values, configuration or reports in Git, tests or this handover.
 
 ## Focused CI follow-up
 

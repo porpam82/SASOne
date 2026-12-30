@@ -53,13 +53,11 @@ the browser's HTTPS scheme and `X-Forwarded-For` for the client address. The
 proxy must preserve the public `Host` header. Correct scheme and host propagation
 also allow the application's existing same-origin form checks to work.
 
-Compose defaults to `FORWARDED_ALLOW_IPS=*` for the Coolify deployment. This
-trusts **every peer that can reach Uvicorn**, and is appropriate only when access
-to the backend network is restricted to trusted proxies/services. Do not publish
-the backend port to the Internet. On a shared network, override this value with
-the actual Coolify proxy IPs or CIDRs, separated by commas. The relevant peer is
-the proxy directly connected to Uvicorn; Cloudflare's edge addresses alone do not
-identify that Docker peer. Configure the proxy itself to reject untrusted
+Compose defaults to `FORWARDED_ALLOW_IPS=127.0.0.1`. In Coolify, set this value
+to the actual trusted Traefik/Uvicorn proxy peer IPs or CIDRs, separated by
+commas. The relevant peer is the reverse proxy directly connected to Uvicorn.
+Cloudflare edge ranges alone do not identify that Docker peer. Do not publish the
+backend port to the Internet, and configure the proxy to reject untrusted
 forwarded headers from external clients.
 
 ### Health and data verification

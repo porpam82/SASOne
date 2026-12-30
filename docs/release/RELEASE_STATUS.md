@@ -1,13 +1,10 @@
-# Production release · SAS94 Collector v5.2.65
+# SASOne production baseline · 2026-12-30
 
-The [handover](../../HANDOVER.md) records owner acceptance, validation and
-remaining limits for implementation `4543f592e06791a9817dfdebf7f29693a60ebc45`.
-Release CI 49908520606 and main CI 49920187808 passed. Coolify deployed
-that revision automatically on 16 December 2026 UTC. Production health
-and login responded successfully. The protected Collector archive and
-checksum require authentication. The verified 23-file release package is
-`SAS94_Collector_v5.2.65.tar.gz` with SHA-256
-`34e52a5a884fea40c281831db5bb251723279a8ce69886960e7e45ed051814d1`.
+The verified baseline is SASOne with SAS 9.4 Collector `v5.2.67`, SAS Viya 4
+portal/report support, Migration 5 Admin/Installer roles, deterministic DOCX/PDF
+validation, and the backup tag `backup/sasone-verified-20261230`. The active
+Coolify branch is `feature/viya4-support-recovered`. This entry records the
+current baseline. Historical release records remain below for traceability.
 
 ## Historical deployment notes
 
@@ -23,7 +20,7 @@ No new design or functionality is being proposed.
 
 ## Current verified state
 
-- Development repository: `/mnt/Lab/ViyaDocSAS`, branch
+- Development repository: `<repository-root>`, branch
   `implementation/enterprise-web-20261210`; starting HEAD
   `340c6c5368208d4a51391511fc5f9f7e2a840326`.
 - GitHub connector authenticated to the repository owner; remote `main` matches

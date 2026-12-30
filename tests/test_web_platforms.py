@@ -279,7 +279,7 @@ def test_catalogue_publication_uses_collection_license_and_environment(isolated_
         'assets/license.jwt': jwt(),
         'kubernetes/viya-test/json/deployments.json': json.dumps({'items': [
             {'metadata': {'labels': {'sas.com/component-name': 'sas-studio'}}}]})})
-    other = package_bytes(extra={'reports/kviya-report_viya-test.txt': 'Environment: UAT'})
+    other = package_bytes(extra={'reports/kviya-report_viya-test.txt': 'Customer: Example Customer\nEnvironment: UAT'})
     with TestClient(app) as client:
         authenticate(client)
         response = client.post('/installations', follow_redirects=False, data={

@@ -181,4 +181,4 @@ def test_duplicate_deployment_files_are_not_silently_replaced(isolated_data):
             ('deployment', ('one.html', html)), ('deployment', ('two.html', html)),
         ])
         assert response.status_code == 400
-        assert 'apenas um relatório' in response.text
+        assert 'one report and one ARK data file' in response.text

@@ -377,7 +377,7 @@
       },
       "scenarios": [],
       "tests": [
-        "tests/test_sas94_document_history.py::test_default_dates_are_english_extraction_month_and_yellow_in_both_paths",
+        "tests/test_sas94_document_history.py::test_default_dates_are_english_extraction_month_without_yellow_in_both_paths",
         "tests/test_sas94_document_history.py::test_explicit_document_control_values_retain_attribution",
         "tests/test_sas94_document_history.py::test_full_generation_publishes_history_and_order_as_distinct_sections",
         "tests/test_sas94_document_history.py::test_history_revision_changes_only_original_three_tables",

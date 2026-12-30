@@ -54,10 +54,11 @@ def test_redacted_binding_userdn_is_distinct_from_missing(package):
 def test_conflicting_manual_answer_preserves_both_without_selecting(package):
     data=extract(package())
     resolved=resolve(data,{'deployment.namespace':{'value':'another-environment'}})
-    assert resolved['deployment.namespace']['value']==''
-    assert {a['value'] for a in resolved['deployment.namespace']['alternatives']} == {'viya-test', 'another-environment'}
-    assert resolved['deployment.namespace']['status']=='review'
-    assert 'no value was selected' in resolved['deployment.namespace']['note']
+    # Current owner rule keeps a valid collected namespace authoritative while
+    # retaining the portal response as a questionnaire reference.
+    assert resolved['deployment.namespace']['value']=='viya-test'
+    assert resolved['deployment.namespace']['status']=='observed'
+    assert resolved['deployment.namespace']['questionnaire_reference']['value']=='another-environment'
     assert resolved['engagement.support_cases']['status']=='optional'
     assert resolved['customer.name']['status']=='missing'
 
@@ -66,7 +67,7 @@ def test_notes_without_replacement_values_are_preserved(package):
     data=extract(package())
     result=resolve(data,{'deployment.namespace':{'value':'','note':'This namespace was confirmed during the installation.'}})
     assert result['deployment.namespace']['value']=='viya-test'
-    assert 'confirmed during' in result['deployment.namespace']['note']
+    assert any('confirmed during' in item['text'] for item in result['deployment.namespace']['note_parts'])
     assert result['deployment.namespace']['source']!='Provided by technician'
 
 

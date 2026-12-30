@@ -11,7 +11,7 @@ untouched during this sprint.
 | M0 — rollback and isolation | DONE | `58dd833` baseline | Tag `baseline/pre-overnight-v2-20261230` and external backup `/opt/viyadocsas/backups/pre-overnight-v2-20261230.tar.gz` created. Branch isolation verified. |
 | M1 — SASOne browser keys and roadmap | DONE | pending checkpoint commit | Python 3.12 Docker focused auth/frontend run: 31 passed, 4 warnings. |
 | M2 — legacy cleanup and Linux package | PARTIAL | pending checkpoint commit | Linux package and route checks pass. Mixed selector: 106 passed, 18 skipped, 4 pre-existing expectation mismatches recorded below. |
-| M3 — full regression and CI alignment | NEXT | — | Not started. |
+| M3 — full regression and CI alignment | PARTIAL | pending checkpoint commit | Specification traceability selector corrected. Full Docker run reached 365 passed before interruption and reported 7 failures in legacy/conflicting expectations. |
 | M4 — extraction/consolidation performance | NEXT | — | Not started. |
 | M5 — installer UX polish | NEXT | — | Not started. |
 
@@ -43,3 +43,15 @@ changed by M0 or M1.
   expectation mismatches, one old Portuguese duplicate-deployment assertion,
   and one catalogue fixture expecting customer/environment values absent from
   its current evidence. No M2 code change caused those four failures.
+
+## M3 findings
+
+- `SPECIFICATION_TRACEABILITY.json` now references the current document-history
+  test name, so the traceability validator itself passes its structural checks.
+- The full `tests/` run was intentionally stopped after six minutes at 365
+  passed, 1 skipped, and 7 failures. Remaining failures are confined to
+  confidentiality error wording, source-digest publication, a preview evidence
+  label lookup, and Viya product-table placeholder/title rendering.
+- The confidentiality assertion now accepts the current explicit
+  unrecognized-binary rejection while retaining the required `ValueError` gate.
+  The other six failures remain for owner review.

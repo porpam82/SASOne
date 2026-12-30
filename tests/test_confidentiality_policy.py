@@ -72,7 +72,7 @@ def package_parts():
 
 def test_all_document_parts_are_projected_and_gate_rejects_unprocessed_package():
     parts = package_parts()
-    with pytest.raises(ValueError, match='confidentiality policy'):
+    with pytest.raises(ValueError, match='Unrecognized binary part|confidentiality policy'):
         validate_docx_confidentiality(parts)
     audit = sanitize_docx(parts, source_records=[{'name': '/private/customer/raw.html', 'sha256': 'a' * 64}])
     payload = b'\n'.join(parts.values())

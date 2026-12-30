@@ -308,6 +308,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                     omit_note(key, part['text'], reference, 'No endpoint observed; omitted from the dynamic URL table.')
                 else:
                     todos.append((key, key))
+                    anchor = after(anchor, part['text'], REPORT_NOTE, reference)
                     omit_note(key, part['text'], reference, 'Displayed in the consolidated TODO list.')
             else:
                 if key == 'software.products' and rec['value'] and rec['content_origin'] == SOURCE and part['text'].startswith('Technician response:'):

@@ -395,7 +395,10 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                                      'app/report.py: cover field validation'))
             set_p_parts(paras[answer_index], parts)
             if not selected:
-                set_p(paras[field_index], '')
+                # Preserve the approved template prompt when no answer is
+                # evidenced. It remains an explicit operator request.
+                set_p(paras[field_index], placeholder, TEMPLATE,
+                      TEMPLATE_PATH.name + '!word/document.xml#cover-placeholder')
                 set_p(paras[answer_index], '')
                 extracted.setdefault('report_todos', []).append({'key': key, 'text': 'Value required from the portal.'})
         environment = record('deployment.environment', 'Environment')

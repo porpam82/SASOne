@@ -67,15 +67,6 @@ def resolve(extracted, answers, *, fields=FIELDS):
                 observed_notes = [{'text': observed['note'], 'origin': VALIDATION}]
         decision = supplied.get('decision')
         reason = redact(supplied.get('decision_reason', '')).strip()
-        if field.key == 'customer.name' and value and not is_unknown:
-            # The questionnaire owns the engagement customer label. Preserve
-            # the observed licence-holder value only as an internal reference.
-            result[field.key] = manual
-            if observed:
-                result[field.key]['collected_reference'] = observed
-            result[field.key]['decision'] = 'manual'
-            result[field.key]['decision_reason'] = reason
-            continue
         if (observed and observed.get('value') and not observed.get('alternatives')
                 and observed.get('content_origin') not in GENERATED and decision != 'manual'):
             result[field.key] = {**observed, 'questionnaire_reference': manual,
@@ -95,6 +86,12 @@ def resolve(extracted, answers, *, fields=FIELDS):
             result[field.key] = {**observed, 'questionnaire_reference': manual,
                                  'decision': 'observed', 'decision_reason': reason,
                                  'note_parts': [*observed_notes, *supplied_notes]}
+        elif field.key == 'customer.name' and value and not is_unknown:
+            # The engagement's customer identity is explicitly owned by the
+            # questionnaire, even when the licence holder has another name.
+            result[field.key] = manual
+            if observed:
+                result[field.key]['collected_reference'] = observed
         elif field.key == 'deployment.directory' and observed and observed['value'] and observed['content_origin'] == SOURCE:
             legacy_note = 'Path used by the collector; confirm this was the installation deployment directory.'
             directory_notes = [p for p in observed_notes if p['text'] != legacy_note]

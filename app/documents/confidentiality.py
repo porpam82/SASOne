@@ -92,6 +92,7 @@ def _project_xml(root, name, removed_parts):
             run = etree.Element(W + 'r')
             run.append(br)
             paragraph.append(run)
+            changed = True
     for node in list(root.iter()):
         if not isinstance(node.tag, str):
             if node.getparent() is not None:

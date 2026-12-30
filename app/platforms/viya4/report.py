@@ -434,8 +434,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 # in the internal gap inventory instead.
                 set_p(original[index], 'Service Summary', TEMPLATE,
                       TEMPLATE_PATH.name + '!word/document.xml#service-summary-gap')
-    # The controlled TOC keeps its approved literal labels. Customer identity
-    # is rendered only in the cover and service-summary fields.
+    # Keep the TOC navigation free of customer placeholders while preserving
+    # the controlled cover and service-summary fields.
+    for node in original[7].iter(W+'t'):
+        if node.text:
+            node.text = node.text.replace('[CUSTOMER NAME]', '').replace('[CUSTOMER]', '')
     # Keep the static TOC label aligned with the body when the customer is a
     # genuine gap in the current evidence.  A dangling "for" is a template
     # placeholder, not report content.
@@ -639,7 +642,12 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             'text': 'Needs validation: some application URLs were not found in the supplied sources.',
             'suggested_command': command,
         })
-        after(tables[8], command, CREATED, 'app/platforms/viya4/report.py: deterministic URL probe')
+        _probe = after(tables[8], command, REPORT_NOTE, 'app/platforms/viya4/report.py: deterministic URL probe')
+        for _text in _probe.iter(W+'t'):
+            _meta = json.loads(_text.get(PROVENANCE_ATTR))
+            for _part in _meta.get('parts', []):
+                _part['origin'] = CREATED
+            _text.set(PROVENANCE_ATTR, json.dumps(_meta))
 
     asset = extracted.get('kustomization', {})
     asset_pending = asset.get('status') != 'observed'

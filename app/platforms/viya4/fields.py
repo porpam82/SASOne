@@ -58,10 +58,7 @@ WEB_CONTEXT_FIELDS = [
 # These fields remain in the evidence/report model, but are never manual portal questions.
 # Their values must come from the collected sources.
 PORTAL_EXCLUDED_KEYS = frozenset({
-    'identity.provider', 'identity.authentication_methods',
     'deployment.sas_work', 'deployment.cas_disk_cache',
-    'security.ingress_tls_certificate',
-    'urls.opensearch_dashboards', 'urls.grafana',
 })
 QUESTIONNAIRE_FIELDS = tuple(f for f in FIELDS if f.key not in PORTAL_EXCLUDED_KEYS)
 BY_KEY = {f.key: f for f in [*FIELDS, *WEB_CONTEXT_FIELDS]}

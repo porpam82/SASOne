@@ -1,6 +1,25 @@
 'use strict';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const worldAccess = $('.world-access');
+if (worldAccess) {
+  const datasets = {network: JSON.parse(worldAccess.dataset.networkCountries || '{}'), team: JSON.parse(worldAccess.dataset.teamCountries || '{}')};
+  const body = $('[data-map-breakdown]', worldAccess);
+  const updateMap = mode => {
+    $$('[data-map-mode]', worldAccess).forEach(button => {
+      const active = button.dataset.mapMode === mode;
+      button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
+    });
+    body.replaceChildren(...Object.entries(datasets[mode]).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).map(([code,count]) => {
+      const row = document.createElement('tr'); const country = document.createElement('td'); const total = document.createElement('td');
+      country.textContent = code; total.textContent = String(count); row.append(country,total); return row;
+    }));
+    if (!body.children.length) { const row=document.createElement('tr'); row.innerHTML='<td>UNKNOWN</td><td>0</td>'; body.append(row); }
+  };
+  $$('[data-map-mode]', worldAccess).forEach(button => button.addEventListener('click', () => updateMap(button.dataset.mapMode)));
+  updateMap('network');
+}
 const ui = key => (window.SASONE_UI?.[document.documentElement.lang] || window.SASONE_UI?.en || {})[key] || key;
 
 const copyCredentials = $('[data-copy-credentials]');

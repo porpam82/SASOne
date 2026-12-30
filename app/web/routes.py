@@ -361,9 +361,10 @@ def new_installation(request: Request):
         if key.startswith('urls.'): item['input_type'] = 'url'
         if key == 'cluster.availability_zone_scope': item['value'] = '0'
         viya_questions.append(item)
+    profile = load_preferences(request.state.user['id']).get('team_profile') or {}
     return render(request, 'new.html', max_upload=config.MAX_UPLOAD_BYTES//1024//1024,
                   viya_questions=viya_questions, environment_choices=ENVIRONMENT_CHOICES,
-                  sas94_portal_keys=SAS94_PORTAL_KEYS)
+                  sas94_portal_keys=SAS94_PORTAL_KEYS, team_profile=profile)
 
 
 @router.get('/reports', response_class=HTMLResponse)
@@ -418,7 +419,29 @@ def business_case(request: Request):
         kpi['sas94'] = conn.execute("SELECT count(*) FROM installations WHERE platform='sas94'").fetchone()[0]
         kpi['viya4'] = conn.execute("SELECT count(*) FROM installations WHERE platform='viya4'").fetchone()[0]
         kpi['hours'] = kpi['completed'] * 18
-    return render(request, 'business_case.html', kpi=kpi)
+        network = {}
+        for row in conn.execute("SELECT details FROM audit_events WHERE event='session.login'"):
+            try:
+                details = json.loads(row['details'] or '{}')
+            except (TypeError, ValueError):
+                details = {}
+            code = details.get('country') if isinstance(details, dict) else None
+            code = code if isinstance(code, str) and len(code) == 2 and code.isalpha() else 'UNKNOWN'
+            code = code.upper()
+            network[code] = network.get(code, 0) + 1
+    team = {}
+    pref_dir = config.DATA_DIR / 'preferences'
+    if pref_dir.exists():
+        for path in pref_dir.glob('*.json'):
+            try:
+                pref = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            code = pref.get('home_country') if isinstance(pref, dict) else None
+            if isinstance(code, str) and len(code) == 2 and code.isalpha():
+                code = code.upper(); team[code] = team.get(code, 0) + 1
+    return render(request, 'business_case.html', kpi=kpi, network_countries=network,
+                  team_countries=team)
 
 
 @router.get('/settings', response_class=HTMLResponse)

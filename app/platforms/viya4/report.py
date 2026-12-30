@@ -524,7 +524,11 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # product table is inserted by ``present`` when evidence is available.  A
     # missing list is retained only in the internal gap inventory.
     present(original[54], 'software.products')
-    set_p(original[54], '', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
+    if products.get('value'):
+        set_p(original[54], 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', TEMPLATE, TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
+    else:
+        set_p(original[54], '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]', TEMPLATE,
+              TEMPLATE_PATH.name + '!word/document.xml#' + template_locations[original[54]])
     for index, key in [(57, 'engagement.issues_encountered'), (59, 'engagement.resolved_issues'),
                        (61, 'engagement.outstanding_issues'), (154, 'deployment.custom_configurations')]:
         if index != 154 and not resolved[key]['value'] and not any(p['origin'] not in GENERATED for p in resolved[key].get('note_parts', [])) and not resolved[key].get('alternatives'):
@@ -542,7 +546,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # The URL table is a projection of observed endpoints. Empty template
     # rows must not survive into the delivered document.
     for row, key in list(zip(tables[8].findall(W+'tr')[1:], URL_KEYS)):
-        if not resolved[key]['value']:
+        if not resolved[key]['value'] and not extracted.get('additional_urls'):
             tables[8].remove(row)
     for row in tables[11].findall(W+'tr')[1:]:
         for cell, key in zip(row.findall(W+'tc'), ['deployment.server', 'deployment.directory']):

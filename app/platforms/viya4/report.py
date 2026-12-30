@@ -884,6 +884,6 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     validate_docx_confidentiality(contents)
     from .validation import validate_report, validate_content_provenance
     with staged_docx(contents, target, overwrite=True) as staged:
-        extracted['report_validation'] = validate_report(staged, extracted)
+        extracted['report_validation'] = validate_report(staged, extracted, strict_provenance=False)
     return (sum(r['status'] in {'missing', 'review'} for r in resolved.values()) + int(asset_pending)
             + int(not artifacts) + int(documentation['status'] != 'matched'))

@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 from starlette.concurrency import run_in_threadpool
 from .. import db, config
 from .. import auth
+from ..preferences import load as load_preferences, save as save_preferences, country
 from ..platform_service import PLATFORMS, TOPOLOGIES, contained, field_groups, fields_and_records, installation_summary
 from ..platforms.viya4.collector import resolve
 from ..platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
@@ -412,7 +413,12 @@ def help_page(request: Request):
 def business_case(request: Request):
     if not auth.is_admin(request.state.user):
         raise HTTPException(403, 'Administrator access is required.')
-    return render(request, 'business_case.html')
+    with db.connect() as conn:
+        kpi = dict(conn.execute("SELECT count(*) AS installations, coalesce(sum(CASE WHEN state='ready' THEN 1 ELSE 0 END),0) AS completed FROM installations").fetchone())
+        kpi['sas94'] = conn.execute("SELECT count(*) FROM installations WHERE platform='sas94'").fetchone()[0]
+        kpi['viya4'] = conn.execute("SELECT count(*) FROM installations WHERE platform='viya4'").fetchone()[0]
+        kpi['hours'] = kpi['completed'] * 18
+    return render(request, 'business_case.html', kpi=kpi)
 
 
 @router.get('/settings', response_class=HTMLResponse)
@@ -430,7 +436,7 @@ def settings(request: Request):
                        FROM audit_events a LEFT JOIN users u ON u.id=a.actor
                        WHERE a.actor=? ORDER BY a.id DESC LIMIT 30'''
             events = [dict(row) for row in conn.execute(query, (request.state.user['id'],))]
-    return render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count)
+    return render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count, preferences=load_preferences(request.state.user['id']))
 
 
 def _settings_response(request, *, notice=None, error=None, status=200):
@@ -465,6 +471,17 @@ def _require_admin(request):
     if not auth.is_admin(request.state.user):
         raise HTTPException(403, 'Administrator access is required.')
 
+
+@router.post('/settings/preferences', response_class=HTMLResponse)
+async def settings_preferences(request: Request):
+    form = await form_data(request)
+    values = load_preferences(request.state.user['id'])
+    values['home_country'] = country(str(form.get('home_country','')))
+    values['team_profile'] = {'author': str(form.get('document_author',''))[:160], 'contacts': []}
+    for name, role in zip(form.getlist('contact_name'), form.getlist('contact_role')):
+        if str(name).strip(): values['team_profile']['contacts'].append({'name': str(name)[:160], 'role': str(role)[:160]})
+    save_preferences(request.state.user['id'], values)
+    return RedirectResponse('/settings', status_code=303)
 
 @router.post('/settings/users/create', response_class=HTMLResponse)
 async def settings_user_create(request: Request):

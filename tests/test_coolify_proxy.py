@@ -101,7 +101,7 @@ def test_untrusted_peer_cannot_claim_https_with_forwarded_headers(isolated_data,
         response = client.post('/installations', data={'csrf': token},
                                headers={'Origin': PUBLIC_URL})
         assert response.status_code == 403
-        assert 'origem do pedido' in response.text
+        assert 'The request origin is not valid.' in response.text
 
 
 def test_internal_http_health_works_with_secure_cookies(isolated_data, monkeypatch):
@@ -112,3 +112,18 @@ def test_internal_http_health_works_with_secure_cookies(isolated_data, monkeypat
         with monkeypatch.context() as state:
             state.setattr(app.state, 'worker', SimpleNamespace(thread=None))
             assert client.get('/health').json() == {'status': 'starting'}
+
+@pytest.mark.parametrize(('lang','expected'), [
+    ('en', 'The request origin is not valid.'),
+    ('pt', 'A origem do pedido não é válida.'),
+])
+def test_origin_error_uses_localized_security_message(isolated_data, monkeypatch, lang, expected):
+    monkeypatch.setattr(config, 'COOKIE_SECURE', False)
+    with browser(PROXY_ADDRESS) as client:
+        authenticate(client)
+        token = csrf(client.get('/'))
+        response = client.post('/installations', data={'csrf': token},
+                               headers={'Origin': 'https://attacker.example', 'Accept': 'text/html'},
+                               params={'lang': lang})
+        assert response.status_code == 403
+        assert expected in response.text

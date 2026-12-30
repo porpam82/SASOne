@@ -104,8 +104,6 @@ async def http_error(request, exc):
     if request.url.path.endswith('/status') or request.url.path == '/health' or 'application/json' in request.headers.get('accept',''):
         return JSONResponse({'detail': exc.detail}, status_code=exc.status_code)
     message = exc.detail
-    if exc.status_code == 403 and message == 'The request origin is not valid.':
-        message = 'A origem do pedido não é válida.'
     response = render(request, 'error.html', message=message, status=exc.status_code)
     response.status_code = exc.status_code
     return response

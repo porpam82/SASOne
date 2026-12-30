@@ -84,6 +84,14 @@ def _project_xml(root, name, removed_parts):
             if part in removed_parts or (not allowed_html_ole and any(term in content_type for term in ('oleobject', 'activex', 'vba', 'macroenabled', 'ms-package'))):
                 root.remove(node)
                 changed = True
+    # WordprocessingML line breaks belong inside runs, never directly under
+    # paragraphs. Normalize template/generated breaks before SDK validation.
+    for paragraph in root.iter(W + 'p'):
+        for br in list(paragraph.findall(W + 'br')):
+            paragraph.remove(br)
+            run = etree.Element(W + 'r')
+            run.append(br)
+            paragraph.append(run)
     for node in list(root.iter()):
         if not isinstance(node.tag, str):
             if node.getparent() is not None:

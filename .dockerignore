@@ -17,3 +17,8 @@
 app/**/__pycache__/
 app/**/*.pyc
 !scripts/render_sas94_pagination.py
+!Dockerfile.test
+!requirements/dev.lock
+!scripts/**
+!tests/**
+!pytest.ini

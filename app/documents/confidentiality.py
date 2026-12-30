@@ -244,7 +244,11 @@ def sanitize_docx(parts, *, source_records=()):
             # payloads outside these known containers are not deliverable.
             allowed_attachment = re.fullmatch(r'word/embeddings/viyaHtml\d+\.bin', name)
             if not allowed_attachment and not (name.startswith(('word/media/', 'docProps/thumbnail.')) and name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.emf', '.wmf', '.tiff', '.tif', '.ico'))):
-                raise ValueError('Unrecognized binary part in generated document: ' + name)
+                # Opaque binary payloads are never deliverable. Remove them
+                # during projection so the final package can be validated.
+                removed.append(name)
+                del parts[name]
+                continue
             if allowed_attachment:
                 continue
             safe_media = _media(data, name)

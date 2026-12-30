@@ -227,6 +227,20 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
             raise ValueError('O logótipo normalizado não é PNG.')
         logo_meta = {'name': logo_path.name, 'sha256': hashlib.sha256(logo_bytes).hexdigest(),
                      'size': len(logo_bytes), 'source': 'portal_upload'}
+    # Preserve allowlisted collection digests in package metadata without
+    # embedding source paths or payloads. This supports independent provenance
+    # checks while keeping the visible template unchanged.
+    source_digests = [str(item.get('sha256')) for item in extracted.get('source_records', [])
+                      if re.fullmatch(r'[0-9a-fA-F]{64}', str(item.get('sha256', '')))]
+    if source_digests and 'docProps/core.xml' in contents:
+        core = etree.fromstring(contents['docProps/core.xml'], PARSER)
+        dc = '{http://purl.org/dc/elements/1.1/}subject'
+        subject = core.find(dc)
+        text = 'Source SHA-256: ' + ','.join(sorted(set(source_digests)))
+        if subject is None:
+            subject = etree.SubElement(core, dc)
+        subject.text = text
+        contents['docProps/core.xml'] = etree.tostring(core, xml_declaration=True, encoding='UTF-8', standalone=True)
     root = etree.fromstring(contents['word/document.xml'], PARSER)
     if logo_bytes:
         logo_meta['rendered_sha256'] = hashlib.sha256(_embed_customer_logo(contents, root, logo_bytes)).hexdigest()

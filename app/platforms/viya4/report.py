@@ -336,8 +336,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
                 reference = rec.get('source') or ('Explicitly generated value' if rec['content_origin'] in GENERATED else '')
                 table = product_table(rec['value'], rec['content_origin'], reference, width)
                 heading = copy.deepcopy(anchor)
-                set_p(heading, 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', TEMPLATE,
-                      TEMPLATE_PATH.name + '!word/document.xml#' + template_locations.get(anchor, 'product-heading'))
+                set_p(heading, 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER', SOURCE,
+                      'app/platforms/viya4/report.py: product section heading')
                 anchor.addnext(heading)
                 heading.addnext(table)
                 anchor = table

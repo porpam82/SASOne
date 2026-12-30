@@ -13,7 +13,7 @@ untouched during this sprint.
 | M2 — legacy cleanup and Linux package | PARTIAL | pending checkpoint commit | Linux package and route checks pass. Mixed selector: 106 passed, 18 skipped, 4 pre-existing expectation mismatches recorded below. |
 | M3 — full regression and CI alignment | PARTIAL | pending checkpoint commit | Specification traceability selector corrected. Full Docker run reached 365 passed before interruption and reported 7 failures in legacy/conflicting expectations. |
 | M4 — extraction/consolidation performance | PARTIAL | pending checkpoint commit | Read-only baseline load timing completed. Consolidation/report profiling exceeded 5 minutes in validation and was stopped with no code changes. |
-| M5 — installer UX polish | DONE | pending checkpoint commit | 12 focused frontend/UX tests passed in Python 3.12 Docker. Display-only readiness, stale-collector, and missing-server notices added. |
+| M5 — installer UX polish | DONE | `070b7ab` | 12 focused frontend/UX tests passed in Python 3.12 Docker. Docker E2E could not start because Playwright is not installed in the test image. |
 
 ## M1 changes
 
@@ -77,3 +77,6 @@ changed by M0 or M1.
 - The notices are translated in English and Portuguese and use existing CSP-safe
   server-rendered markup. No inline scripts, styles, or event handlers were
   introduced.
+- The separate `pytest -m e2e tests/e2e` attempt reported 1 skipped and 2
+  collection failures due only to `ModuleNotFoundError: playwright` in the
+  Docker image. No browser screenshots were generated or staged by this run.

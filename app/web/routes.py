@@ -711,9 +711,12 @@ def _detail_notices(job, lang):
     extracted = job.get('extracted') or {}
     if job.get('state') == 'ready' and job.get('versions'):
         fields = (extracted.get('_web_coverage') or {}).get('fields', [])
-        pending = [row for row in fields if row.get('status') in {'missing', 'review', 'not_found', 'conflict'}]
-        result['readiness'] = {'confirmed': max(0, len(fields) - len(pending)), 'pending': len(pending),
-                               'fields': [row.get('normalized_field') or row.get('field') for row in pending[:5]]}
+        if fields:
+            pending = [row for row in fields if row.get('status') in {'missing', 'review', 'not_found', 'conflict'}]
+            from .field_labels import sas94_field_label
+            labels = [sas94_field_label(row, extracted.get('hosts', [])) for row in pending[:5]]
+            result['readiness'] = {'confirmed': max(0, len(fields) - len(pending)), 'pending': len(pending),
+                                   'fields': labels}
     if job.get('platform') == 'sas94':
         from ..collector_download import package as collector_package
         current_name = collector_package()[0]
@@ -727,9 +730,29 @@ def _detail_notices(job, lang):
         older = sorted({value for version, value in versions if version < current_version})
         if older:
             result['stale_collector'] = {'current': current_name.rsplit('_v', 1)[1][:-7], 'versions': older}
-        observed = {str(item.get('hostname') or '').strip().casefold().rstrip('.') for item in extracted.get('hosts', []) if item.get('hostname')}
-        collected = {str(item.get('hostname') or '').strip().casefold().rstrip('.') for item in extracted.get('collection_packages', []) if item.get('hostname')}
-        result['missing_hosts'] = sorted(host for host in observed - collected if host)
+        def aliases(*values):
+            result = set()
+            for value in values:
+                normalized = str(value or '').strip().casefold().rstrip('.')
+                if normalized:
+                    result.add(normalized)
+                    result.add(normalized.split('.', 1)[0])
+            return result
+        observed = {}
+        for item in extracted.get('hosts', []):
+            display = str(item.get('fqdn') or item.get('hostname') or '').strip().rstrip('.')
+            for alias in aliases(item.get('hostname'), item.get('fqdn')):
+                observed[alias] = display
+        uploaded = set()
+        for package in extracted.get('collection_packages') or []:
+            uploaded.update(aliases(package.get('hostname'), package.get('fqdn'), package.get('collection_host')))
+        for source in extracted.get('sources') or []:
+            uploaded.update(aliases(source.get('collection_host'), source.get('hostname'), source.get('fqdn')))
+        # Older archives can lack package/source host metadata. There is no
+        # defensible missing-server claim in that case.
+        if uploaded:
+            missing = {display for alias, display in observed.items() if alias not in uploaded}
+            result['missing_hosts'] = sorted(missing)
     return result
 
 

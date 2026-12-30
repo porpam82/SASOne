@@ -8,7 +8,7 @@ def test_ready_readiness_notice_uses_persisted_coverage_only():
                {'field': 'needs-review', 'status': 'review'},
            ]}}}
     notices = _detail_notices(job, 'en')
-    assert notices['readiness'] == {'confirmed': 1, 'pending': 1, 'fields': ['needs-review']}
+    assert notices['readiness'] == {'confirmed': 1, 'pending': 1, 'fields': ['Needs-review']}
 
 
 def test_stale_collector_and_missing_server_notices_are_non_blocking(monkeypatch):
@@ -22,3 +22,26 @@ def test_stale_collector_and_missing_server_notices_are_non_blocking(monkeypatch
     assert notices['stale_collector']['current'] == '5.2.68'
     assert notices['stale_collector']['versions'] == ['5.2.67']
     assert notices['missing_hosts'] == ['compute.example.test']
+
+
+def test_missing_hosts_matches_short_name_to_fqdn(monkeypatch):
+    monkeypatch.setattr('app.collector_download.package', lambda: ('SAS94_Collector_v5.2.68.tar.gz', b'', ''))
+    job = {'platform': 'sas94', 'state': 'ready', 'versions': [{'number': 1}], 'extracted': {
+        'hosts': [{'hostname': 'sasserver01', 'fqdn': 'sasserver01.engage.sas.com'}],
+        'collection_packages': [{'collection_host': 'sasserver01.engage.sas.com'}],
+    }}
+    assert _detail_notices(job, 'en')['missing_hosts'] == []
+
+
+def test_legacy_bundle_without_collection_host_metadata_has_no_missing_claim(monkeypatch):
+    monkeypatch.setattr('app.collector_download.package', lambda: ('SAS94_Collector_v5.2.68.tar.gz', b'', ''))
+    job = {'platform': 'sas94', 'state': 'ready', 'versions': [{'number': 1}], 'extracted': {
+        'hosts': [{'hostname': 'legacy-host'}], 'collection_packages': [], 'sources': []}}
+    assert _detail_notices(job, 'en')['missing_hosts'] == []
+
+
+def test_viya_without_web_coverage_does_not_render_zero_readiness():
+    job = {'platform': 'viya4', 'state': 'ready', 'versions': [{'number': 1}],
+           'extracted': {'summary': {'namespace': 'viya-test'}}}
+    notices = _detail_notices(job, 'en')
+    assert notices['readiness'] is None

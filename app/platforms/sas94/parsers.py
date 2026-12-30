@@ -47,10 +47,23 @@ def safe_value(value, *, _string_cache=None):
     if value is None or isinstance(value, (bool, int, float)):
         return value
     if isinstance(value, dict):
-        return {str(k): safe_value(v, _string_cache=_string_cache) for k, v in value.items()
-                if not SECRET_KEY.search(str(k))}
-    if isinstance(value, (list, tuple)):
-        return [safe_value(v, _string_cache=_string_cache) for v in value]
+        changed = False
+        result = {}
+        for key, child in value.items():
+            text_key = str(key)
+            if text_key != key or SECRET_KEY.search(text_key):
+                changed = True
+                continue
+            safe_child = safe_value(child, _string_cache=_string_cache)
+            if safe_child is not child:
+                changed = True
+            result[text_key] = safe_child
+        return result if changed else value
+    if isinstance(value, list):
+        result = [safe_value(child, _string_cache=_string_cache) for child in value]
+        return result if any(child is not original for child, original in zip(result, value)) else value
+    if isinstance(value, tuple):
+        return [safe_value(child, _string_cache=_string_cache) for child in value]
     value = str(value)
     if len(value) > 8192 or '\x00' in value:
         return None

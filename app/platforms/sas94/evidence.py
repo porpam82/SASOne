@@ -710,8 +710,16 @@ def validate_bundle(bundle):
     # repeated immutable strings share sanitation work inside this one call;
     # dictionaries/lists and subsequent validations are always re-evaluated.
     string_cache = {}
+    object_cache = {}
     def checked_value(value):
-        return safe_value(value, _string_cache=string_cache)
+        if isinstance(value, (dict, list)):
+            cached = object_cache.get(id(value))
+            if cached is not None and cached[0] is value:
+                return cached[1]
+        result = safe_value(value, _string_cache=string_cache)
+        if isinstance(value, (dict, list)):
+            object_cache[id(value)] = (value, result)
+        return result
     if bundle.get('schema') != SCHEMA:
         errors.append('unsupported_schema')
     verification_records = set()

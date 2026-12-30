@@ -147,6 +147,11 @@ engineering items for `configuration_baseline.REFERENCES`, host-identity
 multi-machine gate integration, and extraction/consolidation performance without
 changing evidence semantics.
 
+## Overnight Phase 2 verification
+
+The isolated overnight branch completed the browser-key rebrand, Linux-only collector packaging, and display-only installer notices. Read-only SAS 9.4 profiling on copied inputs measured 168.350 seconds to load the single-server archive and 189.999 seconds to load the three client archives before the optimization attempt. The optimized branch measured 169.718 seconds and 195.400 seconds respectively, plus 96.680 seconds for single-server consolidation and 53.568 seconds for client consolidation. These timings are observational only. A complete before/after DOCX equivalence run was not completed, so no performance improvement or document-equivalence claim is made.
+Focused verification after the notice and sanitation changes passed 11 frontend/UX tests and 55 SAS 9.4 evidence/provenance tests with 1 expected skip. The full offline specification runner was started in a network-disabled Python 3.12 container but interrupted before completion because the linked suite exceeded the available session window. Its result is therefore not reported as passed.
+
 ## Future product backlog
 
 The following owner-approved ideas are ordered for future planning after the

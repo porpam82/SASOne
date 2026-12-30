@@ -11,3 +11,6 @@ COPY requirements/runtime.lock /tmp/requirements-runtime.lock
 COPY requirements/dev.lock /tmp/requirements-dev.lock
 RUN pip install --no-cache-dir -r /tmp/requirements-runtime.lock -r /tmp/requirements-dev.lock
 WORKDIR /workspace
+COPY scripts/openxml /workspace/scripts/openxml
+RUN dotnet build /workspace/scripts/openxml/Validator.csproj --configuration Release --no-restore || dotnet build /workspace/scripts/openxml/Validator.csproj --configuration Release
+COPY . /workspace

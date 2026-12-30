@@ -1,0 +1,9 @@
+.git
+.git/**
+backups
+backups/**
+diagnostics
+diagnostics/**
+.pytest_cache
+**/__pycache__
+*.pyc

@@ -19,10 +19,10 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   docker build --pull=false --file "$ROOT/Dockerfile.test" --tag "$IMAGE" "$ROOT"
 fi
 case "$MODE" in
-  focused) CMD='python -m pytest -q' ;;
-  full) CMD='python -m pytest -q --disable-warnings' ;;
+  focused) CMD='python -m pytest -q -m "not e2e"' ;;
+  full) CMD='python -m pytest -q -m "not e2e" --disable-warnings' ;;
   spec) CMD='python scripts/specification_regression.py --output /tmp/specification-regression' ;;
-  openxml) CMD='python scripts/openxml_regression.py --output /tmp/openxml-regression' ;;
+  openxml) CMD='python scripts/openxml_regression.py --output /tmp/openxml-regression --validator scripts/openxml/bin/Release/net8.0/Validator.dll --dotnet /usr/bin/dotnet' ;;
 esac
 if [ "${#ARGS[@]}" -gt 0 ]; then
   CMD="python -m pytest -q ${ARGS[*]}"

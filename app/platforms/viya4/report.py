@@ -822,17 +822,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
 
     # Never carry template tokens into a deterministic report. Missing values
     # remain in the internal gap inventory and are handled by the portal later.
-    template_tokens = ('[ Insert SAS Solution name ]', '[INSERT CUSTOMER NAME OR LOGO]',
-                           '[CUSTOMER NAME]', '[CUSTOMER]')
-        # Unresolved approved template markers remain visible for operator
-        # completion. Resolved fields have already replaced their markers above.
-    # Placeholder text may be split across Word runs. Remove any remaining
-    # fragments deterministically when the real product table is present.
-        for paragraph_node in root.iter(W+'p'):
-            if ('LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER' in text_of(paragraph_node)
-                    and not paragraph_node.getparent().tag == W+'body'):
-                set_p(paragraph_node, '', TEMPLATE,
-                      TEMPLATE_PATH.name + '!word/document.xml#product-placeholder')
+    # Unresolved approved template markers remain visible for operator
+    # completion. Resolved fields have already replaced their markers above.
+    for paragraph_node in root.iter(W+'p'):
+        if ('LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER' in text_of(paragraph_node)
+                and paragraph_node.getparent().tag != W+'body'):
+            set_p(paragraph_node, '', TEMPLATE,
+                  TEMPLATE_PATH.name + '!word/document.xml#product-placeholder')
 
     extracted['report_review'] = report_review
     for i, xml in immutable.items():

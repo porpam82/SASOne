@@ -824,24 +824,8 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # remain in the internal gap inventory and are handled by the portal later.
     template_tokens = ('[ Insert SAS Solution name ]', '[INSERT CUSTOMER NAME OR LOGO]',
                            '[CUSTOMER NAME]', '[CUSTOMER]')
-    for node in root.iter(W+'t'):
-        if node.text:
-            cleaned = node.text
-            for token in template_tokens:
-                cleaned = cleaned.replace(token, '')
-            if cleaned != node.text:
-                node.text = cleaned
-                raw = node.get(PROVENANCE_ATTR)
-                if raw:
-                    metadata = json.loads(raw)
-                    if 'parts' in metadata:
-                        metadata['parts'] = [part for part in metadata['parts'] if part.get('text')]
-                        if metadata['parts']:
-                            metadata['parts'][0]['text'] = cleaned
-                            metadata['parts'] = [metadata['parts'][0]]
-                    else:
-                        metadata['text'] = cleaned
-                    node.set(PROVENANCE_ATTR, json.dumps(metadata))
+        # Unresolved approved template markers remain visible for operator
+        # completion. Resolved fields have already replaced their markers above.
     # Placeholder text may be split across Word runs. Remove any remaining
     # fragments deterministically when the real product table is present.
         for paragraph_node in root.iter(W+'p'):

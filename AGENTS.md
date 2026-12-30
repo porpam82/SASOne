@@ -1,3 +1,7 @@
+# Quick Start / Warm-Up
+
+Read [docs/START_HERE_WARMUP.md](docs/START_HERE_WARMUP.md) and use [scripts/test_in_docker.sh](scripts/test_in_docker.sh) for reproducible verification.
+
 # Permanent SAS 9.4 report rules
 
 The original approved Word template and explicit owner amendments are authoritative.

@@ -520,7 +520,7 @@ def set_language(request: Request, lang: str):
     if not target.startswith('/') or target.startswith('//'):
         target = '/'
     response = RedirectResponse(target, status_code=303)
-    response.set_cookie('viyadocsas_lang', lang, max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
+    response.set_cookie('sasone_lang', lang, max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
     return response
 
 

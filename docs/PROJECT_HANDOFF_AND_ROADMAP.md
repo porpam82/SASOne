@@ -9,6 +9,17 @@ including customer data, private evidence, credentials, or deployment secrets.
 The current baseline is the SASOne platform on the `feature/viya4-support-recovered`
 branch. The same source supports the following controlled workflows.
 
+### Target production and staging topology
+
+The planned canonical production endpoint is `https://sasone.porpamtech.com`
+deployed from `main`, backed by the isolated `sasone-prod-data` volume and its
+R2 backup policy. Staging and QA will use `https://sasone-staging.porpamtech.com`
+from the `staging` branch and the separate `sasone-staging-data` volume, with
+Cloudflare Access enabled when the owner requires an additional gate. The GitHub
+repository rename from `porpam82/ViyaDocSAS` to `porpam82/SASOne` remains an
+interactive owner-approved cutover. Until then, the existing repository name and
+Coolify branch configuration remain unchanged.
+
 ### SAS 9.4 Linux
 
 - The `/collectors` portal builds and serves the dynamic `SAS94_Collector_v5.2.68`
@@ -135,6 +146,27 @@ scanning, and evaluate CodeRabbit review automation. Complete the deferred SAS 9
 engineering items for `configuration_baseline.REFERENCES`, host-identity
 multi-machine gate integration, and extraction/consolidation performance without
 changing evidence semantics.
+
+## Future product backlog
+
+The following owner-approved ideas are ordered for future planning after the
+current hardening and cleanup work.
+
+1. Add a Report Readiness panel with missing-server detection and a stale-
+   collector notice before delivery.
+2. Save reusable SAS team member profiles in `/settings`.
+3. Add GDPR controls to purge raw inputs after delivery with configurable
+   30, 90, or 180 day retention.
+4. Add Version Delta comparison for upgrades, hotfixes, and licence changes.
+5. Add a real anonymous usage KPI card to `/business-case`.
+6. Integrate a deterministic SAS 9.4 technical knowledge base sourced from the
+   approved SAS documentation set. Initial targets are automatic Web
+   Authentication and SSO `jaas.config` detection, expanded deterministic
+   Custom Configuration reason mappings, and collector noise reduction.
+7. Build the native SAS Viya 4 collector described below.
+8. Complete CI quality and security automation with Ruff, ShellCheck, Bandit,
+   pip-audit, Dependabot, secret scanning, branch protection, optional
+   CodeRabbit review, and Coolify uptime alerts.
 
 ## Official Phase 2 TODO: native SAS Viya 4 collector
 

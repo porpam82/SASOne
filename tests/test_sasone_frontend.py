@@ -12,7 +12,7 @@ def test_sasone_navigation_and_new_viya_questionnaire(isolated_data):
         page = html.fromstring(client.get('/installations/new').text)
         assert page.get('lang') == 'en'
         assert [link.text_content().strip() for link in page.xpath('//nav[@aria-label="Primary navigation"]/a')] == [
-            'Installations', 'Collectors', 'Help', 'Settings']
+            'Installations', 'Collectors', 'Business Case', 'Help', 'Settings']
         names = {node.get('name').rsplit('__', 1)[0] for node in page.xpath('//section[@data-viya-questionnaire]//*[@name]')}
         assert 'cluster.infrastructure_as_code_owner' in names
         assert not {'identity.provider', 'identity.authentication_methods', 'deployment.sas_work',
@@ -27,7 +27,7 @@ def test_language_toggle_sets_cookie_and_detail_has_two_collapsed_editor_cards(i
     with TestClient(app) as client:
         authenticate(client)
         response = client.get('/language/pt?next=/installations/new', follow_redirects=False)
-        assert response.status_code == 303 and 'viyadocsas_lang=pt' in response.headers['set-cookie']
+        assert response.status_code == 303 and 'sasone_lang=pt' in response.headers['set-cookie']
         token = csrf(client.get('/'))
         response = client.post('/installations', data={'csrf': token, 'name': 'SASOne UI'},
                                files={'archive': ('fixture.tgz', package_bytes())})

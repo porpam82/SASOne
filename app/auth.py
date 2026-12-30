@@ -15,8 +15,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from . import config, db
 
 
-SESSION_COOKIE = 'viyadocsas_session'
-LOGIN_CSRF_COOKIE = 'viyadocsas_login_csrf'
+SESSION_COOKIE = 'sasone_session'
+LOGIN_CSRF_COOKIE = 'sasone_login_csrf'
 HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2, type=Type.ID)
 _DUMMY_HASH = HASHER.hash(secrets.token_urlsafe(32))
 # Argon2 uses 64 MiB per invocation. Bound online verification independently of

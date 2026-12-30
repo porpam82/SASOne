@@ -90,7 +90,7 @@ def test_portuguese_processing_progress_and_download_names(isolated_data):
         user = auth.session_user(client.cookies[auth.SESSION_COOKIE])
         ident = db.create('workspace', 'Progress fixture', 'fixture.tgz', owner_id=user['id'], platform='sas94')
         db.update(ident, state='extracting', stage='verification')
-        client.cookies.set('viyadocsas_lang', 'pt')
+        client.cookies.set('sasone_lang', 'pt')
         response = client.get(f'/installations/{ident}/status')
         assert response.status_code == 200
         assert response.json()['stage_label'].startswith('A verificar')

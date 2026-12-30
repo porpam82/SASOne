@@ -43,7 +43,7 @@ async def browser_context(request,call_next):
         login_token=secrets.token_urlsafe(32)
     request.state.csrf=auth.csrf(session_token if user else login_token)
     requested_language=request.query_params.get('lang')
-    request.state.lang=requested_language if requested_language in {'en','pt'} else request.cookies.get('viyadocsas_lang','en')
+    request.state.lang=requested_language if requested_language in {'en','pt'} else request.cookies.get('sasone_lang','en')
     if request.state.lang not in {'en','pt'}:
         request.state.lang='en'
     # A stable user-backed workspace is only a storage compatibility key.
@@ -72,7 +72,7 @@ async def browser_context(request,call_next):
     response.headers['Referrer-Policy']='same-origin'
     response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     if request.query_params.get('lang') in {'en','pt'}:
-        response.set_cookie('viyadocsas_lang', request.query_params['lang'], max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
+        response.set_cookie('sasone_lang', request.query_params['lang'], max_age=31536000, secure=config.COOKIE_SECURE, httponly=False, samesite='lax')
     return response
 
 

@@ -2,7 +2,7 @@
 (() => {
   document.documentElement.classList.add('js');
   let preference = 'light';
-  try { const stored = localStorage.getItem('viyadocsas-theme'); if (['light', 'dark', 'system'].includes(stored)) preference = stored; } catch (_) {}
+  try { const stored = localStorage.getItem('sasone-theme'); if (['light', 'dark', 'system'].includes(stored)) preference = stored; } catch (_) {}
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   function apply(value) {
     preference = value;
@@ -15,7 +15,7 @@
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-theme-select]')) return;
     apply(event.target.value);
-    try { localStorage.setItem('viyadocsas-theme', preference); } catch (_) {}
+    try { localStorage.setItem('sasone-theme', preference); } catch (_) {}
   });
   document.addEventListener('DOMContentLoaded', () => apply(preference));
 })();

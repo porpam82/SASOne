@@ -1,0 +1,30 @@
+# Overnight SASOne Phase 2 Progress
+
+This checkpoint is updated and committed after each milestone on the isolated
+branch `feature/overnight-sasone-phase2`. Production branches and Coolify remain
+untouched during this sprint.
+
+## Milestone status
+
+| Milestone | Status | Commit | Verification |
+|---|---|---|---|
+| M0 — rollback and isolation | DONE | `58dd833` baseline | Tag `baseline/pre-overnight-v2-20261230` and external backup `/opt/viyadocsas/backups/pre-overnight-v2-20261230.tar.gz` created. Branch isolation verified. |
+| M1 — SASOne browser keys and roadmap | DONE | pending checkpoint commit | Python 3.12 Docker focused auth/frontend run: 31 passed, 4 warnings. |
+| M2 — legacy cleanup and Linux package | NEXT | — | Not started. |
+| M3 — full regression and CI alignment | NEXT | — | Not started. |
+| M4 — extraction/consolidation performance | NEXT | — | Not started. |
+| M5 — installer UX polish | NEXT | — | Not started. |
+
+## M1 changes
+
+- Renamed browser-visible session and login CSRF cookies to `sasone_session` and
+  `sasone_login_csrf`.
+- Renamed the language cookie to `sasone_lang` and the theme local-storage key to
+  `sasone-theme`.
+- Updated the affected frontend tests to assert the new browser identifiers.
+- Added the owner-approved production/staging topology and future product
+  backlog to `docs/PROJECT_HANDOFF_AND_ROADMAP.md` while retaining the existing
+  Viya 4 collector contract and checklist.
+
+No production branch, deployment, live data volume, or Coolify setting was
+changed by M0 or M1.

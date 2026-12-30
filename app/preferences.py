@@ -4,9 +4,11 @@ import json, os, re, tempfile
 from pathlib import Path
 from .config import DATA_DIR
 _SAFE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
-def _path(user_id):
+def _path(user_id, create=False):
     if not isinstance(user_id,str) or not _SAFE.fullmatch(user_id): raise ValueError('Invalid user id')
-    root=DATA_DIR/'preferences'; root.mkdir(parents=True,exist_ok=True,mode=0o700); root.chmod(0o700)
+    root=DATA_DIR/'preferences'
+    if create:
+        root.mkdir(parents=True,exist_ok=True,mode=0o700); root.chmod(0o700)
     return root/f'{user_id}.json'
 def load(user_id):
     p=_path(user_id)
@@ -14,7 +16,7 @@ def load(user_id):
     with p.open(encoding='utf-8') as f: value=json.load(f)
     return value if isinstance(value,dict) else {}
 def save(user_id, values):
-    p=_path(user_id); clean=dict(values)
+    p=_path(user_id, create=True); clean=dict(values)
     country=clean.get('home_country')
     if country is not None and (not isinstance(country,str) or not re.fullmatch(r'[A-Z]{2}',country)): clean.pop('home_country',None)
     fd,tmp=tempfile.mkstemp(prefix='.pref-',dir=str(p.parent),text=True)

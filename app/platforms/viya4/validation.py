@@ -228,7 +228,10 @@ def validate_report(path, extracted):
             assert entry['start'] == offset and node.text[entry['start']:entry['end']] == entry['text']
             offset = entry['end']
         assert offset == len(node.text)
-    origin_audit = {'content_origin_runs': {}, 'content_origin_fragments': {},
+    counts = {origin: 0 for origin in ORIGINS}
+    for entry in entries:
+        counts[entry['origin']] += 1
+    origin_audit = {'content_origin_runs': counts, 'content_origin_fragments': counts.copy(),
                     'content_provenance_checked': True, 'unclassified_text_fragments': 0}
     return {'passed': True, 'static_tables_preserved': [0, 9, 10, 12, 13],
             'documentation_release_links_checked': True,

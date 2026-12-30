@@ -823,8 +823,7 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
     # Never carry template tokens into a deterministic report. Missing values
     # remain in the internal gap inventory and are handled by the portal later.
     template_tokens = ('[ Insert SAS Solution name ]', '[INSERT CUSTOMER NAME OR LOGO]',
-                       '[CUSTOMER NAME]', '[CUSTOMER]',
-                       '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]')
+                           '[CUSTOMER NAME]', '[CUSTOMER]')
     for node in root.iter(W+'t'):
         if node.text:
             cleaned = node.text

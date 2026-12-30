@@ -80,12 +80,12 @@ def login(username, password, address, country_code='UNKNOWN'):
     if not _KDF_SLOTS.acquire(blocking=False):
         return None, None, _KDF_BUSY_RETRY_SECONDS
     try:
-        return _login_attempt(username, password, address)
+        return _login_attempt(username, password, address, country_code)
     finally:
         _KDF_SLOTS.release()
 
 
-def _login_attempt(username, password, address):
+def _login_attempt(username, password, address, country_code='UNKNOWN'):
     timestamp = int(time.time())
     username = username.strip()[:80]
     keys = _throttle_keys(username, address)

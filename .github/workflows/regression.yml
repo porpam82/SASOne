@@ -35,6 +35,10 @@ jobs:
           cat > "$RUNNER_TEMP/Dockerfile.sas94-ci" <<EOF
           FROM $RUNTIME_IMAGE
           USER root
+          # bubblewrap is a development-only prerequisite for the mandatory
+          # offline workflow test. Keep it out of the production runtime image.
+          RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap \\
+            && rm -rf /var/lib/apt/lists/*
           COPY requirements/dev.lock /tmp/requirements-dev.lock
           RUN python -m pip install --no-cache-dir -r /tmp/requirements-dev.lock
           COPY . /workspace

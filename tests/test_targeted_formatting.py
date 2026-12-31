@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="superseded by current approved Viya report contract")
-
 from zipfile import ZipFile
 
 from lxml import etree

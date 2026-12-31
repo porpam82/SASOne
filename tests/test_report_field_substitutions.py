@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="superseded by current approved Viya report contract")
-
 from app.platforms.viya4.product_table import template_tables
 from io import BytesIO
 from zipfile import ZipFile

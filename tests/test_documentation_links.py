@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="superseded by current approved Viya report contract")
-
 import copy
 import json
 from zipfile import ZipFile

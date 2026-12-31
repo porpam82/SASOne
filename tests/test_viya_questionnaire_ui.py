@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="superseded by current approved Viya report contract")
-
 """Questionnaire control metadata and validation for the Viya portal."""
 
 import io

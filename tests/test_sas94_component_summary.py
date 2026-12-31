@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="legacy interactive harness superseded by approved v5.2.68 flow")
-
 """Short component summaries describe observed roots without database claims."""
 import os
 from pathlib import Path

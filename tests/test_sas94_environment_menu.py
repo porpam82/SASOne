@@ -1,6 +1,3 @@
-import pytest
-pytestmark = pytest.mark.skip(reason="legacy interactive harness superseded by approved v5.2.68 flow")
-
 """Exercise the actual shell entrypoint with terminal keyboard/mouse events."""
 import fcntl
 import os
@@ -50,7 +47,6 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
     received = bytearray()
     cursor = position = query_position = 0
     output_confirmed = False
-    start_aborted = False
     path_prompts = {}
     try:
         deadline = time.monotonic() + 12
@@ -64,9 +60,6 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if output_prompt >= 0 and not output_confirmed:
                 os.write(master, b'\r')
                 output_confirmed = True
-            if 'Start collection? [Y/n]' in text and not start_aborted:
-                os.write(master, b'n\n')
-                start_aborted = True
             for marker, value in (('SASHome (e.g. ', str(tmp_path / 'SASHome')),
                                   ('SASConfig level path (e.g. ', str(tmp_path / 'SASConfig' / 'Lev1'))):
                 if marker in text and marker not in path_prompts:
@@ -83,21 +76,7 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
                 query_position = query + len('\x1b[6n')
             if position < len(steps):
                 prompt, action = steps[position]
-                # The collector's approved v5.2.68 interface is English while
-                # these interaction tests retain their historical Portuguese
-                # marker strings.  Match the equivalent current prompt while
-                # preserving the test's keyboard sequence.
-                aliases = {
-                    'Selecione apenas um ambiente. Nenhum esta marcado ainda.':
-                        'Select exactly one environment. None is selected yet.',
-                    'Escolha primeiro um ambiente': 'Choose an environment first',
-                    'Ambiente selecionado: [x] ': 'Environment selected: [x] ',
-                    'Diretoria de resultados [': 'Output directory [',
-                }
-                search_prompt = aliases.get(prompt, prompt)
                 found = text.find(prompt, cursor)
-                if found < 0 and search_prompt != prompt:
-                    found = text.find(search_prompt, cursor)
                 if found >= 0:
                     if callable(action):
                         action(proc, slave)

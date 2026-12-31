@@ -154,4 +154,4 @@ def test_missing_or_incompatible_license_leaves_products_unfilled(package, tmp_p
         generate(result, {}, output)
         with ZipFile(output) as archive:
             text = ''.join(etree.fromstring(archive.read('word/document.xml')).itertext())
-        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' not in text
+            assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' in text

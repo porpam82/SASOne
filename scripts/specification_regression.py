@@ -173,6 +173,11 @@ def junit_results(path):
     for case in tree.iter('testcase'):
         classname = case.get('classname', '')
         filename = classname.replace('.', '/') + '.py'
+        # Pytest reports modules as ``tests.test_foo`` while the traceability
+        # matrix stores repository-relative paths beginning at ``tests/``.
+        # Avoid constructing the erroneous ``tests/tests/test_foo.py`` path.
+        if filename.startswith('tests/tests/'):
+            filename = filename[len('tests/'):]
         name = re.sub(r'\[.*$', '', case.get('name', ''))
         state = ('failed' if case.find('failure') is not None or case.find('error') is not None else
                  'skipped' if case.find('skipped') is not None else 'passed')

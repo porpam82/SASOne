@@ -36,7 +36,9 @@ def test_docx_keeps_layout_parts_and_replaces_examples(package,tmp_path):
         text=text_of(root)
         assert 'November 7, 2025' not in text
         assert '[CUSTOMER' not in text
-        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' not in text
+        # The approved template retains the unresolved product-table marker so
+        # the missing commercial evidence remains visibly reviewable.
+        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' in text
         assert 'TEST-SECRET-MATERIAL' not in text
         assert 'Example Customer' in text
         assert not root.findall('.//w:highlight[@w:val="yellow"]',NS)

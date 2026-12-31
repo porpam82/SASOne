@@ -101,6 +101,33 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         assert [a.text_content().strip() for a in lxml_html.fromstring(regular_help.text).xpath('//nav[@aria-label="Primary navigation"]/a')] == ['Installations', 'Collectors', 'Help', 'Settings']
 
 
+def test_saved_team_profile_prefills_new_installation_and_country_is_optional(isolated_data):
+    from app.preferences import load
+    with TestClient(app) as client:
+        authenticate(client)
+        token = csrf(client.get('/settings'))
+        saved = client.post('/settings/preferences', data={
+            'csrf': token, 'home_country': 'PT', 'document_author': 'SAS Operator',
+            'contact_name': ['Ana Silva', 'Bruno Costa'],
+            'contact_role': ['SAS Architect', 'Technical Lead'],
+        })
+        assert saved.status_code == 200
+        from app import db
+        with db.connect() as conn:
+            user_id = conn.execute('SELECT id FROM users LIMIT 1').fetchone()[0]
+        pref = load(user_id)
+        assert pref['home_country'] == 'PT'
+        assert [c['name'] for c in pref['team_profile']['contacts']] == ['Ana Silva', 'Bruno Costa']
+        page = client.get('/installations/new')
+        assert page.status_code == 200
+        assert page.text.count('value="Ana Silva"') == 1
+        assert page.text.count('value="Bruno Costa"') == 1
+        assert 'value="SAS Operator"' in page.text
+        token = csrf(client.get('/settings'))
+        client.post('/settings/preferences', data={'csrf': token, 'home_country': '', 'document_author': ''})
+        assert 'home_country' not in load(user_id)
+
+
 def test_micro_frontend_contracts_are_present():
     from app.web.i18n import TRANSLATIONS
     assert TRANSLATIONS['en']['per_upload'] == 'per upload'

@@ -17,7 +17,7 @@ from starlette.datastructures import UploadFile
 from starlette.concurrency import run_in_threadpool
 from .. import db, config
 from .. import auth
-from ..preferences import load as load_preferences, save as save_preferences, country
+from ..preferences import load as load_preferences, save as save_preferences
 from ..platform_service import PLATFORMS, TOPOLOGIES, contained, field_groups, fields_and_records, installation_summary
 from ..platforms.viya4.collector import resolve
 from ..platforms.viya4.questionnaire import export_workbook, import_workbook, merge_answers
@@ -447,6 +447,7 @@ def business_case(request: Request):
 @router.get('/settings', response_class=HTMLResponse)
 def settings(request: Request):
     users = auth.list_users() if auth.is_admin(request.state.user) else []
+    user_preferences = {account['id']: load_preferences(account['id']) for account in users}
     active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
     with db.connect() as conn:
         if auth.is_admin(request.state.user):
@@ -459,11 +460,12 @@ def settings(request: Request):
                        FROM audit_events a LEFT JOIN users u ON u.id=a.actor
                        WHERE a.actor=? ORDER BY a.id DESC LIMIT 30'''
             events = [dict(row) for row in conn.execute(query, (request.state.user['id'],))]
-    return render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count, preferences=load_preferences(request.state.user['id']))
+    return render(request, 'settings.html', audit_events=events, users=users, user_preferences=user_preferences, active_admin_count=active_admin_count, preferences=load_preferences(request.state.user['id']))
 
 
 def _settings_response(request, *, notice=None, error=None, status=200):
     users = auth.list_users() if auth.is_admin(request.state.user) else []
+    user_preferences = {account['id']: load_preferences(account['id']) for account in users}
     active_admin_count = sum(1 for account in users if account['role'] == 'admin' and account['is_active'])
     with db.connect() as conn:
         if auth.is_admin(request.state.user):
@@ -484,7 +486,7 @@ def _settings_response(request, *, notice=None, error=None, status=200):
         'You cannot disable your own account.': 'self_disable', 'User does not exist.': 'user_not_found',
         'Password does not meet the configured length policy.': 'password_policy',
     }
-    response = render(request, 'settings.html', audit_events=events, users=users, active_admin_count=active_admin_count, user_notice=notice, user_error=error_keys.get(str(error), error), status=status)
+    response = render(request, 'settings.html', audit_events=events, users=users, user_preferences=user_preferences, active_admin_count=active_admin_count, user_notice=notice, user_error=error_keys.get(str(error), error), preferences=load_preferences(request.state.user['id']), status=status)
     response.status_code = status
     response.headers['Cache-Control'] = 'no-store'
     return response
@@ -499,11 +501,33 @@ def _require_admin(request):
 async def settings_preferences(request: Request):
     form = await form_data(request)
     values = load_preferences(request.state.user['id'])
-    values['home_country'] = country(str(form.get('home_country','')))
+    raw_country = str(form.get('home_country', '') or '').strip().upper()
+    if raw_country and raw_country not in {'XX', 'T1'} and len(raw_country) == 2 and raw_country.isalpha():
+        values['home_country'] = raw_country
+    else:
+        values.pop('home_country', None)
     values['team_profile'] = {'author': str(form.get('document_author',''))[:160], 'contacts': []}
     for name, role in zip(form.getlist('contact_name'), form.getlist('contact_role')):
         if str(name).strip(): values['team_profile']['contacts'].append({'name': str(name)[:160], 'role': str(role)[:160]})
     save_preferences(request.state.user['id'], values)
+    return RedirectResponse('/settings', status_code=303)
+
+
+@router.post('/settings/users/{user_id}/preferences', response_class=HTMLResponse)
+async def settings_user_preferences(request: Request, user_id: str):
+    """Allow administrators to maintain the optional office country for a user."""
+    _require_admin(request)
+    form = await form_data(request)
+    try:
+        values = load_preferences(user_id)
+        raw_country = str(form.get('home_country', '') or '').strip().upper()
+        if raw_country and raw_country not in {'XX', 'T1'} and len(raw_country) == 2 and raw_country.isalpha():
+            values['home_country'] = raw_country
+        else:
+            values.pop('home_country', None)
+        save_preferences(user_id, values)
+    except (ValueError, OSError):
+        return _settings_response(request, error='User does not exist.', status=400)
     return RedirectResponse('/settings', status_code=303)
 
 @router.post('/settings/users/create', response_class=HTMLResponse)

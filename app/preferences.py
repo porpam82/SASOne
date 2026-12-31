@@ -2,11 +2,11 @@
 from __future__ import annotations
 import json, os, re, tempfile
 from pathlib import Path
-from .config import DATA_DIR
+from . import config
 _SAFE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 def _path(user_id, create=False):
     if not isinstance(user_id,str) or not _SAFE.fullmatch(user_id): raise ValueError('Invalid user id')
-    root=DATA_DIR/'preferences'
+    root=config.DATA_DIR/'preferences'
     if create:
         root.mkdir(parents=True,exist_ok=True,mode=0o700); root.chmod(0o700)
     return root/f'{user_id}.json'

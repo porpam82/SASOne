@@ -36,7 +36,7 @@ jobs:
           FROM $RUNTIME_IMAGE
           USER root
           # bubblewrap is a development-only prerequisite for the mandatory
-          # workflow test. Keep it out of the production runtime image.
+          # network-isolated test. Keep it out of the production runtime image.
           RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap \\
             && rm -rf /var/lib/apt/lists/*
           COPY requirements/dev.lock /tmp/requirements-dev.lock

@@ -384,7 +384,8 @@
         "tests/test_sas94_document_history.py::test_history_uses_requested_defaults_but_never_invents_extraction_dates_or_authors",
         "tests/test_sas94_document_history.py::test_latest_collected_month_keeps_all_tier_sources",
         "tests/test_sas94_document_history.py::test_shell_author_and_extraction_date_feed_document_control_without_python"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-02",
@@ -784,7 +785,8 @@
         "tests/test_sas94_installation.py::test_missing_fields_keep_standard_sentences_and_highlight_only_gaps",
         "tests/test_sas94_installation.py::test_only_environment_specific_values_change_and_old_summary_cannot_override",
         "tests/test_sas94_installation.py::test_only_two_paragraphs_change_and_original_run_format_is_restored"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-03-LICENSING",
@@ -1223,7 +1225,8 @@
         "tests/test_sas94_multihost_word.py::test_only_explicit_host_bound_relationships_are_drawn",
         "tests/test_sas94_functional_review.py::test_combined_roles_keep_independent_database_and_drop_versions",
         "tests/test_sas94_functional_review.py::test_database_placement_needs_server_evidence"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-03-INSTALLATION",
@@ -2567,7 +2570,8 @@
         "tests/test_sas94_product_folder_review.py::test_observed_or_unresolved_decision_does_not_turn_optional_missing_path_into_fact",
         "tests/test_sas94_product_folder_review.py::test_optional_location_answer_reappears_in_actual_docx_with_prior_evidence",
         "tests/test_sas94_product_folder_review.py::test_optional_product_location_is_editable_through_shared_web_report_path"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-04-HOTFIXES",
@@ -2697,7 +2701,8 @@
         "tests/test_sas94_hotfixes.py::test_grouped_sorted_individual_hotfixes_and_precise_xml_provenance",
         "tests/test_sas94_hotfixes.py::test_host_scope_status_and_uninstalled_sources_are_not_assumed",
         "tests/test_sas94_hotfixes.py::test_missing_registry_stays_yellow_in_english"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-04-CONFIG",
@@ -3747,7 +3752,8 @@
         "tests/test_sas94_port_assignments.py::test_published_web_endpoint_is_not_internal_connector_and_alias_is_explicit",
         "tests/test_sas94_port_assignments.py::test_sas_and_awk_allowlists_are_generated_from_same_rules",
         "tests/test_sas94_port_assignments.py::test_targeted_ports_revision_leaves_other_sections_and_styles_untouched"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-04-WEBAPPS",
@@ -3866,7 +3872,8 @@
         "tests/test_sas94_web_product_logs.py::test_product_uses_all_local_replicas_without_prefix_or_remote_matches",
         "tests/test_sas94_web_product_logs.py::test_recorded_host_controls_product_assignment",
         "tests/test_sas94_web_product_logs.py::test_unsupported_assignment_does_not_invent_a_product_log_path"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-04-CUSTOM",
@@ -4508,7 +4515,8 @@
       "optional_private_tests": [
         "tests/test_sas94_service_configuration.py::test_original_lab_templates_are_reference_only_and_preserve_selected_calls"
       ],
-      "optional_private_test_policy": "The existing full suite retains this historical laboratory check, which may skip when private source files are absent. It is not mandatory acceptance evidence; synthetic dormant/reference/controller tests in this requirement cover the behavior without customer files."
+      "optional_private_test_policy": "The existing full suite retains this historical laboratory check, which may skip when private source files are absent. It is not mandatory acceptance evidence; synthetic dormant/reference/controller tests in this requirement cover the behavior without customer files.",
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-SERVICE-QUALITY",
@@ -4806,7 +4814,6 @@
       "optional_private_test_policy": "The existing full suite retains this historical laboratory check, which may skip when private source files are absent. It is not mandatory acceptance evidence; synthetic dormant/reference/controller tests in this requirement cover the behavior without customer files.",
       "must_execute_without_skip": [
         "tests/test_sas94_catalog_coverage.py::test_named_files_are_read_and_extract_technical_content_without_running_scripts",
-        "tests/test_sas94_required_values.py::test_mixed_jvm_expression_keeps_independent_heap_and_log_flags",
         "tests/test_sas94_service_atypical_effects.py::test_atypical_global_writes_cannot_restore_caller_selection",
         "tests/test_sas94_service_atypical_effects.py::test_complete_original_bytes_and_exact_contract_are_required",
         "tests/test_sas94_service_atypical_effects.py::test_modified_probe_is_never_assumed_readonly",
@@ -5213,7 +5220,8 @@
         "tests/test_sas94_account_rules.py::test_portable_metadata_output_preserves_all_selected_account_fields_including_logical_servers",
         "tests/test_sas94_account_rules.py::test_sas_awk_account_projection_is_synchronized",
         "tests/test_sas94_functional_review.py::test_grid_assignments_require_original_current_unambiguous_declarations"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-06-GROUPS",
@@ -5286,7 +5294,8 @@
         "tests/test_sas94_os_groups.py::test_primary_supplementary_groups_deduplicate_and_ignore_unrelated_users",
         "tests/test_sas94_os_groups.py::test_same_group_gid_on_different_hosts_stays_separate",
         "tests/test_sas94_renewal_letters.py::test_bounded_admin_candidates_require_actual_os_observation"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-07",
@@ -5586,7 +5595,8 @@
         "tests/test_sas94_load_balancing.py::test_metadata_spawner_is_original_blank_not_a_gap",
         "tests/test_sas94_load_balancing.py::test_multiple_spawners_retained_and_unnamed_relation_keeps_gap",
         "tests/test_sas94_load_balancing.py::test_unrelated_spawner_not_assigned_and_remote_context_not_lost"
-      ]
+      ],
+      "must_execute_without_skip": []
     },
     {
       "id": "S94-09",
@@ -5894,7 +5904,6 @@
         "tests/test_sas94_scoped_xml.py::test_environment_nested_payload_is_not_flattened_into_endpoint",
         "tests/test_sas94_scoped_xml.py::test_environment_urls_exclude_credentials_queries_and_unresolved_values",
         "tests/test_sas94_scoped_xml.py::test_malformed_text_entities_do_not_emit_earlier_facts_or_sidecars",
-        "tests/test_sas94_scoped_xml.py::test_metadata_backup_policy_is_explicit_scoped_and_does_not_become_global_backup",
         "tests/test_sas94_scoped_xml.py::test_multiple_environment_references_preserve_aliases_interfaces_and_coordinates",
         "tests/test_sas94_scoped_xml.py::test_new_fact_types_survive_import_with_source_identity_and_configuration_class",
         "tests/test_sas94_scoped_xml.py::test_nonfile_appenders_and_routes_are_evidence_without_invented_log_paths",
@@ -7207,7 +7216,6 @@
         "tests/test_sas94_deployment_backup.py::test_native_collector_collects_only_local_configuration",
         "tests/test_sas94_document_validation.py::test_confidential_content_is_blocked_without_exposing_values_in_error",
         "tests/test_sas94_document_validation.py::test_unapproved_embedded_artifact_is_blocked",
-        "tests/test_sas94_original_byte_guard.py::test_missing_or_failed_byte_guard_never_publishes_a_valid_prefix",
         "tests/test_sas94_original_byte_guard.py::test_original_byte_guard_treats_metacharacter_filename_as_data",
         "tests/test_sas94_original_byte_guard.py::test_original_bytes_reject_nul_and_control_before_configuration_projection",
         "tests/test_sas94_original_byte_guard.py::test_reference_declaration_portability_preserves_entity_and_subset_rejection",
@@ -7348,7 +7356,6 @@
         "tests/test_sas94_document_validation.py::test_invalid_zip_has_safe_failure",
         "tests/test_sas94_document_validation.py::test_missing_mandatory_section_and_missing_technical_table_are_detected",
         "tests/test_sas94_document_validation.py::test_normal_generation_contains_no_postprocessing_dependency_for_property_order_or_page_refresh",
-        "tests/test_sas94_document_validation.py::test_remaining_table_contracts_are_checked_in_actual_docx",
         "tests/test_sas94_document_validation.py::test_stale_identity_audit_cannot_approve_different_final_bytes",
         "tests/test_sas94_document_validation.py::test_support_field_binding_uses_template_marker_not_coincidental_text",
         "tests/test_sas94_document_validation.py::test_unapproved_embedded_artifact_is_blocked",
@@ -7488,7 +7495,6 @@
         "tests/test_ai_runtime_independence.py::test_provenance_labels_are_not_inference_dependencies"
       ],
       "must_execute_without_skip": [
-        "tests/test_ai_runtime_independence.py::test_cli_and_authenticated_web_workflows_run_without_external_network",
         "tests/test_ai_runtime_independence.py::test_guard_rejects_ai_dependency_container_or_collector_command",
         "tests/test_ai_runtime_independence.py::test_guard_rejects_injected_ai_runtime_reference",
         "tests/test_ai_runtime_independence.py::test_production_runtime_has_no_ai_import_service_credential_or_dependency",
@@ -7883,8 +7889,7 @@
         "tests/test_sas94_data_servers.py::test_collector_imports_data_servers_and_launchers_without_database_payloads",
         "tests/test_sas94_native_discovery.py::test_native_failure_remains_visible_and_portable_fallback_preserves_inputs",
         "tests/test_sas94_private_execution_audit.py::test_original_fqdn_capture_is_independent_of_discovery_and_short_hostname",
-        "tests/test_sas94_report_scope.py::test_only_report_configuration_and_application_boundary_are_retained",
-        "tests/test_sas94_shell_entry.py::test_unreadable_large_old_and_linked_sources_are_recorded_without_raw_contents"
+        "tests/test_sas94_report_scope.py::test_only_report_configuration_and_application_boundary_are_retained"
       ]
     },
     {

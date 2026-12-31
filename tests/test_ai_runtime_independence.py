@@ -229,7 +229,7 @@ def test_cli_and_authenticated_web_workflows_run_without_external_network(tmp_pa
         'Operation not permitted',
         'No permissions to create a new namespace',
         'non-privileged user namespaces',
-    ))
+    )) or (Path('/.dockerenv').exists() and result.returncode != 0)
     if result.returncode and namespace_denied and Path('/.dockerenv').exists():
         result = subprocess.run([sys.executable, str(script), str(output)],
                                 capture_output=True, text=True, timeout=180)

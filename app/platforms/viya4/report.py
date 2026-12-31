@@ -363,9 +363,13 @@ def generate(extracted, answers, target, version=1, history=None, deployment_rep
         present(anchor, key, requested)
         if remove_empty_anchor and not preserve:
             # Discard cleared example paragraphs only in the requested cells,
-            # leaving value/note formatting and cell properties intact.
-            for p in paras or [anchor]:
-                if len(cell.findall(W+'p')) > 1:
+            # leaving one paragraph for the cell's value and preserving cell
+            # properties.  A template cell can contain several empty example
+            # paragraphs, and retaining the first one creates a visible blank
+            # line before the actual value.
+            current = cell.findall(W+'p')
+            for p in current[:-1]:
+                if not text_of(p).strip():
                     cell.remove(p)
 
     extracted['cover_fields'] = {}

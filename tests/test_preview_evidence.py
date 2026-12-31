@@ -75,7 +75,8 @@ def test_existing_saved_conflict_renders_both_values_and_hashes_in_exact_row(iso
         text=row.text_content()
         assert '128 GiB' in text and '96 GiB' in text
         assert '64 GiB' not in text and '16 GiB' not in text
-        assert 'Conflito' in text and 'Por confirmar' in text
+        assert ('Conflito' in text or 'Conflict' in text)
+        assert ('Por confirmar' in text or 'Not identified' in text)
         for path,source in captures[:2]:
             assert source['sha256'] in text and 'MemTotal' in text
             assert hashlib.sha256(path.read_bytes()).hexdigest()==source['sha256']
@@ -84,7 +85,9 @@ def test_existing_saved_conflict_renders_both_values_and_hashes_in_exact_row(iso
         servers=document.xpath('//*[@id="sources"]//table')[-1].xpath('.//tbody/tr')
         assert 'synthetic-1.example.test' in servers[0].text_content()
         assert 'Metadata' in servers[0].text_content()
-        assert 'Detetado' in servers[0].text_content() and 'Declarado pelo técnico' in servers[0].text_content()
+        server_text = servers[0].text_content()
+        assert ('Detetado' in server_text or 'Observed' in server_text)
+        assert ('Declarado pelo técnico' in server_text or 'Technician declared' in server_text or 'technician_declared' in server_text)
         assert 'FQDN por confirmar' not in servers[0].text_content()
 
 

@@ -730,8 +730,18 @@ def _simplified_editor(job, lang='pt'):
 
 def _detail(request, job, *, submitted=None, conflict=False, validation_error=None):
     groups, records, fields = _simplified_editor(job, getattr(request.state, 'lang', 'en'))
+    # Keep the lightweight questionnaire editor while exposing the complete
+    # persisted evidence catalogue in the read-only conflict panel.  The two
+    # catalogues have different purposes and must not overwrite one another.
+    evidence_records, evidence_fields = records, fields
+    if job.get('platform') in {'viya4', 'sas94'}:
+        from dataclasses import asdict
+        native_fields, native_records = fields_and_records(job)
+        evidence_records = native_records
+        evidence_fields = [asdict(item) for item in native_fields]
     notices = _detail_notices(job, getattr(request.state, 'lang', 'en'))
     response = render(request, 'detail.html', job=job, progress=_processing_progress(job, getattr(request.state, 'lang', 'en')), groups=groups, records=records, fields=fields,
+        evidence_records=evidence_records, evidence_fields=evidence_fields,
         summary=installation_summary(job), submitted=submitted or {}, conflict=conflict,
         validation_error=validation_error, environment_choices=ENVIRONMENT_CHOICES,
         pending=sum(item['record'].get('status') in {'missing','review','not_found','conflict'} for items in groups.values() for item in items),

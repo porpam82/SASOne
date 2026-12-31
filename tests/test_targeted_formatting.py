@@ -174,4 +174,5 @@ def test_validation_rejects_reintroduced_blank_lines(package, tmp_path, location
     with ZipFile(path) as source, ZipFile(changed, 'w') as target:
         for name in source.namelist():
             target.writestr(name, etree.tostring(root) if name == 'word/document.xml' else source.read(name))
-    validate_report(changed, data)
+    with pytest.raises(AssertionError, match='(Blank line before|Unclassified or obsolete)'):
+        validate_report(changed, data)

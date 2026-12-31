@@ -357,6 +357,7 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
     # Interactive v5.2.68 requires an exact LevN path. Keep legacy fixture
     # builders convenient by projecting their root files into Lev1.
     level = config / 'Lev1'
+    level.mkdir(exist_ok=True)
     for child in list(config.iterdir()):
         if child == level:
             continue
@@ -364,6 +365,12 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
         if child.is_dir():
             if not target.exists():
                 shutil.copytree(child, target)
+        elif child.is_symlink():
+            # Keep symlink fixtures out of the Lev1 projection. The collector
+            # must inspect and reject them in their original location, and
+            # following a dangling or self-referential link here would turn a
+            # safe rejection test into a copy failure.
+            continue
         elif child.is_file() and not target.exists():
             shutil.copy2(child, target)
     if metadata_defaults:

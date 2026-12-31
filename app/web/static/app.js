@@ -17,9 +17,21 @@ if (worldAccess) {
     }));
     $$('[data-country-marker]', worldAccess).forEach(marker => {
       const code = marker.dataset.countryMarker;
-      marker.classList.toggle('is-active', Number(datasets[mode][code] || 0) > 0);
-      marker.setAttribute('aria-label', `${code}: ${datasets[mode][code] || 0}`);
+      const count = Number(datasets[mode][code] || 0);
+      marker.classList.toggle('is-active', count > 0);
+      marker.setAttribute('aria-label', `${code}: ${count}`);
+      const title = $('title', marker);
+      if (title) title.textContent = `${code}: ${count}`;
     });
+    const known = new Set($$('[data-country-marker]', worldAccess).map(marker => marker.dataset.countryMarker));
+    const unknown = Object.entries(datasets[mode]).filter(([code, count]) => !known.has(code)).reduce((total, [, count]) => total + Number(count || 0), 0);
+    const fallback = $('[data-country-marker="UNKNOWN"]', worldAccess);
+    if (fallback) {
+      fallback.classList.toggle('is-active', unknown > 0);
+      fallback.setAttribute('aria-label', `UNKNOWN: ${unknown}`);
+      const title = $('title', fallback);
+      if (title) title.textContent = `UNKNOWN: ${unknown}`;
+    }
     if (!body.children.length) { const row=document.createElement('tr'); row.innerHTML='<td>UNKNOWN</td><td>0</td>'; body.append(row); }
   };
   $$('[data-map-mode]', worldAccess).forEach(button => button.addEventListener('click', () => updateMap(button.dataset.mapMode)));
@@ -302,6 +314,10 @@ $$('[data-repeatable]').forEach(table => {
   const add = $('[data-add-repeatable]', table);
   const body = $('tbody', table);
   if (!add || !body) return;
+  table.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-repeatable]');
+    if (remove && body.rows.length > 1) remove.closest('tr').remove();
+  });
   add.addEventListener('click', () => {
     const columns = (table.dataset.columns || '').split('|').filter(Boolean);
     const key = table.dataset.repeatable;
@@ -309,7 +325,15 @@ $$('[data-repeatable]').forEach(table => {
     const row = document.createElement('tr');
     columns.forEach((_, column) => {
       const cell = document.createElement('td');
-      if (table.dataset.kind === 'personnel' && column === 1) {
+      if (table.classList.contains('settings-contacts')) {
+        if (column === 1) {
+          const select = document.createElement('select'); select.name = 'contact_role';
+          select.innerHTML = `<option value="">${ui('selectOption') || ''}</option>` + ['SAS Architect','SAS Administrator','Platform Administrator','Technical Lead'].map((role, index) => `<option value="${role}">${[ui('sasArchitect'),ui('sasAdministrator'),ui('platformAdministrator'),ui('technicalLead')][index]}</option>`).join('') + `<option value="__other__">${ui('otherSpecify') || 'Other (specify)...'}</option>`;
+          cell.append(select);
+        } else {
+          const input = document.createElement('input'); input.name = 'contact_name'; cell.appendChild(input);
+        }
+      } else if (table.dataset.kind === 'personnel' && column === 1) {
         const select = document.createElement('select'); select.name = `${key}__${column}`; select.dataset.roleSelect = '';
         select.innerHTML = `<option value="">${ui('selectOption') || ''}</option>` + ['SAS Architect','SAS Administrator','Platform Administrator','Kubernetes Administrator','DevOps Engineer','Project Manager','Technical Lead','Security Engineer','Support Engineer'].map(role => `<option value="${role}">${role}</option>`).join('') + `<option value="__other__">${ui('otherSpecify') || 'Other (specify)...'}</option>`;
         const custom = document.createElement('input'); custom.name = `${key}__${column}__custom`; custom.dataset.roleCustom = ''; custom.placeholder = ui('customRole') || 'Enter custom role'; custom.hidden = true;

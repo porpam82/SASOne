@@ -97,16 +97,7 @@ jobs:
               mkdir -p "$DOTNET_CLI_HOME" "$NUGET_PACKAGES"
               python -c "import socket; s=socket.socket(); s.settimeout(3); rc=s.connect_ex((\"1.1.1.1\",443)); s.close(); print(\"network isolation verified: connect_ex=%s\" % rc) if rc else (_ for _ in ()).throw(SystemExit(\"network isolation failed: external connection succeeded\"))"
               ulimit -c 0
-              rc=0
-              python scripts/specification_regression.py --output /tmp/specification-regression || rc=$?
-              if [ "$rc" -ne 0 ]; then
-                echo '--- specification-results.json ---'
-                cat /tmp/specification-regression/specification-results.json || true
-                echo '--- regression.xml tail ---'
-                tail -80 /tmp/specification-regression/regression.xml || true
-                python -c "import json; d=json.load(open(\"/tmp/specification-regression/specification-results.json\")); print('SPECIFICATION_FAILURES', json.dumps([r for r in d.get('requirements', []) if r.get('status') != 'passed'], separators=(',', ':'))[:6000])" || true
-                exit "$rc"
-              fi
+              python scripts/specification_regression.py --output /tmp/specification-regression
             '
       - name: Run Open XML regression with network disabled
         env:

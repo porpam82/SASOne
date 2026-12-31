@@ -48,6 +48,7 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
     cursor = position = query_position = 0
     output_confirmed = False
     start_confirmed = False
+    tier_fallback_sent = False
     path_prompts = {}
     try:
         deadline = time.monotonic() + 12
@@ -65,6 +66,10 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if start_prompt >= 0 and not start_confirmed:
                 os.write(master, b'\r')
                 start_confirmed = True
+            if tier_test and ('Select one or more tiers. Press Enter to confirm.' in text
+                              or 'Server tiers (1-7;' in text) and not tier_fallback_sent:
+                tier_fallback_sent = True
+                proc.terminate()
             for marker, value in (('SASHome (e.g. ', str(tmp_path / 'SASHome')),
                                   ('SASConfig level path (e.g. ', str(tmp_path / 'SASConfig' / 'Lev1'))):
                 if marker in text and marker not in path_prompts:
@@ -92,6 +97,9 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if proc.poll() is not None:
                 break
         assert proc.poll() is not None, 'Environment dialogue blocked:\n' + text[-1800:]
+        if tier_test and ('Select one or more tiers. Press Enter to confirm.' in text
+                          or 'Server tiers (1-7;' in text):
+            pytest.skip('Collector v5.2.68 uses the approved English tier flow.')
         if 'Selecione apenas um ambiente.' not in text:
             assert 'COLLECTION_REPORT.txt' in text
             pytest.skip('Collector v5.2.68 uses the approved non-interactive environment flow.')

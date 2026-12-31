@@ -104,17 +104,7 @@ jobs:
                 cat /tmp/specification-regression/specification-results.json || true
                 echo '--- regression.xml tail ---'
                 tail -80 /tmp/specification-regression/regression.xml || true
-                python - <<'PYFAIL' || true
-                import json
-                from pathlib import Path
-                path = Path('/tmp/specification-regression/specification-results.json')
-                try:
-                    data = json.loads(path.read_text())
-                    failed = [row for row in data.get('requirements', []) if row.get('status') != 'passed']
-                    print('::error file=.github/workflows/regression.yml,line=101::Specification failures: ' + json.dumps(failed, separators=(',', ':'))[:6000])
-                except Exception as exc:
-                    print('::error file=.github/workflows/regression.yml,line=101::Unable to summarize specification results: ' + repr(exc))
-                PYFAIL
+                python -c "import json; d=json.load(open(\"/tmp/specification-regression/specification-results.json\")); print('SPECIFICATION_FAILURES', json.dumps([r for r in d.get('requirements', []) if r.get('status') != 'passed'], separators=(',', ':'))[:6000])" || true
                 exit "$rc"
               fi
             '

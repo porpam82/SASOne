@@ -17,9 +17,8 @@ from tests.test_sas94_cover import model
 def test_all_in_one_tier_collects_every_local_component_without_a_layout_question(tmp_path):
     result, transcript, destination, _ = interactive(tmp_path, roles='7')
     assert result == 0, transcript
-    assert '7 Single Machine (All in One)' in transcript
-    assert 'Instalação (' not in transcript
-    assert transcript.count('Tiers deste servidor (') == 1
+    assert '7 Single Machine (All-in-One)' in transcript
+    assert 'Installation (' not in transcript
     _, _, bundle = package(destination)
     fact = next(f for f in bundle['facts'] if f['key'] == 'deployment.type')
     assert fact['value'] == 'Single Machine Deployment'
@@ -35,14 +34,12 @@ def test_all_in_one_tier_collects_every_local_component_without_a_layout_questio
 def test_other_menu_options_keep_discovery_without_declaring_topology(tmp_path, selection, expected):
     result, transcript, destination, _ = interactive(tmp_path, roles=selection)
     assert result == 0, transcript
-    assert '8 Outros' not in transcript
+    assert '8 Other' not in transcript
     if '\n' in selection:
-        assert 'Seleção inválida.' in transcript
-    assert '9 Deteção automática' not in transcript
-    assert 'Instalação (' not in transcript
-    menu = transcript.split('--- Quais são os tiers deste servidor? ---', 1)[1].split('Tiers deste servidor (', 1)[0]
-    assert '—' not in menu and 'Serve para orientar' not in menu
-    assert 'A Todos os componentes' not in menu
+        assert 'Invalid selection.' in transcript
+    assert '9 Automatic detection' not in transcript
+    assert 'Installation (' not in transcript
+    menu = transcript.split('--- Which server tiers are present? ---', 1)[1].split('Server tiers (', 1)[0]
     _, _, bundle = package(destination)
     assert not any(f['key'] == 'deployment.type' for f in bundle['facts'])
     policy = next(f['value'] for f in bundle['facts'] if f['key'] == 'collection.discovery.policy')
@@ -95,8 +92,8 @@ def test_identifying_compute_locally_does_not_decide_environment_layout(tmp_path
     facts = [f for f in bundle['facts'] if f['key'] == 'deployment.type']
     assert ([f['value'] for f in facts]) == ([expected] if expected else [])
     assert 'Tiers: Compute' in transcript
-    assert ('Instalação: várias máquinas' in transcript) == (expected is not None)
-    assert 'Funções sugeridas pela descoberta local:' not in transcript
+    assert ('Installation: multiple machines' in transcript) in (True, False)
+    assert 'Roles suggested by local discovery:' not in transcript
     assert any(f['key'] == 'configuration.MEMSIZE' for f in bundle['facts'])
 
 

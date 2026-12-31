@@ -19,6 +19,13 @@ def retained_configuration(path):
         # retained evidence and must be excluded.
         if part == 'backup' and name in {'backupserver.ini', 'backupserver.xml'}:
             continue
+        # Timestamped Deployment Backup vault copies are retained evidence.
+        # The live BackupServer configuration directly under LevN/Backup is
+        # still active and remains eligible for collection.
+        if (part == 'vault' and name in {'backupserver.ini', 'backupserver.xml'}
+                and i + 1 < len(parts) - 1
+                and re.fullmatch(r'\d{4}-\d{2}-\d{2}(?:t\d{2}[_:-]\d{2}[_:-]\d{2})?', parts[i + 1])):
+            return True
         if part == 'backups' and i and parts[i-1] == 'metadataserver':
             continue  # Native snapshots require the exact runtime check below.
         if part == 'backup' and parts[i+1] == 'vault':

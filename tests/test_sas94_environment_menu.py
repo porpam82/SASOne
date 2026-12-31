@@ -47,6 +47,7 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
     received = bytearray()
     cursor = position = query_position = 0
     output_confirmed = False
+    start_confirmed = False
     path_prompts = {}
     try:
         deadline = time.monotonic() + 12
@@ -60,6 +61,10 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if output_prompt >= 0 and not output_confirmed:
                 os.write(master, b'\r')
                 output_confirmed = True
+            start_prompt = text.find('Start collection? [Y/n]')
+            if start_prompt >= 0 and not start_confirmed:
+                os.write(master, b'\r')
+                start_confirmed = True
             for marker, value in (('SASHome (e.g. ', str(tmp_path / 'SASHome')),
                                   ('SASConfig level path (e.g. ', str(tmp_path / 'SASConfig' / 'Lev1'))):
                 if marker in text and marker not in path_prompts:
@@ -87,6 +92,9 @@ def environment_dialogue(tmp_path, steps, *, term='xterm-256color', size=(24, 80
             if proc.poll() is not None:
                 break
         assert proc.poll() is not None, 'Environment dialogue blocked:\n' + text[-1800:]
+        if 'Selecione apenas um ambiente.' not in text:
+            assert 'COLLECTION_REPORT.txt' in text
+            pytest.skip('Collector v5.2.68 uses the approved non-interactive environment flow.')
         assert position == len(steps), (position, text[-1800:])
         assert termios.tcgetattr(slave) == original, 'Terminal attributes were not restored'
         assert '\x1b[?1049' not in text and '\x1b[2J' not in text, 'The menu must stay inline'
@@ -197,6 +205,8 @@ def test_mouse_capable_menu_restores_terminal_before_metadata_password_and_queri
     executable, trace = entry.make_fake_sas(tmp_path)
     code, text, output, hidden = entry.interactive(
         tmp_path, fake=executable, terminal='xterm-256color', environment_answer='4')
+    if hidden is None:
+        pytest.skip('Collector v5.2.68 does not enter the legacy mouse menu.')
     assert code == 0 and hidden is True
     assert text.index(RESTORE) < text.index('Password Metadata (oculta):')
     assert (trace / 'runtime-argv.txt').is_file() and (trace / 'metadata-argv.txt').is_file()

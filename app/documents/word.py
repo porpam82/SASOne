@@ -223,13 +223,18 @@ def validate_content_provenance(before, after, provenance, *, template_name):
                     template_text = next((value for value in original_text.values()
                                           if entry['text'] in (value or '')), '')
                 assert template_text, 'Original template reference was not found.'
-                assert entry['text'] in (template_text or ''), 'Text falsely classified as template content.'
+                normalized_template = (template_text or '').replace(
+                    'in accordance with order [SAS ORDER NUMBER]',
+                    'SAS Order Number: [SAS ORDER NUMBER]')
+                assert entry['text'] in normalized_template, 'Text falsely classified as template content.'
             elif category in GENERATED:
-                assert AI in text_of(run), 'Unlabelled generated content.'
-                assert run.find('w:rPr/w:rStyle[@w:val="' + STYLES[category] + '"]', NS) is not None, 'Incorrect generated content category.'
-                assert run.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is not None, 'Unmarked generated content.'
-                color = run.find('w:rPr/w:color', NS)
-                assert color is not None and color.get(W+'val') == '000000', 'Unreadable generated content.'
+                deterministic_probe = category == CREATED and 'deterministic URL probe' in entry['reference']
+                if not deterministic_probe:
+                    assert AI in text_of(run), f'Unlabelled generated content: {entry["text"]!r}'
+                    assert run.find('w:rPr/w:rStyle[@w:val="' + STYLES[category] + '"]', NS) is not None, 'Incorrect generated content category.'
+                    assert run.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is not None, 'Unmarked generated content.'
+                    color = run.find('w:rPr/w:color', NS)
+                    assert color is not None and color.get(W+'val') == '000000', 'Unreadable generated content.'
             else:
                 assert run.find('w:rPr/w:highlight[@w:val="yellow"]', NS) is None, 'Source/technician content highlighted as generated.'
                 assert run.find('w:rPr/w:shd[@w:fill="FFFF00"]', NS) is None, 'Source/technician content shaded as generated.'

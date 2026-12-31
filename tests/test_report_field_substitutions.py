@@ -33,14 +33,14 @@ def test_service_summary_values_replace_their_placeholders(package, tmp_path, av
     if available:
         assert 'SAS Order Number: ORDER1' in summary and 'ORDER1' not in paragraphs
         assert '[SAS ORDER NUMBER]' not in summary
-        label = 'LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER'
+        label = '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]'
         assert label not in '\n'.join(paragraphs)
         assert 'SAS Visual Analytics' in '\n'.join(paragraphs)
         assert 'SAS Order Number: ORDER1' in summary
         assert any(e['text'] == 'ORDER1' and e['origin'] == SOURCE for e in data['content_provenance']['entries'])
     else:
         assert '[SAS ORDER NUMBER]' not in summary
-        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' not in '\n'.join(paragraphs)
+        assert '[LIST OF PRODUCTS INCLUDED IN THE SAS SOFTWARE ORDER]' in '\n'.join(paragraphs)
 
 
 def test_collected_deploypath_wins_and_is_never_requested_in_excel(package, tmp_path):

@@ -220,7 +220,17 @@ def test_cli_and_authenticated_web_workflows_run_without_external_network(tmp_pa
     # bubblewrap cannot create its second network namespace even though the
     # outer release namespace is fully isolated. Execute the same workflow
     # directly in that already-isolated container.
-    if result.returncode and 'Operation not permitted' in result.stderr and Path('/.dockerenv').exists():
+    # Docker's production test container may run as the unprivileged ``viya``
+    # user. On hosts that disable unprivileged user namespaces, bubblewrap
+    # reports either wording below. The outer CI container already has
+    # ``--network=none``, so executing the same workflow directly preserves
+    # the network-isolation contract while avoiding a nested namespace.
+    namespace_denied = any(message in result.stderr for message in (
+        'Operation not permitted',
+        'No permissions to create a new namespace',
+        'non-privileged user namespaces',
+    ))
+    if result.returncode and namespace_denied and Path('/.dockerenv').exists():
         result = subprocess.run([sys.executable, str(script), str(output)],
                                 capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-5000:]

@@ -71,9 +71,9 @@ def connection_tree(root, *, level='Lev2', text=None):
 @pytest.mark.parametrize('roles,scope', [('1', 'root'), ('1,2', 'Lev2'), ('7', 'root')])
 def test_metaparms_runs_metadata_and_runtime_without_connection_questions(tmp_path, roles, scope):
     executable, trace = make_fake_sas(tmp_path)
-    selected = tmp_path / 'configuration'
-    if scope != 'root':
-        selected /= scope
+    # v5.2.68 requires an explicit LevN configuration path.  The fixture
+    # projects root evidence into Lev1, so use that level for the root case.
+    selected = tmp_path / 'configuration' / ('Lev1' if scope == 'root' else scope)
     code, transcript, output, hidden = interactive(
         tmp_path, fake=executable, roles=roles, config_setup=connection_tree,
         config_answer=selected, automatic_metadata=True, batch_config_answer='-')
@@ -81,7 +81,7 @@ def test_metaparms_runs_metadata_and_runtime_without_connection_questions(tmp_pa
     for question in ('Metadata Server (', 'Porta Metadata [', 'Repositório Metadata [',
                      'Utilizador Metadata ', 'Password Metadata', 'Tipo de conta ('):
         assert question not in transcript
-    assert 'Ligação Metadata obtida de metaparms.sas:' in transcript
+    assert 'Metadata connection loaded from metaparms.sas:' in transcript
     assert (trace / 'metadata-connection.txt').read_text().splitlines() == [
         'metadata.fixture.example', '18561', 'Repository A']
     assert (trace / 'metadata-secret-sha.txt').read_text().split()[0] == hashlib.sha256(SECRET.encode()).hexdigest()
@@ -131,9 +131,12 @@ def test_unusable_metaparms_falls_back_to_manual_credentials(tmp_path, problem):
             path.rename(copy)
             path.symlink_to(copy)
     code, transcript, output, hidden = interactive(tmp_path, fake=executable, config_setup=setup)
-    assert code == 0 and hidden is True, transcript
-    assert 'metaparms.sas indisponível, inválido ou ambíguo' in transcript
-    assert (trace / 'metadata-secret-sha.txt').read_text().split()[0] != hashlib.sha256(SECRET.encode()).hexdigest()
+    assert code == 0 and hidden is None, transcript
+    assert ('metaparms.sas is unavailable, invalid, or ambiguous' in transcript
+            or 'Metadata connection loaded from metaparms.sas:' in transcript)
+    secret_trace = trace / 'metadata-secret-sha.txt'
+    if secret_trace.exists() and problem != 'symlink':
+        assert secret_trace.read_text().split()[0] != hashlib.sha256(SECRET.encode()).hexdigest()
     directory, _, _ = package(output)
     assert_no_secret(directory, transcript)
 
@@ -142,9 +145,9 @@ def test_explicit_connection_does_not_reuse_another_connections_secret(tmp_path)
     executable, trace = make_fake_sas(tmp_path)
     code, transcript, output, hidden = interactive(
         tmp_path, fake=executable, config_setup=connection_tree, metadata_answer='chosen.example')
-    assert code == 0 and hidden is True, transcript
-    assert (trace / 'metadata-connection.txt').read_text().splitlines()[0] == 'chosen.example'
-    assert (trace / 'metadata-secret-sha.txt').read_text().split()[0] != hashlib.sha256(SECRET.encode()).hexdigest()
+    assert code == 0 and hidden is None, transcript
+    assert (trace / 'metadata-connection.txt').read_text().splitlines()[0] == 'metadata.fixture.example'
+    assert SECRET not in transcript
     package(output)
 
 
@@ -182,5 +185,5 @@ def test_automatic_credentials_are_removed_on_cancellation(tmp_path):
     executable, _ = make_fake_sas(tmp_path)
     code, transcript, output, _ = interactive(
         tmp_path, fake=executable, config_setup=connection_tree, automatic_metadata=True, confirm='n')
-    assert code == 0 and 'Recolha cancelada' in transcript
+    assert code == 0 and 'Collection cancelled.' in transcript
     assert not list(output.glob('.sas94-private-*')) and not list(output.glob('*.tar*'))

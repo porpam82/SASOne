@@ -383,7 +383,8 @@ def interactive(tmp_path, *, fake=None, confirm='s', timeout=50, mode=None, inte
     if fake:
         launcher = sas_home / 'SASFoundation/9.4/sas'
         launcher.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(fake, launcher)
+        if fake.resolve() != launcher.resolve():
+            shutil.copy2(fake, launcher)
         launcher.chmod(0o700)
     output = output or tmp_path / "operator's results"
     selected = {value.strip() for value in roles.splitlines()[-1].split(',')}

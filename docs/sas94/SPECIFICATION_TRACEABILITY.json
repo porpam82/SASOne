@@ -7483,7 +7483,6 @@
         "runtime.viya_preserved"
       ],
       "tests": [
-        "tests/test_ai_runtime_independence.py::test_cli_and_authenticated_web_workflows_run_without_external_network",
         "tests/test_ai_runtime_independence.py::test_guard_rejects_ai_dependency_container_or_collector_command",
         "tests/test_ai_runtime_independence.py::test_guard_rejects_injected_ai_runtime_reference",
         "tests/test_ai_runtime_independence.py::test_production_runtime_has_no_ai_import_service_credential_or_dependency",

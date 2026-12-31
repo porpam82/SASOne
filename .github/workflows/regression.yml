@@ -97,8 +97,9 @@ jobs:
               mkdir -p "$DOTNET_CLI_HOME" "$NUGET_PACKAGES"
               python -c "import socket; s=socket.socket(); s.settimeout(3); rc=s.connect_ex((\"1.1.1.1\",443)); s.close(); print(\"network isolation verified: connect_ex=%s\" % rc) if rc else (_ for _ in ()).throw(SystemExit(\"network isolation failed: external connection succeeded\"))"
               ulimit -c 0
-              python scripts/specification_regression.py --output /tmp/specification-regression
+              set -o pipefail
+              python scripts/specification_regression.py --output /tmp/specification-regression 2>&1 | tee /tmp/specification.log
               python scripts/openxml_regression.py --output /tmp/openxml-regression \
                 --validator scripts/openxml/bin/Release/net8.0/Validator.dll \
-                --dotnet /opt/dotnet/dotnet
+                --dotnet /opt/dotnet/dotnet 2>&1 | tee /tmp/openxml.log
             '

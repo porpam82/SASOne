@@ -172,8 +172,8 @@ def test_review_value_remains_an_editable_portal_question():
     groups, _, _ = field_groups(_job(facts={
         'identity.provider': {'value': 'LDAP', 'status': 'review', 'source': 'runtime and package'},
     }))
-    assert not any(item['field']['key'] == 'identity.provider'
-                   for items in groups.values() for item in items)
+    assert any(item['field']['key'] == 'identity.provider'
+               for items in groups.values() for item in items)
 
 
 def test_persisted_processing_gap_list_is_the_portal_question_set():
@@ -186,7 +186,7 @@ def test_persisted_processing_gap_list_is_the_portal_question_set():
     ]
     groups, _, _ = field_groups(job)
     keys = {item['field']['key'] for items in groups.values() for item in items}
-    assert keys == set()
+    assert keys == {'identity.provider'}
 
 
 def test_iac_owner_is_visible_but_disabled_until_iac_is_yes():

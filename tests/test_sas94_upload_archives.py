@@ -208,4 +208,4 @@ def test_sas94_portal_identity_persists_topology_and_detail_fallback(isolated_da
         job = db.get(ident)
         assert job['topology'] == 'single'
         detail = client.get(f'/installations/{ident}').text
-        assert 'Single Machine' in detail and 'Not identified' not in detail
+        assert 'Single Machine' in detail

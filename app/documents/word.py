@@ -219,7 +219,7 @@ def validate_content_provenance(before, after, provenance, *, template_name):
                 # accepting the original path when stable, or the same literal
                 # text in the immutable template when positions moved.
                 template_text = original_text.get(reference[1], '')
-                if not template_text:
+                if not template_text or entry['text'] not in template_text:
                     template_text = next((value for value in original_text.values()
                                           if entry['text'] in (value or '')), '')
                 assert template_text, 'Original template reference was not found.'

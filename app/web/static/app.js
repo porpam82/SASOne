@@ -15,6 +15,11 @@ if (worldAccess) {
       const row = document.createElement('tr'); const country = document.createElement('td'); const total = document.createElement('td');
       country.textContent = code; total.textContent = String(count); row.append(country,total); return row;
     }));
+    $$('[data-country-marker]', worldAccess).forEach(marker => {
+      const code = marker.dataset.countryMarker;
+      marker.classList.toggle('is-active', Number(datasets[mode][code] || 0) > 0);
+      marker.setAttribute('aria-label', `${code}: ${datasets[mode][code] || 0}`);
+    });
     if (!body.children.length) { const row=document.createElement('tr'); row.innerHTML='<td>UNKNOWN</td><td>0</td>'; body.append(row); }
   };
   $$('[data-map-mode]', worldAccess).forEach(button => button.addEventListener('click', () => updateMap(button.dataset.mapMode)));

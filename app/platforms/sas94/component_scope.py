@@ -14,6 +14,11 @@ def retained_configuration(path):
                          r'\d{8}|\d{4}-\d{2}-\d{2})[.].*(?:cfg|sas|xml|properties|sh|conf)$', name)):
         return True
     for i, part in enumerate(parts[:-1]):
+        # The active Deployment Backup service keeps its live configuration in
+        # LevN/Backup/BackupServer.ini. Only timestamped vault copies are
+        # retained evidence and must be excluded.
+        if part == 'backup' and name in {'backupserver.ini', 'backupserver.xml'}:
+            continue
         if part == 'backups' and i and parts[i-1] == 'metadataserver':
             continue  # Native snapshots require the exact runtime check below.
         if part == 'backup' and parts[i+1] == 'vault':

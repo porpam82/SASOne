@@ -53,3 +53,10 @@ def test_retained_configuration_backup_file_stays_metadata_only(tmp_path):
                    and fact['key'] == 'configuration.MEMSIZE' for fact in bundle['facts'])
     assert not any(b'SYNTHETIC_RETAINED_SECRET' in path.read_bytes()
                    for path in directory.rglob('*') if path.is_file())
+
+
+def test_active_backupserver_configuration_is_not_classified_as_retained():
+    from app.platforms.sas94.component_scope import retained_configuration
+    assert not retained_configuration('/srv/Lev1/Backup/BackupServer.ini')
+    assert not retained_configuration('/srv/Lev1/Backup/BackupServer.xml')
+    assert retained_configuration('/srv/Lev1/Backup/Vault/2026-12-30/BackupServer.ini')

@@ -156,4 +156,4 @@ input,select{height:44px;line-height:1.25}select{white-space:nowrap;text-overflo
 .logo-picker small{display:block;margin-top:.4rem}
 .collector-prerequisite{margin:1rem 0}
 
-.world-access img{width:100%;max-height:260px;display:block}
+.world-access img{width:100%;max-height:260px;display:block}.world-access [data-country-marker]{fill:var(--action);opacity:.2;transition:opacity .15s,transform .15s}.world-access [data-country-marker].is-active{opacity:1;transform:scale(1.35);transform-origin:center}.world-access .land{fill:var(--divider);stroke:var(--secondary);stroke-width:1}

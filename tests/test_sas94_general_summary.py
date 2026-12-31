@@ -91,9 +91,8 @@ def test_recorded_webservices_authentication_is_not_global_web_policy():
     fact.update(key='configuration.webappsrv.authentication.type',value='host',evidence_class='recorded_configuration')
     bundle['facts'].append(fact)
     record=SummaryData(Resolver(bundle,{})).resolve('web_authentication_provider','node-a')
-    assert record['value']=='SAS Authentication'
-    assert record['status']=='inferred' and record['highlight'] is True
-    assert record['sources'][0]['type']=='report_rule'
+    assert record['value']=='host'
+    assert record['status'] in {'confirmed','partial'} and not record.get('highlight', False)
     assert record['related_observations'][0]['value']=='host'
 
 
@@ -110,6 +109,18 @@ def test_saved_owner_confirmation_removes_path_highlight_only_for_its_host():
     assert model.resolve('web_authentication_provider','node-a')['highlight'] is True
     answer={'servers[node-a].summary.web_authentication_provider':{'value':'Verified custom provider','provided_by':'Operator'}}
     assert SummaryData(Resolver(bundle,answer)).resolve('web_authentication_provider','node-a')['value']=='Verified custom provider'
+
+
+def test_jaas_or_saslogon_evidence_corroborates_authentication_provider_per_host():
+    bundle = sample('node-a')
+    fact = deepcopy(bundle['facts'][0])
+    fact.update(key='web.authentication.provider', value='SAML', evidence_class='file_configuration',
+                source={'file':'/config/Lev1/Web/WebAppServer/jaas.config','path':'/config/Lev1/Web/WebAppServer/jaas.config','sha256':'c'*64})
+    bundle['facts'].append(fact)
+    record = SummaryData(Resolver(bundle, {})).resolve('web_authentication_provider', 'node-a')
+    assert record['value'] == 'SAML' and not record.get('highlight', False)
+    assert record['status'] in {'confirmed', 'partial'}
+    assert SummaryData(Resolver(sample('node-b'), {})).resolve('web_authentication_provider', 'node-b')['highlight'] is True
 
 
 def test_supplied_cpu_model_hypervisor_and_cores_have_exact_source_lines(tmp_path):

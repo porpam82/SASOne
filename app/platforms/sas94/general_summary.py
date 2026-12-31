@@ -163,6 +163,33 @@ class SummaryData:
             verified=self.pick('sas.web_authentication_provider',host,CONFIG|{'operator_assertion','manual_user'})
             if verified['status']!='not_found':
                 return verified
+            # A collected JAAS/SASLogon/Web authentication configuration is
+            # runtime evidence for the provider.  Keep the approved yellow
+            # default when those corroborating sources are absent.
+            corroborated=[]
+            for fact in self.r.facts:
+                if not self.r.same_host(fact.get('scope',{}).get('host'), host):
+                    continue
+                source=fact.get('source') or {}
+                path=str(source.get('path') or '').lower()
+                key=str(fact.get('key') or '').lower()
+                if fact.get('status') not in self.accepted:
+                    continue
+                if ('jaas.config' in path or path.endswith('/jaas.config') or
+                        'saslogon' in path or key in {'configuration.webappsrv.authentication.type',
+                                                     'authentication.provider', 'sas.web_authentication_provider'}):
+                    corroborated.append(fact)
+            if corroborated:
+                observed = next((str(f.get('value')).strip() for f in corroborated if f.get('value')), '')
+                auth_type = observed.lower()
+                if auth_type in {'ldap','saml','oidc','oauth','kerberos','iwa','pam'}:
+                    observed = auth_type.upper()
+                elif not observed:
+                    observed = 'SAS Authentication'
+                result = self.record(observed, corroborated,
+                                     derivation='Corroborated JAAS, SASLogon, or web authentication configuration evidence.')
+                result['related_observations'] = corroborated
+                return result
             path=Path(__file__).with_name('assets')/'general-summary-standard.json'
             return {'value':catalog()['defaults'][name],'status':'inferred','method':'report_default',
                     'highlight':True,'fact_ids':[], 'validation_status':'pending_visual_review',

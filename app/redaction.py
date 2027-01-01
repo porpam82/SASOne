@@ -16,26 +16,33 @@ OMITTED = '[Sensitive or ambiguous structured content omitted]'
 MAX_TEXT = 2 * 1024 * 1024
 MAX_NODES = 50000
 MAX_DEPTH = 40
-_KEY = r'(?:password|passwd|pwd|userPassword|clientSecret|client_secret|secretAccessKey|access[_-]?token|refresh[_-]?token|api[_-]?key|private[_-]?key|bindPassword|metaPass|token|authorization|credential(?:s)?|secret)'
-_SECRET_KEYS = re.compile(r'(?:password|passwd|pwd|userpassword|clientsecret|secretaccesskey|accesstoken|refreshtoken|apikey|privatekey|bindpassword|metapass|token|authorization|credentials?|secret)$', re.I)
+# Match a complete assignment name, including qualified SAS and Java options.
+_KEY_SUFFIX = (r'password|passwd|pwd|(?<!by)(?<!com)pass|pword|pw|client[_-]?secret|'
+               r'secretaccesskey|access[_-]?token|refresh[_-]?token|api[_-]?key|private[_-]?key|'
+               r'(?:installation|activation|encrypt|gemfire_licen[cs]e)[_-]?key|pw\.sas\.keystore\.key|'
+               r'oauth_bearer|token|authorization|credentials?|secret')
+_KEY = r'(?:[\w.-]*(?:' + _KEY_SUFFIX + r'))'
+_SECRET_KEYS = re.compile(r'(?:' + _KEY_SUFFIX + r')$', re.I)
 _STRUCTURED_SECRET = re.compile(r'''(?ix)(?:["']?kind["']?\s*:\s*["']?Secret\b|secretGenerator\s*:|["']?(?:stringData|binaryData)["']?\s*:|["']?path["']?\s*:\s*["']?/(?:data|stringData|binaryData)(?:/|["'\s,}]))''')
 
 
 def is_secret_key(value):
-    return bool(_SECRET_KEYS.search(re.sub(r'[^a-z0-9]', '', str(value).lower())))
+    return bool(_SECRET_KEYS.search(str(value)) or _SECRET_KEYS.search(re.sub(r'[^a-z0-9]', '', str(value).lower())))
 
 
 def _text(text):
     text = re.sub(r'-----BEGIN [^-\n]*PRIVATE KEY-----.*?(?:-----END [^-\n]*PRIVATE KEY-----|\Z)', '[PRIVATE KEY REMOVED]', str(text), flags=re.S)
+    text = re.sub(r'(?i)\{sas00[0-9]\}[A-Za-z0-9+/=_-]*', REDACTED, text)
+    text = re.sub(r'(?i)(RequestHeader\s+(?:set|add|append)\s+Authorization\s+)("[^"\n]*"|\'[^\'\n]*\'|[^\n]+)', lambda m: m[1] + REDACTED, text)
     text = re.sub(r'(?i)(\bAuthorization\s*:\s*)(?:Bearer|Basic)\s+\S+', lambda m: m[1] + REDACTED, text)
     # Quoted assignments include spaces; unquoted values stop at delimiters.
-    assignment = re.compile(r'(?i)(["\']?\b(?:[a-z0-9_.-]*[_.-])?' + _KEY + r'["\']?\s*[:=]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;<>\]]+)')
+    assignment = re.compile(r'(?i)(["\']?\b' + _KEY + r'["\']?\s*[:=]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;<>\]]+)')
     text = assignment.sub(lambda m: m[1] + (REDACTED if m[2] != '[REDACTED' else m[2]), text)
     # SAS option syntax and shell environment assignments.
-    text = re.sub(r'(?i)(-+(?:password|passwd|metapass|pwd)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
+    text = re.sub(r'(?i)(-+(?:' + _KEY + r'|sp)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
     text = re.sub(r'(?i)(-set\s+\S*(?:PASSWORD|PASSWD|TOKEN|SECRET|API_KEY)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
     text = re.sub(r'(?is)(<(' + _KEY + r')(?:\s[^>]*)?>).*?(</\2\s*>)', lambda m: m[1] + REDACTED + m[3], text)
-    text = re.sub(r'(?i)(https?://)[^\s/@:]+:[^\s/@]+@', r'\1[REDACTED]@', text)
+    text = re.sub(r'(?i)([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@', r'\1[REDACTED]@', text)
     text = re.sub(r'(?i)([?&](?:' + _KEY + r')=)[^&#\s]+', lambda m: m[1] + REDACTED, text)
     return text
 
@@ -81,8 +88,7 @@ def sanitize_value(value, *, secret_context=False, _depth=0, _budget=None):
         result = {}
         for key, item in value.items():
             name = str(key)
-            normalized = re.sub(r'[^a-z0-9]', '', name.lower())
-            if (_SECRET_KEYS.search(normalized) or name in {'stringData', 'binaryData'}
+            if (is_secret_key(name) or name in {'stringData', 'binaryData'}
                     or (is_secret and name == 'data')):
                 result[name] = REDACTED
             elif name == 'secretGenerator':
@@ -97,7 +103,7 @@ def sanitize_value(value, *, secret_context=False, _depth=0, _budget=None):
                 result[name] = REDACTED
             elif name == 'patch' and target_secret:
                 result[name] = visit(item, True) if not isinstance(item, str) else sanitize_source_text(item, secret_context=True)
-            elif name == 'value' and _SECRET_KEYS.search(re.sub(r'[^a-z0-9]', '', str(value.get('name', '')).lower())):
+            elif name == 'value' and is_secret_key(value.get('name', '')):
                 result[name] = REDACTED
             else:
                 result[name] = visit(item, is_secret)
@@ -120,7 +126,7 @@ def sanitize_source_text(text, *, format_hint=None, secret_context=False):
         return text  # A heading contains no value; rendered examples use separate lines.
     if len(text) > MAX_TEXT:
         return OMITTED
-    if text.lstrip().startswith('<') and re.search(_KEY, text, re.I):
+    if text.lstrip().startswith('<') and re.search(r'\b' + _KEY + r'\b', text, re.I):
         try:
             if '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
                 return OMITTED
@@ -131,10 +137,10 @@ def sanitize_source_text(text, *, format_hint=None, secret_context=False):
                     continue
                 attrs = {etree.QName(k).localname.lower(): v for k, v in node.attrib.items()}
                 key = attrs.get('name', etree.QName(node).localname)
-                secret = bool(_SECRET_KEYS.search(re.sub(r'[^a-z0-9]', '', key.lower())))
+                secret = is_secret_key(key)
                 for key, value in list(node.attrib.items()):
-                    name = re.sub(r'[^a-z0-9]', '', etree.QName(key).localname.lower())
-                    safe = REDACTED if _SECRET_KEYS.search(name) or (secret and name in {'value', 'defaultvalue', 'content'}) else _text(value)
+                    name = etree.QName(key).localname.lower()
+                    safe = REDACTED if is_secret_key(name) or (secret and name in {'value', 'defaultvalue', 'content'}) else _text(value)
                     if safe != value:
                         node.set(key, safe)
                         changed = True

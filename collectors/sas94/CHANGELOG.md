@@ -1,4 +1,8 @@
-# CHANGELOG — SAS94 Collector v5.2.68
+# CHANGELOG — SAS94 Collector v5.2.69
+
+## v5.2.69 — Credential screening
+
+- Exclude credential stores and screen additional SAS, INI and service settings. Preserve independent SSPI and certificate path options.
 
 ## v5.2.68 — English operator output and streamlined prompts
 

@@ -3,6 +3,7 @@
 function omit() { blocked=1; exit 2 }
 BEGIN {
     names="(password|passwd|passphrase|metapass|secret|token|credentials?|private[._ -]?key|access[._ -]?key|api[._ -]?key|install(ation)?[._ -]?key|auth(orization)?[._ -]?(code|key)|pwd)"
+    names="(" names "|keystorepass|truststorepass|sslpvtkeypass|sslpkcs12pass|servpass|serverpass|servicepass|keypass|campword|priv_pw|emailpw|sslkeyringpw|oapw|uapw|trustedpw|sapw|pw|gemfire_licen[cs]e_key|encryptkey|oauth_bearer|pw[.]sas[.]keystore[.]key)"
     if (kind=="commercial") names="(" names "|key|activation[._ -]?code)"
     named="(name|key)[ \t]*=[ \t]*[\042\047][a-z0-9._:-]*" names "[\042\047]"
     xml_attribute="[a-z0-9_.:-]*" names "[ \t]*=[ \t]*(\"[^\"]*\"|'[^']*')"
@@ -13,20 +14,33 @@ BEGIN {
     }
 }
 function sensitive(s) {
-    return s ~ assignment || s ~ /(^|[^a-z0-9])pass[ \t]*[:=]|\{sas00[0-9]\}|authorization:[ \t]*(bearer|basic)|[a-z][a-z0-9+.-]*:\/\/[^\/[:space:]]+@/ ||
+    return s ~ /(^|[ \t])-sp([ \t=]|$)|requestheader[ \t]+(set|add|append)[ \t]+authorization[ \t]/ || s ~ assignment || s ~ /(^|[^a-z0-9])pass[ \t]*[:=]|\{sas00[0-9]\}|authorization:[ \t]*(bearer|basic)|[a-z][a-z0-9+.-]*:\/\/[^\/[:space:]]+@/ ||
         (s94_secret!="" && (index($0,s94_secret) || index($0,s94_secret_sas) || index($0,csv_secret)))
 }
 # Keep only complete, independent assignments or option/value pairs on a
 # sensitive line. Never split inside quotes or accept an unparsed remainder.
-function adjacent_settings(s,    shell,out,unit,sep,removed,pattern) {
+function adjacent_settings(s,    shell,out,unit,sep,removed,pattern,prefix,wrapper,flag) {
     shell=(kind=="shell_env" || kind=="service_control" || kind=="startup")
     if ((!shell && kind!="cfg") || length(s)>8192 || s ~ /[\\\140]/) return ""
+    # An option list inside a single shell assignment has two boundaries.
+    # Parse the complete inner list. Never interpret substitutions or escapes.
+    if (shell && match(s,/^(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=["']/)) {
+        prefix=substr(s,1,RLENGTH)
+        wrapper=substr(prefix,length(prefix))
+        if (substr(s,length(s))==wrapper && substr(s,length(prefix)+1,1)=="-" &&
+            index(substr(s,length(prefix)+1,length(s)-length(prefix)-1),wrapper)==0) {
+            s=substr(s,length(prefix)+1,length(s)-length(prefix)-1)
+            shell=0
+        } else prefix=""
+    }
     pattern=shell ? "^(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=" : "^-[A-Za-z][A-Za-z0-9_]*([ \t]+|=)"
-    pattern=pattern "(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_./:+@%=-]+)"
+    pattern=pattern "(\"[^\"]*\"|'[^']*'|[A-Za-z0-9_./:+@%=!-]+)"
     sub(/^[ \t]+/,"",s)
     sub(/[ \t\r]+$/,"",s)
     while (s!="") {
-        if (!match(s,pattern)) return ""
+        flag=(!shell && match(tolower(s),/^-sspi([ \t]|$)/))
+        if (flag) match(s,/^-[a-zA-Z]+/)
+        else if (!match(s,pattern)) return ""
         unit=substr(s,1,RLENGTH)
         s=substr(s,RLENGTH+1)
         if (s!="") {
@@ -39,7 +53,7 @@ function adjacent_settings(s,    shell,out,unit,sep,removed,pattern) {
         out=out sep unit
         sep=shell ? "; " : " "
     }
-    return removed && !sensitive(tolower(out)) ? out : ""
+    return removed && !sensitive(tolower(out)) ? prefix out (prefix ? wrapper : "") : ""
 }
 # Screen complete table rows before the line-oriented fallback. SAS HTML
 # can wrap a label and its value in several tags and physical lines.

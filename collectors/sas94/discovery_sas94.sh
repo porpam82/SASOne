@@ -372,10 +372,14 @@ report_file_allowed() {
   # Shared by discovery and process_file: operational log contents, dependency
   # payloads and credential stores do not supply report configuration. Trusted
   # SAS query outputs have their own reader and do not pass through this guard.
-  case ${2:-} in wizard_paths) return 0;; log|certificate) return 1;; esac
   discovery_lower_path "$1"
   rf_lower=$DISCOVERY_LOWER_VALUE
   rf_base=${rf_lower##*/}
+  # CREDENTIAL_BLOCKLIST applies to every parser, including explicit paths.
+  case $rf_base in
+    smhost.conf|secure.file|jmx.password|agent.scu|passwd.lsfuser|lsfuser.passwd|*.authinfo|*.sas.enc|url_list.txt|manual*content*.sh|manual*content*.bat) return 1;;
+  esac
+  case ${2:-} in wizard_paths) return 0;; log|certificate) return 1;; esac
   case $rf_base in
     *.log|*.log.*|*.out|*.out.*|*_log|*_log.*)
       # Inventory is metadata only in both content modes. Never let a legacy

@@ -16,11 +16,11 @@ from lxml import etree
 
 
 SECRET_KEY = re.compile(
-    r'password|passwd|(?:^|[._-])pwd(?:$|[._-])|metapass|secret|token|credential|'
+    r'(?<!by)(?<!com)pass$|pw$|pword$|encryptkey|oauth_bearer|gemfire_licen[cs]e_key|pw[.]sas[.]keystore[.]key|password|passwd|(?:^|[._-])pwd(?:$|[._-])|metapass|secret|token|credential|'
     r'private.?key|installation.?key|access.?key|authorization.?code|setinit|'
     r'(?:^|[._-])pass(?:$|[._-])', re.I)
 SECRET_VALUE = re.compile(
-    r'-----BEGIN .*PRIVATE KEY-----|\{sas00[1-9]\}|'
+    r'-----BEGIN .*PRIVATE KEY-----|\{sas00[0-9]\}|'
     r'(?:password|passwd|pwd|metapass|secret|token|credential)\s*[:=]|'
     r'^\s*(?:jdbc|odbc):|'
     r'applylasrlic\s|\b(?:setinit|password)\s*\(', re.I)

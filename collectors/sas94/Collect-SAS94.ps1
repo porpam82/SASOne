@@ -86,15 +86,20 @@ function Test-SAS94WithinPath {
         $Path.StartsWith($trimmed + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Test-SAS94CredentialFile {
+    param([string]$Path)
+    return [IO.Path]::GetFileName($Path) -match '^(?:SmHost\.conf|secure\.file|jmx\.password|agent\.scu|passwd\.lsfuser|lsfuser\.passwd|.*\.authinfo|.*\.sas\.enc|url_list\.txt|manual.*Content.*\.(?:sh|bat))$'
+}
+
 function Test-SAS94SecretKey {
     param([string]$Key)
-    return $Key -match '(?i)password|passwd|(?:^|[._-])pwd(?:$|[._-])|secret|token|credential|private.?key|installation.?key|access.?key|connection.?string'
+    return $Key -match '(?i)(?<!by)(?<!com)pass$|pw$|pword$|encryptkey|oauth_bearer|gemfire_licen[cs]e_key|pw\.sas\.keystore\.key|password|passwd|(?:^|[._-])pwd(?:$|[._-])|secret|token|credential|private.?key|installation.?key|access.?key|connection.?string'
 }
 
 function Get-SAS94SafeValue {
     param([string]$Value)
     if ($null -eq $Value) { return $null }
-    if ($Value.Length -gt 2048 -or $Value -match '[\r\n\x00]' -or
+    if ($Value -match '\{sas00[0-9]\}' -or $Value.Length -gt 2048 -or $Value -match '[\r\n\x00]' -or
         $Value -match '(?i)(?:password|passwd|pwd|pass|secret|token|credential|private.?key|access.?key)\s*[:=]' -or
         $Value -match '(?i)[a-z][a-z0-9+.-]*://[^/\s]*@' -or
         $Value -match '^(?i)\s*(jdbc|odbc):' -or
@@ -225,6 +230,7 @@ function ConvertFrom-SAS94Bytes {
 function Get-SAS94Configuration {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][string]$Path, [string]$SourceId, [byte[]]$Bytes)
+    if (Test-SAS94CredentialFile $Path) { throw 'Credential source excluded.' }
     if ($null -eq $Bytes) { $Bytes=Read-SAS94SafeBytes -Path $Path }
     $records = [Collections.Generic.List[object]]::new()
     $references = [Collections.Generic.List[object]]::new()
@@ -537,7 +543,7 @@ function Invoke-SAS94Collection {
                 $visitedFiles++
                 if ($visitedFiles -gt $MaxFiles) { $events.Add([pscustomobject]@{probe='file_scan';status='truncated';reason='file_limit'}); $limited=$true; break }
                 $extension=$item.Extension.ToLowerInvariant()
-                if ($item.Name -ieq 'Instructions.html' -or $extension -notin @('.cfg','.ini','.properties','.xml','.sas','.response','.bat','.cmd','.ps1','.log')) { continue }
+                if ((Test-SAS94CredentialFile $item.Name) -or $item.Name -ieq 'Instructions.html' -or $extension -notin @('.cfg','.ini','.properties','.xml','.sas','.response','.bat','.cmd','.ps1','.log')) { continue }
                 $record=[ordered]@{source_id=('file-'+$files.Count);path=$item.FullName;root=$entry.root.path;bytes=$item.Length;last_write_utc=$item.LastWriteTimeUtc.ToString('o');collection_host=$hostName;sha256=$null;status='metadata_only';omitted_settings=0}
                 if ($extension -in @('.log','.bat','.cmd','.ps1')) { $record.status='metadata_only_not_copied'; $files.Add([pscustomobject]$record); continue }
                 if ($item.Length -gt $MaxFileBytes) { $record.status='file_size_limit'; $files.Add([pscustomobject]$record); continue }

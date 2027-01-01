@@ -1347,22 +1347,23 @@ def consolidate(packages, *, copy_inputs=True):
     from .report import Resolver
     from .topology import shared_files
     source_ids, fact_ids, row_ids, hosts = {}, {}, set(), {}
-    physical_by_bundle = []
+    physical_names = defaultdict(set)
     for bundle in bundles:
         resolver = Resolver(bundle,{})
-        pairs = {}
         for f in resolver.facts_by_key({'system.fqdn'}):
             scope = canonical(f['scope'].get('host') or '')
             name = canonical(f.get('value') or '') if isinstance(f.get('value'),str) else ''
             if (name and f.get('status')=='confirmed' and f.get('evidence_class') in {'live_system','supplied_linux_capture'}
                     and '.' in name and resolver.same_host(name.split('.')[0],name)
                     and scope in {name,name.split('.')[0]}):
-                pairs[scope] = name
-        physical_by_bundle.append(pairs)
+                physical_names[name.split('.')[0]].add(name)
+    # Use one key across captures, including supplemental captures that
+    # repeat an existing hostname without collecting the OS identity again.
+    paired_names = {next(iter(names)): short for short, names in physical_names.items() if len(names) == 1}
 
     def stable_body(record):
         return {k: v for k, v in record.items() if k not in {'analyzed_at', 'record_sha256'}}
-    for bundle, physical in zip(bundles,physical_by_bundle):
+    for bundle in bundles:
         if not validate_bundle(bundle)['passed']:
             raise ValueError('Cannot consolidate an invalid evidence bundle')
         for source in bundle['sources']:
@@ -1381,12 +1382,17 @@ def consolidate(packages, *, copy_inputs=True):
                     result['inventories'].setdefault(category, []).append(row); row_ids.add(row['fact_id'])
         for host in bundle['hosts']:
             original_name = canonical(host['hostname'])
-            name = physical.get(original_name,original_name)
+            name = paired_names.get(original_name, original_name)
             if name not in hosts:
                 hosts[name] = dict(host)
             else:
-                if original_name != canonical(hosts[name]['hostname']) and name in physical.values():
-                    hosts[name].update(hostname=name.split('.')[0],fqdn=name)
+                previous = canonical(hosts[name]['hostname'])
+                if original_name != previous:
+                    fqdn = original_name if original_name in paired_names else previous
+                    hints = {canonical(h['fqdn']) for h in (host, hosts[name]) if h.get('fqdn')}
+                    if hints - {fqdn}:
+                        raise CollectionScopeError('Conflicting machine identities share one host scope.')
+                    hosts[name].update(hostname=name, fqdn=fqdn)
                 hosts[name]['source_ids'] = sorted(set(hosts[name]['source_ids']) | set(host['source_ids']))
                 hosts[name]['roles'] = sorted(set(hosts[name].get('roles', [])) | set(host.get('roles', [])))
         result['events'].extend(bundle.get('events', []))

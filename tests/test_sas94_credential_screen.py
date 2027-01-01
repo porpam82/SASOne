@@ -60,6 +60,12 @@ def test_encoded_secret_in_prose(digit):
     assert redact(f'prefix {{sas00{digit}}}ABC+/= suffix') == 'prefix [REDACTED] suffix'
 
 
+def test_sas_option_starts_at_a_token_boundary():
+    text = 'example-pod-5f5pw    Running'
+    assert redact(text) == text
+    assert redact('OPTS="-SSLPVTKEYPASS fixture-value -SSPI"') == 'OPTS="-SSLPVTKEYPASS [REDACTED] -SSPI"'
+
+
 @pytest.mark.parametrize('name', ['SmHost.conf', 'secure.file', 'jmx.password', 'agent.scu', 'passwd.lsfuser',
                                   'lsfuser.passwd', '.authinfo', 'APP.AUTHINFO', 'key.sas.enc', 'url_list.txt',
                                   'manualAppContentSetup.sh', 'manualContent.bat'])

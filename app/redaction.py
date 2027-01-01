@@ -39,7 +39,7 @@ def _text(text):
     assignment = re.compile(r'(?i)(["\']?\b' + _KEY + r'["\']?\s*[:=]\s*)("[^"\n]*"|\'[^\'\n]*\'|[^\s,;<>\]]+)')
     text = assignment.sub(lambda m: m[1] + (REDACTED if m[2] != '[REDACTED' else m[2]), text)
     # SAS option syntax and shell environment assignments.
-    text = re.sub(r'(?i)(-+(?:' + _KEY + r'|sp)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
+    text = re.sub(r'(?i)((?<![\w.-])-+(?:' + _KEY + r'|sp)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
     text = re.sub(r'(?i)(-set\s+\S*(?:PASSWORD|PASSWD|TOKEN|SECRET|API_KEY)\s+)("[^"\n]*"|\'[^\'\n]*\'|\S+)', lambda m: m[1] + REDACTED, text)
     text = re.sub(r'(?is)(<(' + _KEY + r')(?:\s[^>]*)?>).*?(</\2\s*>)', lambda m: m[1] + REDACTED + m[3], text)
     text = re.sub(r'(?i)([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@', r'\1[REDACTED]@', text)

@@ -6,8 +6,9 @@ including customer data, private evidence, credentials, or deployment secrets.
 
 ## Current production baseline
 
-The current baseline is the SASOne platform on the `feature/viya4-support-recovered`
-branch. The same source supports the following controlled workflows.
+Production follows `main` and Staging follows `staging`. The pre-v1.3 rollback tag is
+`baseline/pre-kb-wave1-2-20270101`. The [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md)
+tracks the v1.3 SAS 9.4 implementation, outstanding collection and backend opportunities, and owner decisions.
 
 ### Target production and staging topology
 

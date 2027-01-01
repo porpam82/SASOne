@@ -146,3 +146,11 @@ def test_modest_page_overflow_reflows_once(monkeypatch):
     page,=diagram.render_pages({'hosts':[]})
     assert page['plan']['size']==(1600,1900)
     assert page['plan']['font_size']>=28
+
+
+def test_process_manager_daemon_requires_verified_executable():
+    b=dict(sources=[],facts=[])
+    observed(b,'command:ps','system.processes',[{'name':'jfd','executable':None}])
+    assert axes(Resolver(b,{}))['process_manager']=='UNKNOWN'
+    b['facts'][0]['value'][0]['executable']='/grid/pm/bin/jfd'
+    assert axes(Resolver(b,{}))['process_manager']=='OBSERVED'

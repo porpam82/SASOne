@@ -91,8 +91,8 @@ def test_recorded_webservices_authentication_is_not_global_web_policy():
     fact.update(key='configuration.webappsrv.authentication.type',value='host',evidence_class='recorded_configuration')
     bundle['facts'].append(fact)
     record=SummaryData(Resolver(bundle,{})).resolve('web_authentication_provider','node-a')
-    assert record['value']=='host'
-    assert record['status'] in {'confirmed','partial'} and not record.get('highlight', False)
+    assert record['value']=='SAS Authentication'
+    assert record['status']=='inferred' and record['highlight'] is True
     assert record['related_observations'][0]['value']=='host'
 
 

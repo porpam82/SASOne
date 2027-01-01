@@ -91,10 +91,17 @@ def axes(resolver):
     catalog = {s['id']:s for s in resolver.bundle.get('sources', [])}
     scopes = defaultdict(set)
     refs = defaultdict(list)
-    for fact in resolver.facts_by_key({KEY, 'inventory.grid_observations'}):
+    for fact in resolver.facts_by_key({KEY, 'inventory.grid_observations', 'system.processes'}):
         scope, source = fact.get('scope', {}), fact.get('source') or {}
         v = fact.get('value')
-        if fact.get('status') != 'confirmed' or not scope.get('host') or not source.get('sha256') or not isinstance(v,dict):
+        if fact.get('status') != 'confirmed' or not scope.get('host') or not source.get('sha256'):
+            continue
+        if fact['key'] == 'system.processes' and isinstance(v,list):
+            if any(isinstance(p,dict) and p.get('name')=='jfd' and
+                   PurePosixPath(p.get('executable') or '').name=='jfd' for p in v):
+                refs['jfd_process'].append(source)
+            continue
+        if not isinstance(v,dict):
             continue
         kind = v.get('kind')
         if fact['key'] == 'inventory.grid_observations' and v.get('probe') in {'lsid','bhosts'} and v.get('records'):
@@ -118,6 +125,7 @@ def axes(resolver):
         if {'tkgrid_member','lasr_distributed'} <= markers:
             modes.add('DISTRIBUTED_LASR')
     return {
+        'process_manager': 'OBSERVED' if refs.get('jfd_process') else 'CONFIGURED' if refs.get('process_manager') else 'UNKNOWN',
         'grid_provider': 'DUAL_UNVERIFIED' if len(providers)>1 else next(iter(providers),'UNKNOWN'),
         'metadata_ha_mode': 'CLUSTERED' if any({'metadata_peers','metadata_nocluster'} <= markers for markers in scopes.values()) else 'UNKNOWN',
         'was_clustering_mode': 'CLUSTERING_CONFIGURED' if refs.get('was_cluster') else 'UNKNOWN',

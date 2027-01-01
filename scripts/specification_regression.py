@@ -293,6 +293,8 @@ def main(argv=None):
         'test_cases':dict(Counter(state for states in results.values() for state in states))}
     (output/'specification-results.json').write_text(json.dumps(report, indent=2)+'\n')
     print(f'Specification gate: {report["status"]}; results: {output / "specification-results.json"}')
+    if not passed:
+        print('Failed requirement IDs: ' + ', '.join(row['id'] for row in requirements if row['status'] != 'passed'), file=sys.stderr)
     return 0 if passed else 1
 
 

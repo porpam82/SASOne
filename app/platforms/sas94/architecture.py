@@ -116,7 +116,10 @@ class ArchitectureData:
                     continue
                 if value['probe'] == 'lsid' and row.get('key') == 'master name':
                     name, role = row.get('value'), 'Grid Control (LSF master)'
-                elif value['probe'] == 'bhosts' and row.get('STATUS') == 'ok':
+                elif value['probe'] == 'bhosts' and row.get('STATUS') in {'ok','closed_Full','closed_Busy'}:
+                    slots = row.get('MAX', row.get('MXJ'))
+                    if slots is not None and not re.fullmatch(r'[1-9][0-9]*', str(slots)):
+                        continue
                     name, role = row.get('HOST_NAME'), 'Grid Node (LSF execution)'
                 else:
                     continue
@@ -286,7 +289,7 @@ class ArchitectureData:
             for label, facts in sorted(scheduler.items()):
                 roles = [role for role in roles if role['value'] != label.split(' (')[0]]
                 roles.append(dict(self.record(label, facts, derivation=
-                    'Unique machine match in LSF lsid master name or bhosts execution host with status ok.'),
+                    'Unique machine match in LSF lsid master name or bhosts execution host with available or busy status.'),
                     evidence_state='observed'))
             if any(role['value'].startswith(('Grid Control', 'Grid Node')) for role in roles):
                 roles = [role for role in roles if role['value'] != ROLE_NAMES['grid']]
@@ -299,7 +302,8 @@ class ArchitectureData:
                                    [component_reference(row) for row, _ in components], derivation=
                                    'Positive source-qualified placement; component collection status is retained without declaring complete discovery.')
                         if components else missing('Local Metadata, Object Spawner, Workspace and other service placements require component-specific configuration/Metadata associations; registry and licence names are insufficient.'))
-            result.append({'hostname': identity,
+            from .topology import installation_scopes
+            result.append({'installation_scopes':installation_scopes(local,scope_host), 'hostname': identity,
                            'aliases': aliases, 'operating_system': os_record, 'sas_home': home,
                            'roles': roles,
                            'configuration_roots': levels, 'installed_components': products,
@@ -372,7 +376,7 @@ def diagram_png(mapping):
     """Deterministic PNG, bundled Pillow font; no OS font or external renderer."""
     from PIL import Image, ImageDraw, ImageFont
     hosts = mapping['hosts']
-    if len(hosts) > 4:
+    if len(hosts) > 4 or any(len(h['installed_components']) > 6 or len(h['web_instances']) > 5 for h in hosts):
         from .physical_diagram import render
         return render(mapping)
     scale = 2
@@ -411,14 +415,10 @@ def diagram_png(mapping):
         box((40,285,826,568),'#e0f0f4');box((848,285,1555,568),'#e0f0f4')
         label(55,300,'Installed components (registry)',color=blue,maximum=751)
         products=host['installed_components']
-        if len(products)>6:
-            raise ValueError('Too many primary components for the original architecture slot; review layout.')
         for i,row in enumerate(products or [missing('No installed primary components supplied.')]):
             label(55,342+i*34,row.get('value') or MISSING,size=24,maximum=751)
         label(865,300,'Web instances (configuration)',color=blue,maximum=670)
         instances=host['web_instances']
-        if len(instances)>5:
-            raise ValueError('Too many web instances for the original architecture slot; review layout.')
         for i,row in enumerate(instances or [missing('No web instance configuration supplied.')]):
             label(865,342+i*34,PurePosixPath(row['value']).name if row.get('value') else MISSING,size=25,maximum=670)
         label(40,592,'Other service placement and relationships: '+MISSING,size=24,maximum=1490)

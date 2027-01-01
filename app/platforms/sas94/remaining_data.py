@@ -603,7 +603,8 @@ class RemainingData:
             row['product']=normalize_product_record(row['product'])
         # An independently configured endpoint retains its classification when
         # an identical legacy URI/origin row is merged into its source evidence.
-        from .product_urls import prefer_external
+        from .product_urls import prefer_external, registry_links
+        registry_links(self,rows)
         prefer_external(rows)
         from .web_routes import proxy_urls
         proxy_urls(self,rows)

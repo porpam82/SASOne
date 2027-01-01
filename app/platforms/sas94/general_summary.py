@@ -163,6 +163,11 @@ class SummaryData:
             verified=self.pick('sas.web_authentication_provider',host,CONFIG|{'operator_assertion','manual_user'})
             if verified['status']!='not_found':
                 return verified
+            from .authentication import classified
+            modes = classified(self.r, host)
+            if modes:
+                return self.record(' / '.join(sorted(modes)), [f for observations in modes.values() for f in observations],
+                                   derivation='Configured authentication in deployed SAS Logon sources.')
             # A collected JAAS/SASLogon/Web authentication configuration is
             # runtime evidence for the provider.  Keep the approved yellow
             # default when those corroborating sources are absent.
@@ -175,8 +180,9 @@ class SummaryData:
                 key=str(fact.get('key') or '').lower()
                 if fact.get('status') not in self.accepted:
                     continue
-                if ('jaas.config' in path or path.endswith('/jaas.config') or
-                        'saslogon' in path or key in {'configuration.webappsrv.authentication.type',
+                if not isinstance(fact.get('value'),str) or not fact['value'].strip():
+                    continue
+                if (key == 'web.authentication.provider' and ('jaas.config' in path or 'saslogon' in path) or key in {'configuration.webappsrv.authentication.type',
                                                      'authentication.provider', 'sas.web_authentication_provider'}):
                     corroborated.append(fact)
             if corroborated:

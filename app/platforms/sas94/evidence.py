@@ -855,7 +855,7 @@ COLLECTION_CATEGORIES = {'sas.products': 'products', 'sas.hotfixes': 'hotfixes',
                          'inventory.configuration_instructions': 'configuration_instructions',
                          'security.authentication': 'authentication',
                          'inventory.authentication_configuration': 'authentication_configuration',
-                         'sas.ports': 'ports', 'sas.libraries': 'libraries',
+                         'inventory.environment_endpoints': 'endpoints', 'sas.ports': 'ports', 'sas.libraries': 'libraries',
                          'sas.runtime': 'runtime_rows', 'sas.metadata': 'metadata_rows',
                          'sas.license': 'licenses', 'sas.supplied_license': 'licenses',
                          'sas.licensed_products': 'licensed_products',
@@ -977,7 +977,6 @@ def _adapt_collection(collection, package_source):
                 values.setdefault('product', None)
                 values['target_host'] = target
                 values['source_host'] = host
-                common['host'] = target
             elif category == 'licenses':
                 if values.get('expiry_date'):
                     values['expiry_date'] = _sas_date(values['expiry_date'])
@@ -1344,10 +1343,26 @@ def consolidate(packages, *, copy_inputs=True):
     result = _blank_bundle(owner.get('client'), owner['environment'], allow_missing_client=not clients)
     if not clients:
         result['report_identity_pending'] = True
+    from .host_identity import canonical
+    from .report import Resolver
+    from .topology import shared_files
     source_ids, fact_ids, row_ids, hosts = {}, {}, set(), {}
+    physical_by_bundle = []
+    for bundle in bundles:
+        resolver = Resolver(bundle,{})
+        pairs = {}
+        for f in resolver.facts_by_key({'system.fqdn'}):
+            scope = canonical(f['scope'].get('host') or '')
+            name = canonical(f.get('value') or '') if isinstance(f.get('value'),str) else ''
+            if (name and f.get('status')=='confirmed' and f.get('evidence_class') in {'live_system','supplied_linux_capture'}
+                    and '.' in name and resolver.same_host(name.split('.')[0],name)
+                    and scope in {name,name.split('.')[0]}):
+                pairs[scope] = name
+        physical_by_bundle.append(pairs)
+
     def stable_body(record):
         return {k: v for k, v in record.items() if k not in {'analyzed_at', 'record_sha256'}}
-    for bundle in bundles:
+    for bundle, physical in zip(bundles,physical_by_bundle):
         if not validate_bundle(bundle)['passed']:
             raise ValueError('Cannot consolidate an invalid evidence bundle')
         for source in bundle['sources']:
@@ -1365,16 +1380,19 @@ def consolidate(packages, *, copy_inputs=True):
                 if row['fact_id'] not in row_ids:
                     result['inventories'].setdefault(category, []).append(row); row_ids.add(row['fact_id'])
         for host in bundle['hosts']:
-            name = host['hostname'].casefold().rstrip('.')
+            original_name = canonical(host['hostname'])
+            name = physical.get(original_name,original_name)
             if name not in hosts:
-                hosts[name] = host
+                hosts[name] = dict(host)
             else:
+                if original_name != canonical(hosts[name]['hostname']) and name in physical.values():
+                    hosts[name].update(hostname=name.split('.')[0],fqdn=name)
                 hosts[name]['source_ids'] = sorted(set(hosts[name]['source_ids']) | set(host['source_ids']))
                 hosts[name]['roles'] = sorted(set(hosts[name].get('roles', [])) | set(host.get('roles', [])))
         result['events'].extend(bundle.get('events', []))
         result.setdefault('collection_packages', []).extend(bundle.get('collection_packages', []))
     result['hosts'] = list(hosts.values())
-    result['consolidation'] = {'input_count': len(bundles), 'identical_observations_deduplicated':
+    result['consolidation'] = {'input_count': len(bundles), 'shared_files': shared_files(bundles), 'identical_observations_deduplicated':
                                 sum(len(b['facts']) for b in bundles) - len(result['facts']),
                                'policy': 'Exact identity deduplication only; conflicting values retained.'}
     _finish(result)

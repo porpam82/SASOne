@@ -115,6 +115,8 @@ def _wrap_line(value, width):
 
 
 def _render_page(plan):
+    font_size = plan.get('font_size', 32)
+    font = ImageFont.load_default(size=font_size * 2)
     width, height = plan['size']
     canvas = Image.new('RGB', (width * 2, height * 2), 'white')
     draw = ImageDraw.Draw(canvas)
@@ -130,12 +132,12 @@ def _render_page(plan):
     text_nodes = {}
     for item in plan['labels']:
         color = '#115769' if item['heading'] else '#153951'
-        draw.text((item['x'] * 2, item['y'] * 2), item['text'], font=ImageFont.load_default(size=64), fill=color, stroke_width=int(item['heading']))
+        draw.text((item['x'] * 2, item['y'] * 2), item['text'], font=font, fill=color, stroke_width=int(item['heading']))
         if item['logical'] not in text_nodes:
             text_nodes[item['logical']] = etree.SubElement(root, '{http://www.w3.org/2000/svg}text', fill=color,
-                                                attrib={'font-size': '32', 'font-family': 'sans-serif', 'font-weight': 'bold' if item['heading'] else 'normal'})
+                                                attrib={'font-size': str(font_size), 'font-family': 'sans-serif', 'font-weight': 'bold' if item['heading'] else 'normal'})
         span = etree.SubElement(text_nodes[item['logical']], '{http://www.w3.org/2000/svg}tspan',
-                               x=str(item['x']), y=str(item['y'] + 32))
+                               x=str(item['x']), y=str(item['y'] + font_size))
         span.text = item['text']
     buffer = BytesIO(); canvas.save(buffer, format='PNG')
     png = buffer.getvalue()
@@ -264,7 +266,22 @@ def render_pages(mapping):
             if alternative['size'][1] < plan['size'][1]:
                 plan = alternative
     # 518 pt template width, 720 pt usable height, including heading and spacing.
-    if plan['size'][1] > 1900:
+    height = plan['size'][1]
+    if height > 1900 and 1900 * 32 // height >= 28:
+        # Keep one proportional image and a minimum type size. Larger
+        # overflows still require the owner's layout review.
+        ratio = 1900 / height
+        margin = 800 * (1 - ratio)
+        def rect(bounds):
+            x1,y1,x2,y2 = bounds
+            return (round(margin+x1*ratio),round(y1*ratio),round(margin+x2*ratio),round(y2*ratio))
+        plan['shapes'] = [(rect(bounds), fill, stroke, round(radius*ratio))
+                          for bounds,fill,stroke,radius in plan['shapes']]
+        plan['cards'] = [rect(card) for card in plan['cards']]
+        for label in plan['labels']:
+            label.update(x=round(margin+label['x']*ratio),y=round(label['y']*ratio))
+        plan.update(size=(1600,1900),font_size=int(32*ratio))
+    elif height > 1900:
         raise ValueError('Physical architecture exceeds one readable template page. Layout review required.')
     return [_render_page(plan)]
 

@@ -14,6 +14,40 @@ def valid_url(value):
     except ValueError:return False
 
 
+def environment_endpoints(path, raw):
+    """Exact named application links from the deployed environment descriptor."""
+    if not path.endswith(('/Web/Common/sas-environment.xml', '/Web/WebServer/htdocs/sas/sas-environment.xml')):
+        return
+    from .parsers import xml_tree, safe_value
+    try:
+        root = xml_tree(raw)
+    except (ValueError, SyntaxError):
+        return
+    if root.tag.split('}')[-1] != 'sas-environment':
+        return
+    for node in root.iter('{*}application'):
+        name, url = node.get('name'), node.get('url')
+        if name and len(name) <= 200 and safe_value(name) and valid_url(url):
+            yield {'product':name, 'url':url}, node.sourceline
+
+
+def registry_links(model, rows):
+    """Attach registry references only to an independently named, exact application URL."""
+    by_url = defaultdict(list)
+    for f in model.r.facts_by_key({'sas.environment_references'}):
+        v = f.get('value')
+        if (f.get('status')=='confirmed' and isinstance(v,dict) and v.get('record_type')=='service_registry_reference'
+                and valid_url(v.get('service_registry_url'))):
+            by_url[v['service_registry_url']].append(f)
+    from .remaining_data import rec
+    for row in rows:
+        record = row['url']
+        matches = by_url.get(record.get('value'))
+        if matches and row['product'].get('value'):
+            row['url'] = dict(record, **{k:v for k,v in rec(record['value'], [record,*matches]).items()
+                                         if k in {'sources','fact_ids'}})
+
+
 def root_endpoint(record, *, confirmed=False, source=None):
     """Classify a root URI without confusing an application origin with entry."""
     from copy import deepcopy

@@ -938,3 +938,11 @@ Owner authorised evidence-backed corrections on 12 December. Preserve `docs/sas9
 
 - Single agent, scoped changes and focused tests only. Reuse existing evidence. Keep SAS read-only and runtime AI-independent. Preserve CLI/web, templates, SAS 9.4 Single Machine, Multi-Tier, Grid and Viya 4. Collector execution, redesign, service controls, broad audits and report regeneration require authorisation.
 - Explicit approval is required for commit, push or deployment. Preserve authentication, Cloudflare routing, SQLite, external `/data`, installations, collections and immutable versions. Coolify app `viyadocsas`, UUID `7leouze9pnqm7txkcdxs9qkb`, service `viya-reports`. Use the existing webhook and verify deployed SHA, health and CI separately. Rollback tag `backup-before-uat-20261212`. [Health](https://sasone.porpamtech.com/health)
+
+### v1.3 SAS 9.4 engineering review
+
+The collector is v5.2.69. See the [owner engineering catalogue](docs/SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md)
+for the Phase 2 audit, release checks, provenance boundaries and decisions on
+Word rendering. Dense diagrams that exceed the readable single-image limit
+still require layout review. Configured authentication and scheduler settings
+do not establish runtime operation.

@@ -416,3 +416,12 @@ and catalina.properties. SharedServices matches the remote WIP database,
 DecisionManagerDS and ModelManagerDS match the remote Decision Manager database.
 JMS comes from brokerURL and configured broker port. No matching DMServices
 service was established. Other unresolved databases stay outside the table.
+
+### Wave 1–2 regression scope · 1 January 2027
+
+C03/C24/C26–C29 credential-store exclusions and positive preservation of mixed
+SSPI/TLS options are exercised in `test_sas94_credential_screen.py`. C01/C04/C08
+architecture capacity and C10 web-provider source and capture boundaries are
+exercised in `test_sas94_topology_signals.py`. C13–C18 baseline references remain
+deferred. These checks record automated coverage. Native Word acceptance for
+the new output requires separate owner review.

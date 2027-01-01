@@ -926,6 +926,20 @@ def _original_facts(payloads, originals, envelope, source_hashes, events):
             continue
         source = entry['source']
         path = source.get('file', '')
+        from .authentication import markers
+        from .component_scope import retained_configuration
+        from .topology import KEY, topology_markers
+        from .product_urls import environment_endpoints
+        raw_source = payloads[name]
+        if ('sanitized_from' not in entry and len(raw_source) <= 2 * 1024 * 1024 and not retained_configuration(path)
+                and _digest_value(source.get('sha256')) == _hash(raw_source)):
+            projections = [*markers(path, raw_source),
+                           *((KEY, v, n) for v, n in topology_markers(path, raw_source)),
+                           *(('inventory.environment_endpoints', v, n) for v, n in environment_endpoints(path, raw_source))]
+            for key, value, line in projections:
+                row = dict(key=key, value=value, host=entry['host'], status='confirmed',
+                           evidence_class='file_configuration', source=dict(source, line=line, locator=key))
+                yield _fact(row, envelope, payload=name, line=line, source_hashes=source_hashes)
         if (entry['parser'] in {'commercial', 'order_summary'}
                 and _digest_value(source.get('sha256')) == _hash(payloads[name])):
             from .commercial_sites import media_fields

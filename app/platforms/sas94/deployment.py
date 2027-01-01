@@ -50,7 +50,8 @@ class DeploymentData:
             suggestion = 'Single Machine Deployment' if len(planned) == 1 else 'Multi-Machine Deployment'
             basis = 'Deployment plan server machines; planned client-only workstations excluded; not installed topology proof'
         confirmed = len(machines) >= 2 and bool(r.pick('identity.environment').get('value'))
-        return {'suggestion': suggestion, 'status': 'confirmed' if confirmed else 'inferred' if suggestion else 'not_found',
+        from .topology import axes
+        return {'axes': axes(r), 'suggestion': suggestion, 'status': 'confirmed' if confirmed else 'inferred' if suggestion else 'not_found',
                 'observed_sas_machines': machines, 'basis': basis,
                 'record': self.record('Multi-Machine Deployment', evidence,
                     derivation='At least two distinct observed Linux machines have host-bound SAS evidence in the same environment. '

@@ -978,8 +978,9 @@ def _original_facts(payloads, originals, envelope, source_hashes, events):
                 row = {'key': key, 'value': value, 'host': entry['host'], 'status': 'confirmed',
                        'source': dict(source, line=line, locator=locator), 'evidence_class': 'file_configuration'}
                 yield _fact(row, envelope, payload=name, line=line, source_hashes=source_hashes)
-        if (source.get('file', '').endswith(('/conf/server.xml','/conf/sas.conf','/conf/catalina.properties',
-                                                       '/conf/startup.prerequisites'))
+        if ((path.endswith(('/conf/server.xml','/conf/catalina.properties','/conf/startup.prerequisites'))
+             or re.search(r'/Web/WebServer/conf/[^/]+\.conf$',path,re.I))
+                and not retained_configuration(path)
                 and _digest_value(source.get('sha256')) == _hash(payloads[name])):
             from .web_routes import configured_routes
             for value, ref in configured_routes(source['file'],payloads[name]):

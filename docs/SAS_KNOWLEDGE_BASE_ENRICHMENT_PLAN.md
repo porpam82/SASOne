@@ -1,4 +1,12 @@
-# SAS 9.4 engineering catalogue · v1.3
+# SAS 9.4 engineering catalogue · v1.3.1
+
+## Delivered in v1.3.1
+
+* **Custom middle tier.** The v5.2.70 collector matches the current level or its numeric LevN child case-insensitively while preserving literal paths. The file catalogue covers custom WAS instance names, Geode instance properties, GemFire configuration, top-level Apache fragments and Metadata startup option variants. Both discovery modes use the same matcher. Original copies, credential stores and per-user restricted options are excluded. Section 4.1.8 accepts a custom definition key when the installed product, Metadata dependency, owning host and logical server definition agree.
+* **Public product links.** Chapter 9 can use a registered application context and explicit backend port, a matching Apache route and a connector's explicit external scheme, name and port. A neighbouring custom Apache fragment requires a matching include. Configuration, capture, host, level, context and virtual-host boundaries constrain the join. The internal URL remains available in the evidence. The typed Environment Manager console keeps its recorded address.
+* **Host-local log destinations.** Section 4.1.6 omits network-share paths and destinations attributed to another host from the visible location cells. Source coordinates and omitted rows remain available for review. Existing host-bound destinations and filename patterns retain their approved presentation.
+
+The two real report sets were generated sequentially on both the rollback and release code. The single-server PDF remained at 64 pages and the three-archive client PDF at 81. Highlighted Word text matched the rollback for both, and each DOCX passed identity, document and both Office SDK validations. The synthetic SDK gate passed 24 checks. The Wave 3 tables below describe the v1.3 planning baseline. The three delivered items above supersede the corresponding catalogue, URL and log opportunities for the covered cases.
 
 ## Decision summary
 

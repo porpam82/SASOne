@@ -4,9 +4,9 @@ This brief is the first read for a new engineering session. The deterministic
 runtime is the source of truth and the Docker test image is the supported
 version of Python, LibreOffice and report tooling.
 
-## v1.3 SAS 9.4 work
+## v1.3.1 SAS 9.4 work
 
-Read the [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md) for v5.2.69 credential screening, authentication and topology evidence, real report checks and pending owner decisions. The rollback point is `baseline/pre-kb-wave1-2-20270101` at `6135cc5`. Run the specification and SDK gates sequentially.
+The current portable collector is v5.2.70. It recognizes custom middle-tier configuration from the selected level or its parent. The report binds web applications and public URLs to their configured owners and filters remote log destinations from local directory cells. The rollback point is `baseline/pre-sas94-wave3-20270101` at `0ee035c`. Run the specification and SDK gates sequentially. See the [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md).
 
 ## Clone and verify
 

@@ -266,6 +266,8 @@ class RemainingData:
                 enabled=self.m.prop(root,prefix+'.is_enabled');name=self.m.prop(root,prefix+'.name')
                 if str(enabled.get('value')).lower() in {'false','no','0'}:
                     self.issues.append({'section':'webapps','object_id':oid,'reason':'Assignment points to a disabled server definition.'});continue
+                if not name.get('value'):
+                    continue
                 server=rec(name.get('value'),[name,assignment,*([enabled] if enabled.get('value') is not None else []),*self.m.refs(oid,'DependsOnComponents',root)],
                            'Configured product depends on this web container; assignment and enablement recorded. Not service validation.')
                 if enabled.get('value') not in {'true','yes','1'}:
@@ -566,6 +568,8 @@ class RemainingData:
                 endpoint=root_endpoint(rec(url,[proto,host,port,service,*self.m.refs(owner,'SourceConnections',cid)],
                         'Assembled from explicit registered protocol, host, port and service. No live URL test.'),
                         confirmed=True, source='owning_registered_connection_service')
+                if len(owners)==1:
+                    endpoint['registered_context']=service['value'].rstrip('/')
                 if len(owners)>1:
                     endpoint['ambiguous_owner']=True
                 if len(owners)==1 and name.get('value'):

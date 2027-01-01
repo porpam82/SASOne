@@ -23,6 +23,7 @@ metadata_oma	metadata	config	SASMeta/MetadataServer/omaconfig.xml	xml	component	
 metadata_oma_variant	metadata	config	*/MetadataServer/omaconfig.xml	xml	topology	yes	Metadata context with a nonstandard context name
 metadata_cfg	metadata	config	SASMeta/MetadataServer/sasv9.cfg	cfg	component	yes	Metadata SAS startup configuration
 metadata_usermods	metadata	config	SASMeta/MetadataServer/sasv9_usermods.cfg	cfg	optional	yes	Metadata configured overrides
+metadata_context_options	metadata	config	*/MetadataServer/sasv9*.cfg	cfg	optional	yes	Metadata startup options including the non-cluster configuration
 metadata_start	metadata	config	*/MetadataServer/MetadataServer.sh	service_control	component	yes	Literal permitted technical assignments in known SAS control source; commands and dynamic expressions omitted; never execute; selected literal argument-dispatch labels for Operands
 metadata_start_usermods	metadata	config	*/MetadataServer/MetadataServer_usermods.sh	shell_env	optional	yes	Literal permitted Metadata launcher environment overrides; no script execution
 metadata_log_config	metadata	config	*/MetadataServer/logconfig*.xml	xml	component	yes	Configured appenders and log destinations
@@ -58,18 +59,19 @@ spawner_cfg	compute,object-spawner	config	ObjectSpawner/*.cfg	cfg	optional	yes	R
 spawner_metadata	compute,object-spawner	config	ObjectSpawner/metadataConfig.xml	xml	topology	yes	Metadata connection properties; authentication secrets excluded
 spawner_omr	compute,object-spawner	config	ObjectSpawner/omrconfig.xml	xml	topology	yes	Alternative Metadata connection configuration
 spawner_log_config	compute,object-spawner	config	ObjectSpawner/logconfig*.xml	xml	component	yes	Object Spawner logging destinations
-web_server_xml	middle-tier	config	Web/WebAppServer/SASServer*/conf/server.xml	xml	topology	yes	SAS Web Application Server connectors ports TLS references
-web_context_xml	middle-tier	config	Web/WebAppServer/SASServer*/conf/context.xml	xml	optional	yes	Recognized context properties only; resource passwords excluded
+web_server_xml	middle-tier	config	Web/WebAppServer/*/conf/server.xml	xml	topology	yes	SAS Web Application Server connectors ports TLS references
+web_context_xml	middle-tier	config	Web/WebAppServer/*/conf/context.xml	xml	optional	yes	Recognized context properties only; resource passwords excluded
 web_external_context_xml	middle-tier	config	Web/WebAppServer/*/conf/Catalina/localhost/*.xml	xml	topology	yes	External application Context path and docBase attributes; credentials and resource definitions omitted
-web_catalina	middle-tier	config	Web/WebAppServer/SASServer*/conf/catalina.properties	properties	optional	yes	Permitted paths and network properties
-web_jvm	middle-tier	config	Web/WebAppServer/SASServer*/bin/setenv.sh	shell_env	optional	yes	Literal permitted Java paths and selected JVM settings; no variable expansion or execution
-web_app_start	middle-tier	config	Web/WebAppServer/SASServer*/bin/*.sh	shell_env	topology	yes	Literal permitted technical assignments in known SAS control source; commands and dynamic expressions omitted; never execute
+web_catalina	middle-tier	config	Web/WebAppServer/*/conf/catalina.properties	properties	optional	yes	Permitted paths and network properties
+web_jvm	middle-tier	config	Web/WebAppServer/*/bin/setenv.sh	shell_env	optional	yes	Literal permitted Java paths and selected JVM settings; no variable expansion or execution
+web_app_start	middle-tier	config	Web/WebAppServer/*/bin/*.sh	shell_env	topology	yes	Literal permitted technical assignments in known SAS control source; commands and dynamic expressions omitted; never execute
 web_war_inventory	middle-tier	config	Web/WebAppServer/*/sas_webapps/*.war	inventory	topology	yes	Packed WAR path and size only; exploded WAR boundaries exported by discovery; no archive payload copied
 web_sas_properties	middle-tier	config	Web/Common/*.properties	properties	optional	yes	Recognized shared web configuration properties
-web_app_properties	middle-tier	config	Web/WebAppServer/SASServer*/conf/*.properties	properties	optional	yes	Recognized web server property files
+web_app_properties	middle-tier	config	Web/WebAppServer/*/conf/*.properties	properties	optional	yes	Recognized web server property files
 httpd_main	middle-tier,web	config	Web/WebServer/conf/httpd.conf	httpd	topology	yes	HTTP Listen ServerName and TLS directives
 httpd_extra	middle-tier,web	config	Web/WebServer/conf/extra/*.conf	httpd	optional	yes	Recognized included HTTP configuration directives
 httpd_sas	middle-tier,web	config	Web/WebServer/conf/sas.conf	httpd	optional	yes	Recognized SAS Web Server configuration
+httpd_conf_fragment	middle-tier,web	config	Web/WebServer/conf/*.conf	httpd	optional	yes	Literal Apache configuration alongside the main server file
 httpd_start	middle-tier,web	config	Web/WebServer/bin/*.sh	shell_env	optional	yes	Literal permitted technical assignments in known SAS control source; commands and dynamic expressions omitted; never execute
 pm_conf	grid	grid	js.conf	grid	component	yes	Process Manager server port paths and administrators
 grid_conf	grid	grid	lsf.conf	grid	component	yes	LSF paths ports and selected cluster parameters
@@ -159,6 +161,11 @@ httpd_common_fragments	middle-tier,web	config	Web/Common/WebServer/*.txt	httpd	o
 httpd_common_sas	middle-tier,web	config	Web/Common/WebServer/sas.conf	httpd	optional	yes	Common SAS Web Server include configuration
 activemq_configuration	middle-tier	config	Web/activemq/conf/activemq.xml	xml	topology	yes	Strict XML projection; namespaces or unsupported broker fields remain partial
 geode_cache_xml	middle-tier	config	Web/geode/config/cache.xml	xml	topology	yes	Strict cache XML projection; unsupported namespaces and fields partial
+geode_instance_properties	middle-tier	config	Web/geode/instances/*/gemfire.properties	properties	optional	yes	Selected cache configuration only
+gemfire_properties	middle-tier	config	Web/gemfire/gemfire.properties	properties	optional	yes	Selected cache configuration only
+gemfire_config_properties	middle-tier	config	Web/gemfire/config/gemfire.properties	properties	optional	yes	Selected cache configuration only
+gemfire_instance_properties	middle-tier	config	Web/gemfire/instances/*/gemfire.properties	properties	optional	yes	Selected cache configuration only
+gemfire_cache	middle-tier	config	Web/gemfire/config/cache.xml	xml	optional	yes	Selected cache configuration only
 geode_properties	middle-tier	config	Web/geode/config/gemfire.properties	properties	topology	yes	Selected literal locator multicast and logging settings; no cluster changes
 web_log4j_xml	middle-tier	config	Web/Common/LogConfig/*log4j*.xml	xml	optional	yes	Selected XML logging destination fields; unsupported schemas partial
 web_log4j2_xml	middle-tier	config	Web/*/log4j2.xml	xml	optional	yes	Strict XML logging configuration projection within confirmed roots

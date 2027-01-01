@@ -303,7 +303,16 @@ discovery_process_manager() {
 }
 
 discovery_lookup_file() {
-  dl_kind=$1 dl_relative=$2
+  dl_kind=$1
+  discovery_lower_path "$2"
+  dl_relative=$DISCOVERY_LOWER_VALUE
+  # Only an immediate Lev followed by digits is a level prefix.
+  if [ "$dl_kind" = config ]; then
+    case $dl_relative in lev[0-9]*/*)
+      dl_level=${dl_relative%%/*}
+      case ${dl_level#lev} in *[!0-9]*) ;; *) dl_relative=${dl_relative#*/};; esac;;
+    esac
+  fi
   DL_MODE= DL_RULE= DL_ROLES=
   # The trusted catalog is immutable for this discovery operation. Select its
   # kind once, preserving rule order, instead of rereading unrelated rules for
@@ -317,7 +326,20 @@ discovery_lookup_file() {
   while IFS="$TAB" read -r dl_id dl_roles dl_root dl_pattern dl_mode dl_need dl_sensitive dl_purpose; do
     case $dl_id in ''|'#'*|id) continue;; esac
     [ "$dl_root" = "$dl_kind" ] || continue
+    if [ -z "${DISCOVERY_CATALOG_DIRECTORY:-}" ]; then
+      dl_pattern=$(printf '%s' "$dl_pattern" | tr '[:upper:]' '[:lower:]')
+    fi
     case $dl_relative in $dl_pattern)
+      # A shell case wildcard also matches slashes. In these configuration
+      # families it denotes exactly one segment, including the instance name.
+      case $dl_pattern in web/webappserver/*|web/webserver/conf/*|web/geode/*|web/gemfire/*|'*/metadataserver/'*)
+        dl_tail=$dl_relative dl_mask=$dl_pattern
+        while [ "${dl_mask#*/}" != "$dl_mask" ]; do
+          dl_mask=${dl_mask#*/}
+          dl_tail=${dl_tail#*/}
+        done
+        case $dl_tail in */*) continue;; esac;;
+      esac
       printf '%s\n' "$dl_id" >> "$S94_PRIVATE/matched"
       if [ -z "$DL_MODE" ] || { [ "$DL_MODE" = inventory ] && [ "$dl_mode" != inventory ]; }; then DL_MODE=$dl_mode; DL_RULE=$dl_id; DL_ROLES=$dl_roles; fi;;
     esac
@@ -376,8 +398,9 @@ report_file_allowed() {
   rf_lower=$DISCOVERY_LOWER_VALUE
   rf_base=${rf_lower##*/}
   # CREDENTIAL_BLOCKLIST applies to every parser, including explicit paths.
+  case $rf_lower in */rstropts/users/*) return 1;; esac
   case $rf_base in
-    smhost.conf|secure.file|jmx.password|agent.scu|passwd.lsfuser|lsfuser.passwd|*.authinfo|*.sas.enc|url_list.txt|manual*content*.sh|manual*content*.bat) return 1;;
+    *.orig|*.bak.conf|*.old.conf|*.orig.conf|*.backup.conf|smhost.conf|secure.file|jmx.password|agent.scu|passwd.lsfuser|lsfuser.passwd|*.authinfo|*.sas.enc|url_list.txt|manual*content*.sh|manual*content*.bat) return 1;;
   esac
   case ${2:-} in wizard_paths) return 0;; log|certificate) return 1;; esac
   case $rf_base in
@@ -1029,13 +1052,22 @@ discovery_file_views() {
   DISCOVERY_FILE_ELIGIBLE=no
   while IFS="$TAB" read -r dv_depth dv_order dv_kind dv_root; do
     discovery_lookup_file "$dv_kind" "${dscan_path#"$dv_root/"}"
+    if [ "$dv_kind" = config ]; then
+      # A similar layout inside an unrelated subtree is not a level.
+      # Do not let generic XML/properties fallback promote it.
+      case $dl_relative in
+        */web/webappserver/*|*/web/webserver/conf/*|*/web/geode/*|*/web/gemfire/*) continue;;
+        web/gemfire/*|web/geode/instances/*/gemfire.properties)
+          [ -n "$DL_MODE" ] || continue;;
+      esac
+    fi
     # --config-root may select the parent of one or more deployment levels.
     # Reuse the exact local-backup catalog rule beneath those levels; its
     # projection-only mode must also apply in original-content collections.
     # Existing traversal bounds and lifecycle pruning still decide eligibility.
     if [ -z "$DL_MODE" ] && [ "$dv_kind" = config ]; then
-      case ${dscan_path#"$dv_root/"} in
-        */Backup/BackupServer.ini) discovery_lookup_file config Backup/BackupServer.ini;;
+      case $rf_lower in
+        */backup/backupserver.ini) discovery_lookup_file config Backup/BackupServer.ini;;
       esac
     fi
     case $dv_kind in config|additional|logs|grid)
@@ -1434,7 +1466,7 @@ discovery_scan_roots() {
   DISCOVERY_CATALOG_DIRECTORY=$S94_PRIVATE/discovery-catalog
   mkdir -m 700 "$DISCOVERY_CATALOG_DIRECTORY" || fail 'Unable to prepare the discovery catalogue.'
   for dc_kind in config sas_home depot grid logs additional; do
-    awk -F '\t' -v kind="$dc_kind" 'NR==1 || $3==kind' "$CATALOG" > "$DISCOVERY_CATALOG_DIRECTORY/$dc_kind" || fail 'Unable to select the discovery catalogue.'
+    awk -F '\t' -v OFS='\t' -v kind="$dc_kind" 'NR==1 || $3==kind {$4=tolower($4); print}' "$CATALOG" > "$DISCOVERY_CATALOG_DIRECTORY/$dc_kind" || fail 'Unable to select the discovery catalogue.'
   done
   discovery_native_prepare
   dscan_id=0 SCAN_EXHAUSTED=no
@@ -1996,11 +2028,11 @@ $1 == "entry" && ($4 == "directory" || $4 == "file") && $12 == "runtime" {
     source=p
     emit("sas.log_directory_inventory","{\"path\":" jquote(p) ",\"directory\":true,\"listed_log_directory\":true,\"existence_verified\":false,\"scan_status\":" jquote($6) "}","confirmed","filesystem_inventory","Observed directory; current contents bounded by discovery limits",0)
   }
-  if (p ~ /\/Web\/WebAppServer\/[^\/]+\/sas_webapps\/[^\/]+[.]war(\/|$)/) {
-    app=p; sub(/[.]war\/.*$/, ".war", app)
+  if (match(tolower(p), /\/web\/webappserver\/[^\/]+\/sas_webapps\/[^\/]+[.]war(\/|$)/)) {
+    app=substr(p,1,RSTART+RLENGTH-1); sub(/\/$/,"",app)
     if (apps[app]++) next
     name=app; sub(/^.*\//,"",name)
-    root=app; sub(/\/sas_webapps\/[^\/]+$/,"",root)
+    root=app; sub(/\/[^\/]+\/[^\/]+$/,"",root)
     instance=root; sub(/^.*\//,"",instance)
     source=p
     emit("sas.web_application_inventory","{\"application\":" jquote(name) ",\"instance\":" jquote(instance) ",\"instance_root\":" jquote(root) ",\"application_root\":" jquote(app) ",\"listed_path\":" jquote(p) ",\"running_verified\":false,\"content_collected\":false,\"scan_status\":" jquote($6) "}","confirmed","filesystem_inventory","Observed WAR path within a Web application instance; no runtime validation",0)

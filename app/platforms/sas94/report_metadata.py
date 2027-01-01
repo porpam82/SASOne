@@ -54,7 +54,7 @@ def note_allowed(key, cls):
     if cls == 'globalroot' and re.fullmatch(r'webappsrv\.[a-zA-Z0-9_-]+\.server', key):
         return True
     if cls == 'webappsrv' and (key in {'webappsrv.host', 'webappsrv.host.actual', 'webappsrv.web.dir'} or
-            re.fullmatch(r'webappsrv\.server[a-zA-Z0-9_-]*\.(?:name|is_enabled|(?:http|https)\.port\.actual|protocol\.actual|jmx\.port)', key)):
+            re.fullmatch(r'webappsrv\.(?:[a-zA-Z0-9_-]+\.(?:name|is_enabled)|server[a-zA-Z0-9_-]*\.(?:(?:http|https)\.port\.actual|protocol\.actual|jmx\.port))', key)):
         return True
     if cls == 'levdirroot' and key in {'os.localhost.fqdn.host.name', 'config.lev.dir', 'config.lev.web.logs.dir',
             'config.lev.logs.dir', 'config.lev.web.common.log_config.dir', 'oma.person.installer.login.userid'}:

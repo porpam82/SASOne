@@ -1,4 +1,8 @@
-# CHANGELOG — SAS94 Collector v5.2.69
+# CHANGELOG — SAS94 Collector v5.2.70
+
+## v5.2.70 — Configuration discovery
+
+Match custom middle-tier instances, cache properties, Apache configuration and Metadata options from a selected level or its parent.
 
 ## v5.2.69 — Credential screening
 

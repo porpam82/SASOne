@@ -425,3 +425,7 @@ architecture capacity and C10 web-provider source and capture boundaries are
 exercised in `test_sas94_topology_signals.py`. C13–C18 baseline references remain
 deferred. These checks record automated coverage. Native Word acceptance for
 the new output requires separate owner review.
+
+## Host-local logs, WAS assignments and C23 public URLs · v1.3.1
+
+Collector v5.2.70 and the three scoped middle-tier, URL and log changes are recorded in [the engineering catalogue](../SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md). The dedicated tests exercise both discovery modes and the final Word table renderers. Real DOCX/PDF verification preserved the 64- and 81-page reports and their highlighted text. Native Word acceptance was not repeated.

@@ -77,7 +77,7 @@ def report_location(value):
     deliberately not accepted: its owning directory has not been established.
     This checks syntax only; report projection separately checks evidence.
     """
-    if not absolute_location(value) or value != value.strip():
+    if not absolute_location(value) or value.startswith('//') or '\\' in value or value != value.strip():
         return False
     directory, _, filename = value.rstrip('/').rpartition('/')
     if re.search(r'[$%@#{}]', directory):
@@ -130,7 +130,7 @@ def parse_log_path_inventory(raw, out):
                 'path': value, 'directory': True, 'listed_log_directory': True,
                 'existence_verified': False}, line=line, locator='Literal path inventory entry',
                 evidence_class='filesystem_inventory')
-        match = re.fullmatch(r'(.*/Web/WebAppServer/([^/]+)/sas_webapps/([^/]+\.war))(?:/.*)?', value)
+        match = re.fullmatch(r'(.*/Web/WebAppServer/([^/]+)/sas_webapps/([^/]+\.war))(?:/.*)?', value, re.I)
         if match and match[1] not in seen:
             seen.add(match[1])
             out.record('web_application_inventory', {
@@ -208,13 +208,13 @@ class LogData:
                 'log', 'logdir', 'errorlog', 'customlog', 'wrapper.logfile', 'log_directory', 'log_filename'}
             if (cls or local_key) and row.get('status') in self.scope.accepted:
                 self.records.append({**row, 'product': OWNERS[cls][1] if cls else None, 'property': row['key'], 'path': row.get('value'),
-                                     'registered_host': row.get('scope', {}).get('host')})
+                                     'registered_host': row.get('registered_host') or row.get('scope', {}).get('host')})
         # Older packages already contain log appender destinations as facts.
         for fact in resolver.facts:
             if fact.get('key') == 'sas.log_locations':
                 v = fact.get('value')
                 self.records.append({**fact, **(v if isinstance(v, dict) else {'path': v}),
-                                     'registered_host': fact.get('scope', {}).get('host')})
+                                     'registered_host': (v.get('registered_host') if isinstance(v, dict) else None) or fact.get('scope', {}).get('host')})
         self.records.extend(self.query_records())
         self.non_file_records = [fact for fact in resolver.facts
                                  if fact.get('key') == 'sas.logging.appenders']
@@ -624,11 +624,11 @@ class LogData:
                     or not self.scope.belongs(row.get('scope', {}).get('host'), host)):
                 continue
             app = row.get('application_root', '')
-            match = re.fullmatch(r'(.*/Web/WebAppServer/([^/]+)/sas_webapps)/([^/]+\.war)', app)
+            match = re.fullmatch(r'(.*/Web/WebAppServer/([^/]+)/sas_webapps)/([^/]+\.war)', app, re.I)
             if (not match or not absolute_location(app)
                     or row.get('application') != match[3] or row.get('instance') != match[2]):
                 continue
-            grouped[(match[1].rsplit('/sas_webapps', 1)[0], match[2], match[3])].append(row)
+            grouped[(match[1].rsplit('/', 1)[0], match[2], match[3])].append(row)
         result = []
         for (root, instance, application), evidence in sorted(grouped.items()):
             name = self.web_application_name(application, host, evidence)
@@ -894,6 +894,9 @@ class LogData:
                 reason = 'unresolved_or_conflicting_destination'
             elif not valid_location(value):
                 reason = 'missing_or_invalid_destination'
+            elif any(e.get('target_host') and not self.scope.belongs(e['target_host'], host)
+                     for e in evidence_rows):
+                reason = 'destination_owned_by_another_host'
             elif manual:
                 resolved_values.add(value)
             elif evidence_rows and not eligible_evidence:

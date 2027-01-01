@@ -308,7 +308,7 @@ function rs_report_allowed(name, cls,    key) {
     if (key ~ /^webapp\.[A-Za-z0-9_.-]+\.(port|host|protocol|is_enabled)$/) return 1
     # END GENERATED PORT PROJECTION
     if (cls=="globalroot" && key ~ /^webappsrv\.[A-Za-z0-9_-]+\.server$/) return 1
-    if (cls=="webappsrv" && (key ~ /^webappsrv\.server[A-Za-z0-9_-]*\.(name|is_enabled|(http|https)\.port\.actual|protocol\.actual|jmx\.port)$/ ||
+    if (cls=="webappsrv" && (key ~ /^webappsrv\.([A-Za-z0-9_-]+\.(name|is_enabled)|server[A-Za-z0-9_-]*\.((http|https)\.port\.actual|protocol\.actual|jmx\.port))$/ ||
         key=="webappsrv.host" || key=="webappsrv.host.actual" || key=="webappsrv.web.dir")) return 1
     if (cls=="levdirroot" && index(" os.localhost.fqdn.host.name config.lev.dir config.lev.web.logs.dir config.lev.logs.dir config.lev.web.common.log_config.dir oma.person.installer.login.userid "," " key " ")) return 1
     if (cls=="svrbakupevm" && index(" svrbakupevm.retention.period.days svrbakupevm.shared.vault.dir svrbakupevm.configobj.version "," " key " ")) return 1

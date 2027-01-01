@@ -73,6 +73,11 @@ def application_url(model, oid, key, record):
     if confirmed:
         record = rec(record.get('value'), [record, context],
                      'Explicit application URL and same application prefix root context; no HTTP request.')
+    elif (context.get('status')=='confirmed' and valid_url(record.get('value'))
+          and '/' + str(context.get('value') or '').strip('/') == urlsplit(record['value']).path.rstrip('/')
+          and model.assigned(oid,urlsplit(record['value']).hostname)):
+        record = rec(record['value'], [record,context], 'URL and context recorded for this application owner.')
+        record['registered_context'] = urlsplit(record['value']).path.rstrip('/')
     return root_endpoint(record, confirmed=confirmed,
                          source='same_application_root_context' if confirmed else 'webapp_origin_property_only')
 
@@ -135,6 +140,7 @@ def context_rows(model):
         rows.append({'product':label,'url':root_endpoint(rec(value,[host,port,protocol,context],
             'Assembled from this configured application prefix\'s explicit host, port, protocol and contextroot; no default URL parts or live test.'),
             confirmed=True, source='explicit_application_context')})
+        rows[-1]['url']['registered_context'] = path.rstrip('/')
     return rows
 
 

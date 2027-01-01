@@ -107,6 +107,11 @@ ProxyPass /Frontend balancer://app/Frontend'''}
     rows = [{'url':{'value':'https://node-a:8543/'+app}} for app in ('Frontend','FrontendOther')]
     rows.append({'url':{'value':'https://node-a:8543/Example',
                         'external_connections':['https://public.example:9443/Example']}})
+    package = {'path':'capture.tar.gz','sha256':'a'*64}
+    for path in [*configs, 'metadata.xml']:
+        data.r.bundle['sources'].append({'id':path,'path':path,'package':package})
+    for row in rows:
+        row['url']['sources'] = [{'path':'metadata.xml','source_id':'metadata.xml'}]
     proxy_urls(data,rows)
     assert [r['url']['value'] for r in rows[:2]]==['https://public.example:9443/Frontend','https://node-a:8543/FrontendOther']
     data._service_members={'node-a':[{'type':{'value':'SAS Web Server Configuration'},

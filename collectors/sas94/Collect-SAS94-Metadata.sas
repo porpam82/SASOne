@@ -634,7 +634,7 @@
           allowed_report=(query_type='SoftwareComponent') and (
             (repository_class='globalroot' and prxmatch('/^webappsrv\.[A-Za-z0-9_-]+\.server$/',strip(repository_key))>0) or
             (repository_class='webappsrv' and (repository_key in ('webappsrv.host','webappsrv.host.actual','webappsrv.web.dir') or
-              prxmatch('/^webappsrv\.server[A-Za-z0-9_-]*\.(name|is_enabled|(http|https)\.port\.actual|protocol\.actual|jmx\.port)$/',strip(repository_key))>0)) or
+              prxmatch('/^webappsrv\.([A-Za-z0-9_-]+\.(name|is_enabled)|server[A-Za-z0-9_-]*\.((http|https)\.port\.actual|protocol\.actual|jmx\.port))$/',strip(repository_key))>0)) or
             (repository_class='levdirroot' and repository_key in ('os.localhost.fqdn.host.name','config.lev.dir','config.lev.web.logs.dir','config.lev.logs.dir','config.lev.web.common.log_config.dir','oma.person.installer.login.userid')) or
             (repository_class='svrbakupevm' and repository_key in ('svrbakupevm.retention.period.days','svrbakupevm.shared.vault.dir','svrbakupevm.configobj.version')) or
             (repository_class='bihpgrdc' and repository_key in ('bihpgrdc.lasrserver.host','bihpgrdc.lasrserver.path','bihpgrdc.lasrserver.dataserver.type','bihpgrdc.lasrserver.dataserver.host','bihpgrdc.lasrserver.dataserver.port','bihpgrdc.lasrserver.port','bihpgrdc.lasrserver.name','bihpgrdc.public.lasrserver.name','bihpgrdc.hpmc.url','bihpgrdc.release.number','bihpgrdc.lasrserver.sigfiles.path')) or

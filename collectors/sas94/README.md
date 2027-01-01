@@ -1,10 +1,10 @@
-# SAS 9.4 Collector — v5.2.69
+# SAS 9.4 Collector — v5.2.70
 
-Copy `SAS94_Collector_v5.2.69.tar.gz` to each SAS server and run:
+Copy `SAS94_Collector_v5.2.70.tar.gz` to each SAS server and run:
 
 ```sh
-tar -xzf SAS94_Collector_v5.2.69.tar.gz &&
-cd SAS94_Collector_v5.2.69 &&
+tar -xzf SAS94_Collector_v5.2.70.tar.gz &&
+cd SAS94_Collector_v5.2.70 &&
 sh collect_sas94.sh
 ```
 

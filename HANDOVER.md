@@ -946,3 +946,7 @@ for the Phase 2 audit, release checks, provenance boundaries and decisions on
 Word rendering. Dense diagrams that exceed the readable single-image limit
 still require layout review. Configured authentication and scheduler settings
 do not establish runtime operation.
+
+## v1.3.1
+
+Collector v5.2.70 and the three scoped middle-tier, URL and log changes are recorded in [the engineering catalogue](docs/SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md). The dedicated tests exercise both discovery modes and the final Word table renderers. Real DOCX/PDF verification preserved the 64- and 81-page reports and their highlighted text. Native Word acceptance was not repeated.

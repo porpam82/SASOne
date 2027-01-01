@@ -214,7 +214,7 @@ function f_allowed(k,    l) {
     if (l ~ /password|passwd|metapass|(^|[._-])(pwd|pass)($|[._-])|secret|token|credential|private.?key|authorization.?code|installation.?key|access.?key/) return 0
     if (l ~ /^webappsrv[.]([a-z0-9_-]+[.])?is_enabled$/ ||
         l ~ /^webapp[.][a-z0-9_.-]+[.]contextroot$/ ||
-        l ~ /^webappsrv[.]server[a-z0-9_-]*[.]name$/ ||
+        l ~ /^webappsrv[.][a-z0-9_-]+[.]name$/ ||
         l ~ /^webappsrv[.][a-z0-9_-]+[.]server$/) return 1
     if (l ~ /^(log|logdir|errorlog|customlog|wrapper.logfile|config|autoexec|logconfigloc|sasroot|sashome|work|utilloc|memsize|sortsize|sumsize|cpucount|threads|encoding|locale|metaserver|metaport|metarepository|sslcalistloc|sslcertloc|sslprotocols|sslprotocol|sslcertificatefile|sslcacertificatefile|servername|listen|iomport|port|hostname|host|repositorydir|journaldir)$/) return 1
     if (k ~ /^(SAS_HOME|SAS_INSTALLATION_DATA|CUSTOMIZED_PLAN_PATH|MACHINE_SELECTION|SELECTED_PRODUCTS|CONFIGURATION_DIRECTORY|CONFIGURATION_LEVEL)$/) return 1
@@ -271,7 +271,7 @@ function f_setting(k, v, locator, line,    obj,l) {
     if (l ~ /^webappsrv[.][a-z0-9_-]+[.]server$/ && v !~ /^[A-Za-z_][A-Za-z0-9_.-]*$/) {
         f_omitted++; f_partial = 1; return
     }
-    if (l ~ /^webappsrv[.]server[a-z0-9_-]*[.]name$/ && (v == "" || v !~ /^[A-Za-z0-9_. -]+$/)) {
+    if (l ~ /^webappsrv[.][a-z0-9_-]+[.]name$/ && (v == "" || v !~ /^[A-Za-z0-9_. -]+$/)) {
         f_omitted++; f_partial = 1; return
     }
     if (mode == "suggestions") {

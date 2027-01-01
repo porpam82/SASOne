@@ -8,7 +8,7 @@ from app.platforms.sas94.report import Resolver
 from tests.test_sas94_web_log_paths import model as source_model
 
 
-def application(tmp_path, *, logical='SASServer1', enabled='true', installed=True, owner='node-a'):
+def application(tmp_path, *, logical='SASServer1', enabled='true', installed=True, owner='node-a', definition='serverX'):
     rows=[]
     for host in ['node-a','node-b']:
         for instance in ['SASServer1_1','SASServer1_2','SASServer12_1','PaymentsWeb']:
@@ -17,9 +17,9 @@ def application(tmp_path, *, logical='SASServer1', enabled='true', installed=Tru
     bundle=source_model(tmp_path,rows,True).r.bundle
     xml=tmp_path/'DocB.xml'
     xml.write_text(f'''<GetMetadataObjects><Objects>
-    <SoftwareComponent Id="GLOBAL" ClassIdentifier="globalroot"><Notes><TextStore StoredText="webappsrv.studiomid.server=serverX"/></Notes></SoftwareComponent>
+    <SoftwareComponent Id="GLOBAL" ClassIdentifier="globalroot"><Notes><TextStore StoredText="webappsrv.studiomid.server={definition}"/></Notes></SoftwareComponent>
     <SoftwareComponent Id="WEB" ClassIdentifier="webappsrv"><AssociatedMachine><Machine Id="M" DNSName="{owner}"/></AssociatedMachine>
-      <Notes><TextStore StoredText="webappsrv.serverX.name={logical}&#10;webappsrv.serverX.is_enabled={enabled}"/></Notes></SoftwareComponent>
+      <Notes><TextStore StoredText="webappsrv.{definition}.name={logical}&#10;webappsrv.{definition}.is_enabled={enabled}"/></Notes></SoftwareComponent>
     <SoftwareComponent Id="STUDIO" ClassIdentifier="studiomid" Name="SAS Studio Mid-Tier">
       <DependsOnComponents><SoftwareComponent Id="WEB"/></DependsOnComponents></SoftwareComponent>
     </Objects></GetMetadataObjects>''')

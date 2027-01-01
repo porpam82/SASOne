@@ -163,11 +163,16 @@ select { appearance:none; -webkit-appearance:none; padding:0 2.1rem 0 .75rem; li
 select:disabled { opacity:.7; }
 .menu-toggle { place-items:center; padding:0; }
 .kpi-grid-5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
-.world-access .world-map { width:100%; max-height:300px; display:block; margin:1rem 0; background:var(--surface); border:1px solid var(--divider); border-radius:var(--radius-card); }
+.world-access .world-map { width:100%; height:auto; display:block; margin:1rem 0; background:var(--surface); border:1px solid var(--divider); border-radius:var(--radius-card); }
 .world-access .map-ocean { fill:var(--subtle); stroke:var(--divider); stroke-width:2; }
 .world-access .land { fill:color-mix(in srgb,var(--action) 12%,var(--surface)); stroke:var(--secondary); stroke-width:1.25; }
 .world-access [data-country-marker] { fill:var(--action); opacity:.24; stroke:var(--surface); stroke-width:2; transition:opacity .15s,transform .15s; transform-box:fill-box; transform-origin:center; }
 .world-access [data-country-marker].is-active { opacity:1; transform:scale(1.45); }
-.world-access .button.secondary.is-active, .business-tabs .button.is-active { background:var(--action); color:var(--action-text); border-color:var(--action); }
+:root .world-access .button.secondary.is-active, :root .business-tabs .button.is-active { background:var(--action); color:var(--action-text); border-color:var(--action); }
 @media(max-width:900px) { .kpi-grid-5 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .topbar .breadcrumb { flex:0 1 auto; overflow:visible; text-overflow:clip; } .kpi-grid-5 { grid-template-columns:1fr; } .topbar .breadcrumb { min-width:0; } .topbar .breadcrumb > * { white-space:nowrap; } }
+
+@media (max-width:420px) {
+  .topbar { gap:.4rem; padding-inline:.65rem; }
+  .topbar .operator { display:none; }
+}

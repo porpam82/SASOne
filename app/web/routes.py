@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -383,24 +384,32 @@ def reports(request: Request):
 
 @router.get('/collectors', response_class=HTMLResponse)
 def collectors(request: Request):
-    from ..collector_download import package
+    from ..collector_download import VIYA_VERSION, package
     name, _, checksum = package()
     version = name.removeprefix('SAS94_Collector_v').removesuffix('.tar.gz')
-    return render(request, 'collectors.html', collector_version=version, collector_name=name, collector_checksum=checksum)
+    return render(request, 'collectors.html', collector_version=version, collector_name=name,
+                  collector_checksum=checksum, viya_version=VIYA_VERSION)
 
 
-@router.get('/collectors/sas94/download')
-def collector_download(request: Request):
-    from ..collector_download import package
-    name, content, checksum = package()
+def _collector_package(platform):
+    from ..collector_download import package, viya_package
+    if platform == 'sas94':
+        return package()
+    if platform == 'viya4':
+        return viya_package()
+    raise HTTPException(404, 'Collector not found.')
+
+
+@router.get('/collectors/{platform}/download')
+def collector_download(request: Request, platform: str):
+    name, content, checksum = _collector_package(platform)
     return Response(content, media_type='application/gzip',
         headers={'Content-Disposition': f'attachment; filename="{name}"', 'X-Content-SHA256': checksum})
 
 
-@router.get('/collectors/sas94/checksum')
-def collector_checksum(request: Request):
-    from ..collector_download import package
-    name, _, checksum = package()
+@router.get('/collectors/{platform}/checksum')
+def collector_checksum(request: Request, platform: str):
+    name, _, checksum = _collector_package(platform)
     return Response(checksum + '  ' + name + '\n', media_type='text/plain',
         headers={'Content-Disposition': f'attachment; filename="{name}.sha256"'})
 
@@ -851,6 +860,31 @@ async def delete_installation(request: Request, ident: str):
 @router.get('/installations/{ident}', response_class=HTMLResponse)
 def detail(request: Request, ident: str):
     return _detail(request, own_job(request, ident))
+
+
+@router.get('/installations/{ident}/compare', response_class=HTMLResponse)
+def compare_versions(request: Request, ident: str):
+    from ..version_compare import load_snapshot, compare
+    job = own_job(request, ident, include_extracted=False)
+    versions = job['versions']
+    if len(versions) < 2:
+        raise HTTPException(404, 'Two published versions are required.')
+    selected = []
+    for key, default in [('from', versions[1]), ('to', versions[0])]:
+        raw = request.query_params.get(key, str(default['number']))
+        if not re.fullmatch(r'[1-9][0-9]{0,8}', raw):
+            raise HTTPException(400, 'Invalid version number.')
+        selected.append(_version(job, int(raw)))
+    base, target = selected
+    if base['number'] == target['number']:
+        raise HTTPException(400, 'Select two different versions.')
+    def read_version(version):
+        directory = contained(config.DATA_DIR / ident / 'reports', version['filename']).parent
+        return load_snapshot(directory, version, job['platform'])
+    before, after = read_version(base), read_version(target)
+    groups, totals = compare(before, after)
+    return render(request, 'compare.html', job=job, base=base, target=target, groups=groups,
+                  before=before, after=after, totals=totals, show_all=request.query_params.get('show')=='all')
 
 
 @router.get('/installations/{ident}/status')

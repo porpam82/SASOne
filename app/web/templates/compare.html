@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('compare_versions') }} · SASOne{% endblock %}
+{% block breadcrumb %}<a href="/installations/{{ job.id }}">{{ job.name }}</a> / {{ t('compare_versions') }}{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">{{ job.name }}</p><h1>{{ t('compare_versions') }}</h1></div></section>
+<form class="panel compare-controls" method="get">
+  {% for name, label, selected in [('from','cmp_base',base),('to','cmp_target',target)] %}
+  <label>{{ t(label) }}<select name="{{ name }}">{% for v in job.versions %}<option value="{{ v.number }}"{% if v.number == selected.number %} selected{% endif %}>v{{ v.number }} · {{ v.created_at[:10] }}</option>{% endfor %}</select></label>
+  {% endfor %}
+  {% if show_all %}<input type="hidden" name="show" value="all">{% endif %}
+  <button class="button primary">{{ t('compare_versions') }}</button>
+  <a href="?from={{ target.number }}&amp;to={{ base.number }}{% if show_all %}&amp;show=all{% endif %}">{{ t('cmp_swap') }}</a>
+</form>
+<div class="kpi-grid kpi-grid-5 compare-kpis">
+  {% for key,n in totals.items() %}<article><span>{{ t('cmp_'+key) }}</span><strong>{{ n }}</strong></article>{% endfor %}
+  <article><span>{{ t('cmp_pending') }}</span><strong>{{ before.pending if before.pending is not none else '—' }} → {{ after.pending if after.pending is not none else '—' }}</strong>
+  {% if before.confirmed is not none or after.confirmed is not none %}<small>{{ t('cmp_confirmed') }} {{ before.confirmed if before.confirmed is not none else '—' }} → {{ after.confirmed if after.confirmed is not none else '—' }}</small>{% endif %}</article>
+</div>
+<p class="compare-filter"><a class="button secondary" href="?from={{ base.number }}&amp;to={{ target.number }}{% if not show_all %}&amp;show=all{% endif %}">{{ t('cmp_changes_only' if show_all else 'cmp_all') }}</a></p>
+{% if not show_all and not (totals.added or totals.removed or totals.changed) %}<p class="panel form-panel">{{ t('cmp_no_changes') }}</p>{% endif %}
+{% for group, records in groups.items() %}
+  {% set visible=records if show_all else records|rejectattr('status','equalto','unchanged')|list %}
+  {% if visible %}<section class="panel form-panel compare-card"><h2>{{ t('cmp_'+group) }}</h2>
+  {% for row in visible %}<div class="compare-row"><h3>{{ t('cmp_'+row.key) }} <small class="pill {{ row.status }}">{{ t('cmp_'+row.status) }}</small></h3>
+  <dl>{% for v, values in [(base,row.old),(target,row.new)] %}<div><dt>v{{ v.number }}</dt><dd>{% for value in values %}<span>{{ value }}</span>{% else %}—{% endfor %}</dd></div>{% endfor %}</dl></div>{% endfor %}
+  </section>{% endif %}
+{% endfor %}
+{% endblock %}

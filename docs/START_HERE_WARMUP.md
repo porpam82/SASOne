@@ -4,9 +4,11 @@ This brief is the first read for a new engineering session. The deterministic
 runtime is the source of truth and the Docker test image is the supported
 version of Python, LibreOffice and report tooling.
 
-## v1.3.1 SAS 9.4 work
+## v1.4 collectors and report history
 
-The current portable collector is v5.2.70. It recognizes custom middle-tier configuration from the selected level or its parent. The report binds web applications and public URLs to their configured owners and filters remote log destinations from local directory cells. The rollback point is `baseline/pre-sas94-wave3-20270101` at `0ee035c`. Run the specification and SDK gates sequentially. See the [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md).
+The SAS Viya 4 native collector preview is available on `/collectors`. Historical versions within one installation can be compared from its report list. The v1.4 rollback point is `baseline/pre-v1.4-20270102`.
+
+The current SAS 9.4 portable collector is v5.2.71. It recognizes custom middle-tier configuration from the selected level or its parent. The report binds web applications and public URLs to their configured owners and filters remote log destinations from local directory cells. The rollback point is `baseline/pre-sas94-wave3-20270101` at `0ee035c`. Run the specification and SDK gates sequentially. See the [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md).
 
 ## Clone and verify
 

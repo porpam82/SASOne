@@ -10,20 +10,16 @@ Production follows `main` and Staging follows `staging`. The pre-v1.3 rollback t
 `baseline/pre-kb-wave1-2-20270101`. The [engineering catalogue](SAS_KNOWLEDGE_BASE_ENRICHMENT_PLAN.md)
 tracks the v1.3 SAS 9.4 implementation, outstanding collection and backend opportunities, and owner decisions.
 
-### Target production and staging topology
+### Production and Staging
 
-The planned canonical production endpoint is `https://sasone.porpamtech.com`
-deployed from `main`, backed by the isolated `sasone-prod-data` volume and its
-R2 backup policy. Staging and QA will use `https://sasone-staging.porpamtech.com`
-from the `staging` branch and the separate `sasone-staging-data` volume, with
-Cloudflare Access enabled when the owner requires an additional gate. The GitHub
-The canonical repository identity is `porpam82/SASOne`. The owner-approved
-GitHub and Coolify cutover keeps the production branch and persistent data
-volume unchanged until the interactive infrastructure migration is complete.
+The canonical repository is `porpam82/SASOne`. Coolify deploys
+`https://sasone.porpamtech.com` from `main` and
+`https://sasone-staging.porpamtech.com` from `staging` with separate
+persistent volumes. The v1.4 rollback tag is `baseline/pre-v1.4-20270102`.
 
 ### SAS 9.4 Linux
 
-- The `/collectors` portal builds and serves the dynamic `SAS94_Collector_v5.2.68`
+- The `/collectors` portal builds and serves the dynamic `SAS94_Collector_v5.2.71`
   package from `collectors/sas94/`. Human-readable output directories and reports
   are English while the internal `ficheiros/` archive contract is unchanged.
 - Interactive collection supports Single Machine, Multi-Tier, Grid, additional
@@ -44,7 +40,7 @@ volume unchanged until the interactive infrastructure migration is complete.
 
 ### SAS Viya 4
 
-The portal accepts a `get-k8s-info` collection and a questionnaire. `Environment`
+The portal accepts a native `v1.0.0-preview` or compatible `get-k8s-info` collection and a questionnaire. `Environment`
 is required for new installations and is shown on the Page 1 cover when supplied.
 Customer logo handling, standardized environment-aware filenames, deterministic
 DOCX/PDF generation, confidentiality controls, and validation gates remain in
@@ -56,7 +52,7 @@ load with their stored evidence and unresolved-field rules.
 The portal is available in English and Portuguese, with Light and Dark themes.
 Migration 5 provides Admin and Installer accounts and role controls in `/settings`.
 The Admin-only `/business-case` area contains the interactive workflow and ROI
-calculator. The application keeps a strict self-hosted CSP with no inline scripts
+calculator and Portal Adoption. An installation owner can compare two published versions from the report list. The application keeps a strict self-hosted CSP with no inline scripts
 or styles on affected pages.
 
 ## Environment and operations cheat sheet
@@ -109,14 +105,11 @@ restarting the service. Never run a migration against an unknown live volume.
 curl --fail --silent --show-error https://<portal-host>/health
 ```
 
-A healthy response is HTTP 200 with `{"status":"ok"}`. The current Coolify
-application deploys from `feature/viya4-support-recovered`. Switch it to `main`
-only after owner approval in the Coolify UI and after the two branches have been
-verified at the same commit.
+A healthy response is HTTP 200 with `{"status":"ok"}`. Coolify deploys Production from `main` and Staging from `staging`.
 
 ## Phase 1 completed
 
-The Phase 1 hardening baseline is complete. SASOne now includes Collector `v5.2.68`
+The Phase 1 hardening baseline is complete. SASOne now includes the portable collector
 with English human-facing output, case-insensitive login lookup, constant-work
 checks for disabled accounts, Argon2 hashing outside SQLite write transactions,
 an explicit `ADMIN_USERS` override, complementary browser security headers, and a
@@ -134,11 +127,10 @@ English filenames.
 3. Align the remaining legacy tests and Portuguese collector expectations with the
    current English UI and collector output so the full suite is green.
 
-## Phase 3 backlog: native SAS Viya 4 collector
+## Native SAS Viya 4 collector preview
 
-Build `collectors/viya4/collect_viya4.sh`, distribute it through
-`/collectors/viya4/download` with a checksum, and keep the complete 18-path input
-contract and 17-step implementation/test checklist below intact.
+The portal distributes `collectors/viya4/collect_viya4.sh` through
+`/collectors/viya4/download` with a checksum. The input contract and field-verification checklist appear below.
 
 ## Phase 4 final backlog: automated quality and security CI
 
@@ -163,13 +155,13 @@ current hardening and cleanup work.
 2. Save reusable SAS team member profiles in `/settings`.
 3. Add GDPR controls to purge raw inputs after delivery with configurable
    30, 90, or 180 day retention.
-4. Add Version Delta comparison for upgrades, hotfixes, and licence changes.
+4. Field-verify same-installation version comparison for upgrades, hotfixes and licence changes.
 5. Add a real anonymous usage KPI card to `/business-case`.
 6. Integrate a deterministic SAS 9.4 technical knowledge base sourced from the
    approved SAS documentation set. Initial targets are automatic Web
    Authentication and SSO `jaas.config` detection, expanded deterministic
    Custom Configuration reason mappings, and collector noise reduction.
-7. Build the native SAS Viya 4 collector described below.
+7. Field-verify the native SAS Viya 4 collector on a live cluster.
 8. Complete CI quality and security automation with Ruff, ShellCheck, Bandit,
    pip-audit, Dependabot, secret scanning, branch protection, optional
    CodeRabbit review, and Coolify uptime alerts.

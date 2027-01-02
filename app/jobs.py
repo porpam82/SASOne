@@ -235,6 +235,10 @@ def process(ident, token=None):
             'collections': job['collections'], 'attachments': job['attachments'], 'validation': rendered['validation'],
             'confidentiality': confidentiality, 'document_integrity': integrity}
         _write_json(staging / 'provenance.json', provenance)
+        from .version_compare import snapshot
+        comparison = snapshot({**provenance, 'environment': job['environment'], 'topology': job['topology']},
+                              {'unresolved': rendered['unresolved']})
+        _write_json(staging / 'version-snapshot.json', comparison, compress=False)
         for name, value in rendered['artifacts'].items():
             _write_json(staging / ('engine-' + name + '.json'), value)
         manifest = {'schema': 'viyadocsas-publication-v1', 'installation_id': ident, 'number': number,

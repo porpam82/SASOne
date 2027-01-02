@@ -8,7 +8,7 @@ ulimit -c 0 2>/dev/null || :
 unset S94_PASSWORD S94_SECRET_FILE S94_CERT_REFERENCES S94_COMPONENT_OBSERVATIONS S94_SOURCE S94_SOURCE_SHA S94_SOURCE_KIND S94_HOST S94_COLLECTED_AT S94_PROCESS_LINKS S94_LINKS_FILE S94_CERT_INDEX S94_DISCOVERY_OUTCOMES S94_LOCAL_HOST S94_LOCAL_FQDN S94_CAPTURE_CWD S94_CAPTURE_PROBE S94_CAPTURE_STATUS S94_CAPTURE_EXIT_CODE S94_CAPTURE_OUTPUT_FILE ENV BASH_ENV CDPATH
 LC_ALL=C
 export LC_ALL
-VERSION=5.2.70
+VERSION=5.2.71
 SAS_HOME_HINT=${SAS_HOME:-}
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" 2>/dev/null && pwd -P) || exit 2
 JSON_AWK=$SCRIPT_DIR/sas94_json.awk
@@ -98,13 +98,15 @@ executable_error() {
 }
 protect_dir() {
   chmod 700 "$1" 2>/dev/null || fail 'Unable to protect the collection directory.'
-  pd_mode=$(ls -ldn "$1" 2>/dev/null | awk 'NR==1 {print substr($1,1,10)}')
-  [ "$pd_mode" = drwx------ ] || fail 'The filesystem cannot guarantee private 0700 permissions. Collection stopped.'
+  pd_mode=$(ls -ldn "$1" 2>/dev/null) || fail 'Unable to verify private permissions.'
+  case $pd_mode in drwx------*) return 0;; esac
+  fail 'The filesystem cannot guarantee private 0700 permissions. Collection stopped.'
 }
 protect_file() {
   chmod 600 "$1" 2>/dev/null || fail 'Unable to protect a collection file.'
-  pf_mode=$(ls -ldn "$1" 2>/dev/null | awk 'NR==1 {print substr($1,1,10)}')
-  [ "$pf_mode" = -rw------- ] || fail 'The filesystem cannot guarantee private 0600 permissions. Collection stopped.'
+  pf_mode=$(ls -ldn "$1" 2>/dev/null) || fail 'Unable to verify private permissions.'
+  case $pf_mode in -rw-------*) return 0;; esac
+  fail 'The filesystem cannot guarantee private 0600 permissions. Collection stopped.'
 }
 section() { printf '\n--- %s ---\n' "$*"; }
 prompt() { printf '\n%s' "$1" >&2; IFS= read -r ANSWER || fail 'Input ended before confirmation.'; }
@@ -851,7 +853,11 @@ scalar_fact() {
     awk -v mode=scalar -f "$JSON_AWK" -f "$SYSTEM_AWK" </dev/null > "$S94_PRIVATE/scalar.jsonl"
   append_facts "$OUT/collection/$sf_domain/facts.jsonl" "$S94_PRIVATE/scalar.jsonl"
 }
-bytes() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
+bytes() {
+  count=$(wc -c < "$1") || return 1
+  # POSIX wc may left-pad the decimal count.
+  printf '%s\n' "${count#"${count%%[! ]*}"}"
+}
 hash_file() {
   HASH=
   case $HASH_TOOL in
@@ -963,7 +969,7 @@ export_original_file() {
     if(a[1]=="gerados" && a[2]=="comandos" && (n!=4 || a[3]~/[^A-Za-z0-9_.-]/))exit 1
     if(a[1]=="gerados" && a[2]~/^sas-/ && a[3]~/^resultado-/ && n!=4)exit 1
   }'; then event original_content partial unsafe_original_output_path "$eo_source"; return 1; fi
-  eo_size=$(bytes "$eo_snapshot")
+  eo_size=${7:-$(bytes "$eo_snapshot")}
   case $eo_size in ''|*[!0-9]*) event original_content partial original_size_unavailable "$eo_source"; return 1;; esac
   if [ "${ORIGINAL_COUNT:-0}" -ge 20000 ] || [ "$eo_size" -gt "$MAX_FILE_BYTES" ] || [ "$eo_size" -gt 16777216 ] ||
      [ $((${ORIGINAL_BYTES:-0}+eo_size)) -gt "$MAX_TOTAL_BYTES" ] || [ $((${ORIGINAL_BYTES:-0}+eo_size)) -gt 268435456 ]; then
@@ -982,11 +988,14 @@ export_original_file() {
         event original_content partial confidentiality_screen_failed "$eo_relative"; return 1
       fi
       if [ -s "$S94_PRIVATE/changed" ]; then
-        if [ "$eo_kind" != file ] || [ "${eo_parser#system:}" != "$eo_parser" ] || [ -z "$HASH_TOOL" ] || ! hash_file "$eo_snapshot"; then
+        if [ "$eo_kind" != file ] || [ "${eo_parser#system:}" != "$eo_parser" ] || [ -z "$HASH_TOOL" ]; then
           event original_content partial sensitive_content_withheld "$eo_relative"; return 1
         fi
         EXPORTED_KIND=sanitized
-        eo_origin_hash=$HASH eo_origin_size=$eo_size
+        if [ -n "${6:-}" ]; then eo_origin_hash=$6
+        elif hash_file "$eo_snapshot"; then eo_origin_hash=$HASH
+        else event original_content failed original_hash_failed "$eo_source"; return 1; fi
+        eo_origin_size=$eo_size
         eo_snapshot=$S94_PRIVATE/screened
         eo_size=$(bytes "$eo_snapshot")
         if [ "$eo_size" -gt "$eo_origin_size" ]; then
@@ -994,8 +1003,9 @@ export_original_file() {
         fi
       fi;;
   esac
-  if ! hash_file "$eo_snapshot"; then event original_content failed original_hash_failed "$eo_source"; return 1; fi
-  eo_hash=$HASH
+  if [ "$EXPORTED_KIND" = original ] && [ -n "${6:-}" ]; then eo_hash=$6
+  elif hash_file "$eo_snapshot"; then eo_hash=$HASH
+  else event original_content failed original_hash_failed "$eo_source"; return 1; fi
   EXPORTED_HASH=$eo_hash EXPORTED_BYTES=$eo_size
   # Validate and prepare the metadata record before writing a public payload.
   if ! S94_FROM_HASH=$eo_origin_hash S94_FROM_SIZE=$eo_origin_size S94_ORIGINAL_PATH=$eo_relative S94_ORIGINAL_PARSER=$eo_parser S94_ORIGINAL_SOURCE=$eo_source S94_ORIGINAL_KIND=$eo_kind \
@@ -1023,19 +1033,25 @@ AWK
   then event original_content partial invalid_original_metadata "$eo_source"; return 1; fi
   eo_index_size=$(bytes "$S94_PRIVATE/original-entry.jsonl")
   if [ $((${ORIGINAL_INDEX_BYTES:-0}+eo_index_size)) -gt 16777216 ]; then event original_content partial original_index_limit "$eo_source"; return 1; fi
-  eo_rest=$eo_relative eo_dir=$OUT
-  while :; do
-    case $eo_rest in */*) eo_part=${eo_rest%%/*}; eo_rest=${eo_rest#*/};; *) break;; esac
-    eo_dir=$eo_dir/$eo_part
-    if ! absolute_safe "$eo_dir"; then event original_content partial unsafe_original_output_directory "$eo_source"; return 1; fi
-    if ! grep -F -x "$eo_dir" "$S94_PRIVATE/original-directories" >/dev/null 2>&1; then
-      if [ "${ORIGINAL_DIR_COUNT:-0}" -ge 20000 ]; then event original_content partial original_directory_limit "$eo_source"; return 1; fi
-      if [ ! -d "$eo_dir" ] && ! mkdir -m 700 "$eo_dir"; then event original_content failed original_directory_failed "$eo_source"; return 1; fi
-      protect_dir "$eo_dir"
-      printf '%s\n' "$eo_dir" >> "$S94_PRIVATE/original-directories"
-      ORIGINAL_DIR_COUNT=$((${ORIGINAL_DIR_COUNT:-0}+1))
-    fi
-  done
+  # Once a private output parent is registered its ancestors are registered too.
+  # absolute_safe still checks every component for symlinks before the copy.
+  eo_parent=$OUT/${eo_relative%/*}
+  if [ "${eo_registered_parent:-}" != "$eo_parent" ]; then
+    eo_rest=$eo_relative eo_dir=$OUT
+    while :; do
+      case $eo_rest in */*) eo_part=${eo_rest%%/*}; eo_rest=${eo_rest#*/};; *) break;; esac
+      eo_dir=$eo_dir/$eo_part
+      if ! absolute_safe "$eo_dir"; then event original_content partial unsafe_original_output_directory "$eo_source"; return 1; fi
+      if ! grep -F -x "$eo_dir" "$S94_PRIVATE/original-directories" >/dev/null 2>&1; then
+        if [ "${ORIGINAL_DIR_COUNT:-0}" -ge 20000 ]; then event original_content partial original_directory_limit "$eo_source"; return 1; fi
+        if [ ! -d "$eo_dir" ] && ! mkdir -m 700 "$eo_dir"; then event original_content failed original_directory_failed "$eo_source"; return 1; fi
+        protect_dir "$eo_dir"
+        printf '%s\n' "$eo_dir" >> "$S94_PRIVATE/original-directories"
+        ORIGINAL_DIR_COUNT=$((${ORIGINAL_DIR_COUNT:-0}+1))
+      fi
+    done
+    eo_registered_parent=$eo_parent
+  fi
   eo_destination=$OUT/$eo_relative
   if ! absolute_safe "$eo_destination" || [ -e "$eo_destination" ]; then event original_content partial original_destination_exists_or_unsafe "$eo_source"; return 1; fi
   : > "$eo_destination"; protect_file "$eo_destination"
@@ -1935,7 +1951,7 @@ AWK
       return
     fi
     pf_parser=$pf_mode
-    if export_original_file "$S94_PRIVATE/input" "ficheiros$pf_path" "$pf_parser" "$pf_path" file; then
+    if export_original_file "$S94_PRIVATE/input" "ficheiros$pf_path" "$pf_parser" "$pf_path" file "$pf_hash" "$pf_read"; then
       account_candidates "$pf_path" "$OUT/ficheiros$pf_path" "$pf_parser"
       pf_copy_reason=original_copy_complete_parse_in_application
       [ "$EXPORTED_KIND" = original ] || pf_copy_reason=sanitized_copy_parse_in_application
@@ -2355,15 +2371,46 @@ EOF
   (cd "$OUT" && { printf 'collection.json\n'; find collection evidence validation reports ficheiros -type f -print; if [ -d gerados ]; then find gerados -type f -print; fi; }) | sort > "$S94_PRIVATE/payloads"
   : > "$OUT/manifest/files.jsonl"
   : > "$S94_PRIVATE/checksums"
+  # Source-shaped names already exclude controls and backslashes. Pass names
+  # literally as argv, in bounded batches to respect the host's exec limit.
+  manifest_batch() (
+    cd "$OUT" || exit 1
+    wc -c "$@" >> "$S94_PRIVATE/sizes" || exit 1
+    case $HASH_TOOL in
+      sha256sum) sha256sum "$@" >> "$S94_PRIVATE/checksums";;
+      shasum) shasum -a 256 "$@" >> "$S94_PRIVATE/checksums";;
+      openssl) for fn do hash_file "$fn" && printf '%s  %s\n' "$HASH" "$fn" >> "$S94_PRIVATE/checksums" || exit 1; done;;
+    esac
+  )
+  : > "$S94_PRIVATE/sizes"
+  set --
+  batch_bytes=0
   while IFS= read -r fn; do
     protect_file "$OUT/$fn"
-    n=$(bytes "$OUT/$fn")
-    hash_file "$OUT/$fn" || fail 'Unable to hash a result; the directory was retained without a validated package.'
-    S94_PAYLOAD=$fn S94_PAYLOAD_BYTES=$n S94_PAYLOAD_HASH=$HASH awk -f "$JSON_AWK" -f - >> "$OUT/manifest/files.jsonl" <<'AWK'
-BEGIN {h=ENVIRON["S94_PAYLOAD_HASH"]; print "{\"path\":" jquote(ENVIRON["S94_PAYLOAD"]) ",\"bytes\":" (ENVIRON["S94_PAYLOAD_BYTES"]+0) ",\"sha256\":" (length(h)==64?jquote(h):"null") "}"}
-AWK
-    [ -z "$HASH" ] || printf '%s  %s\n' "$HASH" "$fn" >> "$S94_PRIVATE/checksums"
+    set -- "$@" "$fn"
+    batch_bytes=$((batch_bytes+${#fn}+1))
+    if [ "$batch_bytes" -ge 16384 ] || [ "$#" -ge 256 ]; then
+      manifest_batch "$@" || fail 'Unable to verify the result batch.'
+      set --; batch_bytes=0
+    fi
   done < "$S94_PRIVATE/payloads"
+  if [ "$#" -gt 0 ]; then manifest_batch "$@" || fail 'Unable to verify the result batch.'; fi
+  S94_WANT_HASH=$HASH_TOOL awk -f "$JSON_AWK" -f - "$S94_PRIVATE/sizes" "$S94_PRIVATE/checksums" "$S94_PRIVATE/payloads" > "$OUT/manifest/files.jsonl" <<'AWK'
+FILENAME==ARGV[1] {
+  sub(/^[[:space:]]+/,""); n=$1; sub(/^[0-9]+[[:space:]]+/,"")
+  if(n !~ /^[0-9]+$/)exit 1
+  sizes[$0]=n; next
+}
+FILENAME==ARGV[2] {
+  h=substr($0,1,64); if(h~/[^0-9a-fA-F]/ || length(h)!=64 || substr($0,65,2)!="  ")exit 1
+  hashes[substr($0,67)]=h; next
+}
+{
+  if(!($0 in sizes) || (ENVIRON["S94_WANT_HASH"]!="" && !($0 in hashes)))exit 1
+  print "{\"path\":" jquote($0) ",\"bytes\":" sizes[$0] ",\"sha256\":" (($0 in hashes)?jquote(hashes[$0]):"null") "}"
+}
+AWK
+  [ "$?" -eq 0 ] || fail 'Unable to bind all manifest paths, sizes and checksums.'
   protect_file "$OUT/manifest/files.jsonl"
   if [ -n "$HASH_TOOL" ]; then
     hash_file "$OUT/manifest/files.jsonl" || fail 'Unable to hash the manifest.'

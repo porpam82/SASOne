@@ -1,10 +1,10 @@
-# SAS 9.4 Collector v5.2.70 — Quick start
+# SAS 9.4 Collector v5.2.71 — Quick start
 
-Copy `SAS94_Collector_v5.2.70.tar.gz` to the SAS server, then run:
+Copy `SAS94_Collector_v5.2.71.tar.gz` to the SAS server, then run:
 
 ```sh
-tar -xzf SAS94_Collector_v5.2.70.tar.gz
-cd SAS94_Collector_v5.2.70
+tar -xzf SAS94_Collector_v5.2.71.tar.gz
+cd SAS94_Collector_v5.2.71
 sh collect_sas94.sh
 ```
 

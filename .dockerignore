@@ -17,3 +17,6 @@
 app/**/__pycache__/
 app/**/*.pyc
 !scripts/render_sas94_pagination.py
+!collectors/viya4/*.sh
+!collectors/viya4/*.py
+!collectors/viya4/*.md

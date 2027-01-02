@@ -1,4 +1,8 @@
-# CHANGELOG — SAS94 Collector v5.2.70
+# CHANGELOG — SAS94 Collector v5.2.71
+
+## v5.2.71 — Faster file inventory
+
+Batch manifest sizes and checksums, reuse bounded source hashes and avoid repeated private directory registration.
 
 ## v5.2.70 — Configuration discovery
 

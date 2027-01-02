@@ -16,7 +16,6 @@ def package():
     if not match:
         raise ValueError('A versão do Collector não está identificada.')
     name = 'SAS94_Collector_v' + match.group(1)
-    output = BytesIO()
     # The repository retains the historical Python and PowerShell collectors
     # for compatibility and source review. The portal package is deliberately
     # limited to the supported Linux shell distribution.
@@ -25,11 +24,26 @@ def package():
         if path.is_file() and not path.is_symlink() and not path.name.startswith('.')
         and (path.suffix in {'.sh', '.awk', '.sas', '.tsv', '.md'} or path.name == 'file_catalog.tsv')
     }
+    return _archive(name, root, linux_names)
+
+
+VIYA_VERSION = '1.0.0-preview'
+
+
+@lru_cache(maxsize=1)
+def viya_package():
+    return _archive('SASViya4_Collector_v' + VIYA_VERSION, ROOT / 'collectors' / 'viya4',
+                    {'collect_viya4.sh', 'capture.py', 'README.md', 'QUICKSTART.md'})
+
+
+def _archive(name, root, members):
+    output = BytesIO()
     with gzip.GzipFile(filename='', fileobj=output, mode='wb', mtime=0) as zipped:
         with tarfile.open(fileobj=zipped, mode='w') as archive:
-            for path in sorted(root.iterdir()):
-                if path.name not in linux_names:
-                    continue
+            for member in sorted(members):
+                path = root / member
+                if path.is_symlink():
+                    raise ValueError('Invalid distribution member.')
                 raw = path.read_bytes()
                 info = tarfile.TarInfo(name + '/' + path.name)
                 info.size, info.mtime = len(raw), 0

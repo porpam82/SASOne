@@ -2,41 +2,6 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-const worldAccess = $('.world-access');
-if (worldAccess) {
-  const datasets = {network: JSON.parse(worldAccess.dataset.networkCountries || '{}'), team: JSON.parse(worldAccess.dataset.teamCountries || '{}')};
-  const body = $('[data-map-breakdown]', worldAccess);
-  const updateMap = mode => {
-    $$('[data-map-mode]', worldAccess).forEach(button => {
-      const active = button.dataset.mapMode === mode;
-      button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
-    });
-    body.replaceChildren(...Object.entries(datasets[mode]).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).map(([code,count]) => {
-      const row = document.createElement('tr'); const country = document.createElement('td'); const total = document.createElement('td');
-      country.textContent = code; total.textContent = String(count); row.append(country,total); return row;
-    }));
-    $$('[data-country-marker]', worldAccess).forEach(marker => {
-      const code = marker.dataset.countryMarker;
-      const count = Number(datasets[mode][code] || 0);
-      marker.classList.toggle('is-active', count > 0);
-      marker.setAttribute('aria-label', `${code}: ${count}`);
-      const title = $('title', marker);
-      if (title) title.textContent = `${code}: ${count}`;
-    });
-    const known = new Set($$('[data-country-marker]', worldAccess).map(marker => marker.dataset.countryMarker));
-    const unknown = Object.entries(datasets[mode]).filter(([code, count]) => !known.has(code)).reduce((total, [, count]) => total + Number(count || 0), 0);
-    const fallback = $('[data-country-marker="UNKNOWN"]', worldAccess);
-    if (fallback) {
-      fallback.classList.toggle('is-active', unknown > 0);
-      fallback.setAttribute('aria-label', `UNKNOWN: ${unknown}`);
-      const title = $('title', fallback);
-      if (title) title.textContent = `UNKNOWN: ${unknown}`;
-    }
-    if (!body.children.length) { const row=document.createElement('tr'); row.innerHTML='<td>UNKNOWN</td><td>0</td>'; body.append(row); }
-  };
-  $$('[data-map-mode]', worldAccess).forEach(button => button.addEventListener('click', () => updateMap(button.dataset.mapMode)));
-  updateMap('network');
-}
 const ui = key => (window.SASONE_UI?.[document.documentElement.lang] || window.SASONE_UI?.en || {})[key] || key;
 
 const copyCredentials = $('[data-copy-credentials]');

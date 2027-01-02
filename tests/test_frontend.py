@@ -88,7 +88,18 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         assert '01' in help_page.text and 'Download Word &amp; PDF' in help_page.text
         assert 'Delivery Impact' in response.text
         assert 'Actionable Rollout Recommendations' in response.text
-        assert response.text.count('data-business-tab=') == 2
+        assert response.text.count('data-business-tab=') == 3
+        from lxml import html as lxml_html
+        for page, title in [(response, 'Portal Adoption'), (portuguese, 'Adoção do Portal')]:
+            document = lxml_html.fromstring(page.content.decode('utf-8'))
+            tab, = document.xpath('//button[@data-business-tab="adoption"]')
+            assert tab.text_content() == title
+            panel, = document.xpath('//*[@id=$id and @hidden]', id=tab.get('aria-controls'))
+            assert len(panel.xpath('.//article')) == 5
+            countries = set(panel.xpath('.//g[path]/@data-country'))
+            assert {'PT','US','GB','DE','FR','ES','BR','ZA','IN','SG','JP','AU','AE'} <= countries
+            assert 'AQ' not in countries
+            assert not document.xpath('//*[@data-country-marker="UNKNOWN"] | //*[@style] | //script[not(@src)]')
         monkeypatch.setattr('app.config.ADMIN_USERS', ())
         from app import db
         with db.connect() as conn:
@@ -97,7 +108,6 @@ def test_business_case_is_admin_only_and_help_has_showcase(isolated_data, monkey
         assert denied.status_code == 403
         regular_help = client.get('/help?lang=en')
         assert 'Business Case' not in regular_help.text
-        from lxml import html as lxml_html
         assert [a.text_content().strip() for a in lxml_html.fromstring(regular_help.text).xpath('//nav[@aria-label="Primary navigation"]/a')] == ['Installations', 'Collectors', 'Help', 'Settings']
 
 

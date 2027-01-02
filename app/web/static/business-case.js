@@ -43,7 +43,7 @@
       const matrix = $('[data-roi-matrix]', root); if (!matrix) return; matrix.replaceChildren();
       const maxHours = Math.max(1, calculate({...state, consultants: 1000}).annualHoursRecovered);
       const labels = document.documentElement.lang === 'pt' ? {one_consultant:'1 Consultor',one_team:'1 Equipa (10)',one_country:'1 País (50)',one_region:'1 Região (200)',worldwide:'Global (1.000)'} : {one_consultant:'1 Consultant',one_team:'1 Team (10)',one_country:'1 Country (50)',one_region:'1 Region (200)',worldwide:'Worldwide (1,000)'};
-      scales.forEach(([label, consultants]) => { const r = calculate({...state, consultants}); const tr = document.createElement('tr'); const scale = document.createElement('th'); scale.textContent = labels[label]; const hours = document.createElement('td'); hours.textContent = `${number(r.annualHoursRecovered)} h`; const value = document.createElement('td'); value.textContent = euro(r.year1NetValue); const bar = document.createElement('td'); const meter = document.createElement('span'); meter.className='roi-bar'; const pct = Math.log10(r.annualHoursRecovered + 1) / Math.log10(maxHours + 1) * 100; meter.style.setProperty('--bar', `${Math.max(0, Math.min(100, pct))}%`); bar.append(meter); tr.append(scale,hours,value,bar); matrix.append(tr); });
+      scales.forEach(([label, consultants]) => { const r = calculate({...state, consultants}); const tr = document.createElement('tr'); const scale = document.createElement('th'); scale.textContent = labels[label]; const hours = document.createElement('td'); hours.textContent = `${number(r.annualHoursRecovered)} h`; const value = document.createElement('td'); value.textContent = euro(r.year1NetValue); const bar = document.createElement('td'); const meter = document.createElement('progress'); meter.className='roi-bar'; meter.max=100; meter.setAttribute('aria-hidden','true'); const pct = Math.log10(r.annualHoursRecovered + 1) / Math.log10(maxHours + 1) * 100; meter.value=Math.max(0, Math.min(100, pct)); bar.append(meter); tr.append(scale,hours,value,bar); matrix.append(tr); });
     };
     $$('[data-roi-input]', root).forEach(input => input.addEventListener('input', () => { const key=input.dataset.roiInput; state[key] = Number(input.value); if (key === 'consultants') $$('[data-roi-input="consultants"]',root).forEach(peer => { peer.value=input.value; }); render(); }));
     $$('[data-roi-preset]', root).forEach(button => button.addEventListener('click', () => { Object.assign(state, defaults, presets[button.dataset.roiPreset]); $$('[data-roi-preset]',root).forEach(item=>item.classList.toggle('is-active',item===button)); setInputs(); render(); }));
@@ -51,6 +51,170 @@
     $('[data-roi-export]', root)?.addEventListener('click', () => { const r=calculate(state); const rows=[['Metric','Value'],['Consultants',r.inputs.consultants],['Hours recovered',r.annualHoursRecovered],['FTE equivalent',r.annualFteEquivalent],['Year 1 net value',r.year1NetValue],['Potential billable revenue',r.potentialAdditionalBillableRevenueEur]]; const blob=new Blob([rows.map(row=>row.map(value => `"${String(value).replaceAll('"','""')}"`).join(',')).join('\n')],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='sasone-business-case.csv'; a.click(); URL.revokeObjectURL(a.href); });
     setInputs(); render();
   }
+  function setupMapNavigation(svg, controls) {
+    const {width, height} = svg.viewBox.baseVal;
+    let box = [0, 0, width, height];
+    let zoom = 1, frame = 0, drag = null;
+
+    function draw(next) {
+      box = next;
+      svg.setAttribute('viewBox', box.join(' '));
+    }
+    function bounded(x, y, w, h) {
+      return [clamp(x, 0, width - w), clamp(y, 0, height - h), w, h];
+    }
+    function changeZoom(action) {
+      cancelAnimationFrame(frame);
+      zoom = action === 'reset' ? 1 : clamp(zoom * (action === 'in' ? 2 : 0.5), 1, 8);
+      const start = box;
+      const w = width / zoom, h = height / zoom;
+      const target = bounded(start[0] + (start[2] - w) / 2, start[1] + (start[3] - h) / 2, w, h);
+      svg.classList.toggle('is-zoomed', zoom > 1);
+      controls.forEach(button => {
+        button.disabled = button.dataset.mapZoom === 'in' ? zoom === 8 : zoom === 1;
+      });
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(target); return; }
+      const begin = performance.now();
+      function animate(now) {
+        const t = 1 - (1 - clamp((now - begin) / 180, 0, 1)) ** 3;
+        draw(start.map((value, i) => value + t * (target[i] - value)));
+        if (t < 1) frame = requestAnimationFrame(animate);
+      }
+      frame = requestAnimationFrame(animate);
+    }
+    controls.forEach(button => button.addEventListener('click', () => changeZoom(button.dataset.mapZoom)));
+    svg.addEventListener('dblclick', () => changeZoom('reset'));
+    svg.addEventListener('keydown', event => {
+      const action = ({'+':'in', '=':'in', '-':'out', Home:'reset'})[event.key];
+      const delta = ({ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]})[event.key];
+      if (action) changeZoom(action);
+      else if (delta && zoom > 1) {
+        cancelAnimationFrame(frame);
+        draw(bounded(box[0] + delta[0]*box[2]/8, box[1] + delta[1]*box[3]/8, box[2], box[3]));
+      } else return;
+      event.preventDefault();
+    });
+    let suppressClick = false;
+    svg.addEventListener('pointerdown', event => {
+      suppressClick = false;
+      if (zoom === 1 || event.button !== 0 || !event.isPrimary) return;
+      cancelAnimationFrame(frame);
+      drag = {x:event.clientX, y:event.clientY, box, scale:svg.getScreenCTM().a, id:event.pointerId};
+    });
+    svg.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!suppressClick && Math.hypot(dx, dy) < 4) return;
+      svg.setPointerCapture(event.pointerId);
+      suppressClick = true;
+      draw(bounded(drag.box[0] - dx/drag.scale, drag.box[1] - dy/drag.scale, drag.box[2], drag.box[3]));
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(type => svg.addEventListener(type, () => { drag = null; }));
+    svg.addEventListener('pointerleave', () => { if (!suppressClick) drag = null; });
+    svg.addEventListener('click', event => { if (suppressClick) event.stopPropagation(); }, true);
+    controls.forEach(button => { button.disabled = button.dataset.mapZoom !== 'in'; });
+  }
+
+  function setupAdoption(root) {
+    const svg = $('.world-map', root), list = $('.country-list', root);
+    const pins = $('.map-active-pins', svg), tooltip = $('.map-tooltip', root);
+    const rows = new Map(), countries = new Map(), names = new Map();
+    const pt = locale() === 'pt-PT';
+    const regions = typeof Intl.DisplayNames === 'function' && new Intl.DisplayNames([locale()], {type:'region'});
+    const data = {network:JSON.parse(root.dataset.networkCountries), team:JSON.parse(root.dataset.teamCountries)};
+    let selected;
+    function name(code) { return names.get(code) || (regions && regions.of(code)) || code; }
+    function label(code) { return name(code) + ' (' + code + ')'; }
+    function describe(code) {
+      const logins = data.network[code] || 0, members = data.team[code] || 0;
+      const loginUnit = pt ? ['acesso','acessos'] : ['login','logins'];
+      const teamUnit = pt ? ['membro da equipa','membros da equipa'] : ['team member','team members'];
+      return [label(code), number(logins) + ' ' + loginUnit[Number(logins !== 1)],
+              number(members) + ' ' + teamUnit[Number(members !== 1)]].join(' · ');
+    }
+    function highlight(code) {
+      countries.get(selected)?.classList.remove('is-highlighted');
+      rows.get(selected)?.classList.remove('is-highlighted');
+      selected = code;
+      tooltip.hidden = !code;
+      if (!code) return;
+      countries.get(code)?.classList.add('is-highlighted');
+      rows.get(code)?.classList.add('is-highlighted');
+      tooltip.textContent = describe(code);
+    }
+    $$('.map-country', svg).forEach(country => {
+      const code = country.dataset.country;
+      countries.set(code, country);
+      names.set(code, (regions && regions.of(code)) || (pt ? country.dataset.namePt : country.getAttribute('aria-label')));
+      country.setAttribute('aria-label', describe(code));
+    });
+    function render(mode) {
+      highlight(null);
+      rows.clear();
+      list.replaceChildren();
+      pins.replaceChildren();
+      countries.forEach(country => country.removeAttribute('data-tier'));
+      $$('[data-map-mode]', root).forEach(button => {
+        const active = button.dataset.mapMode === mode;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      const entries = Object.entries(data[mode]).filter(([code, count]) => /^[A-Z]{2}$/.test(code) && count > 0)
+        .sort(([a, x], [b, y]) => y - x || name(a).localeCompare(name(b), locale()));
+      const max = entries[0]?.[1];
+      for (const [code, count] of entries) {
+        const country = countries.get(code);
+        if (country) {
+          const ratio = count / max;
+          country.dataset.tier = String(1 + [0.2, 0.4, 0.7].filter(limit => ratio > limit).length);
+          const pin = document.createElementNS(svg.namespaceURI, 'circle');
+          pin.setAttribute('cx', country.dataset.cx);
+          pin.setAttribute('cy', country.dataset.cy);
+          pin.setAttribute('r', '2.7');
+          pins.append(pin);
+        }
+        const item = document.createElement('li'), button = document.createElement('button');
+        const title = document.createElement('span'), value = document.createElement('strong');
+        const bar = document.createElement('progress');
+        button.type = 'button';
+        button.dataset.code = code;
+        title.textContent = label(code);
+        value.textContent = number(count);
+        bar.className = 'country-bar';
+        bar.max = max;
+        bar.value = count;
+        bar.setAttribute('aria-hidden', 'true');
+        button.append(title, value, bar);
+        item.append(button);
+        list.append(item);
+        rows.set(code, button);
+      }
+      $('[data-map-empty]', root).hidden = entries.length > 0;
+      const unknown = $('.map-unattributed', root);
+      unknown.hidden = !(data[mode].UNKNOWN > 0);
+      $('span', unknown).textContent = number(data[mode].UNKNOWN || 0);
+    }
+    function identify(event) {
+      const node = event.target.closest('[data-country], [data-code]');
+      if (node) highlight(node.dataset.country || node.dataset.code);
+    }
+    for (const target of [svg, list]) {
+      ['pointerover','focusin','click'].forEach(type => target.addEventListener(type, identify));
+      target.addEventListener('pointerleave', () => highlight(null));
+      target.addEventListener('focusout', () => highlight(null));
+    }
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape') highlight(null);
+      if (event.target.matches('.map-country') && ['Enter',' '].includes(event.key)) {
+        event.preventDefault();
+        identify(event);
+      }
+    });
+    $$('[data-map-mode]', root).forEach(button => button.addEventListener('click', () => render(button.dataset.mapMode)));
+    setupMapNavigation(svg, $$('[data-map-zoom]', root));
+    render('network');
+  }
+  $$('.world-access').forEach(setupAdoption);
   $$('[data-business-tab]').forEach(button => button.addEventListener('click', () => { const target=button.dataset.businessTab; $$('[data-business-tab]').forEach(item=>{item.classList.toggle('is-active',item===button);item.setAttribute('aria-selected',String(item===button));}); $$('[data-business-panel]').forEach(panel=>panel.hidden=panel.dataset.businessPanel!==target); }));
   $$('[data-workflow-visual]').forEach(setupWorkflow); $$('[data-business-panel="roi"]').forEach(setupROI);
 })();

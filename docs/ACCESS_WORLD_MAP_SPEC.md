@@ -23,8 +23,14 @@ remains current.
 
 ## Presentation
 
-The map is a self-hosted static SVG with no external scripts, fonts or CDN
-requests. CSP remains `default-src 'self'`. The administrator-only interface
-has an accessible toggle for Network origin (IP / VPN) and Team country /
-office, a keyboard-focusable summary table, and light and dark theme variables.
-Counts are aggregated and never expose installation names or customer values.
+The administrator's Portal Adoption tab contains five aggregate KPIs and an
+offline Robinson map. Country outlines come from the public-domain Natural
+Earth 1:110m Admin 0 countries dataset, supplemented by 1:10m map units for
+small territories. The inline SVG stores ISO codes and positions inside the
+country shapes. Antarctica is omitted.
+
+Network and team counts are ranked independently. Four blue shades indicate
+relative activity within the selected mode. Only active countries have pins.
+The ranked list and the map share a localized tooltip showing both counts.
+Unattributed sessions appear in the ranking footer. Country preferences can
+be managed in Settings. No external map services or tiles are requested.
